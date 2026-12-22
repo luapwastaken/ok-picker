@@ -8,7 +8,7 @@ The OK Picker panel, docked with Photoshop's own panels, on Windows and Mac. It 
 2. Double-click it. Creative Cloud says that the plugin isn't verified by Adobe: choose **Install locally**.
 3. In Photoshop, open it from **Plugins > OK Picker**, then drag it to where you want it.
 
-You need Photoshop 2025 (26.0) or later.
+You need Photoshop 2025 (26.0) or later. Tested in Photoshop 2027 (28.0) on Windows, not yet on a Mac.
 
 ## Using it
 
