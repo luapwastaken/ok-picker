@@ -3,6 +3,7 @@
 .toolbox, .tool { --tc: var(--ctl); --tg: 4px; min-width: 0; }
 .toolbox { margin-top: 10px; }
 .tabs { display: grid; grid-template-columns: repeat(var(--two), minmax(0, 1fr)); gap: 2px; padding: 2px; border-radius: var(--r-ctl); background: var(--well); }
+@container parts (max-width: 300px) { .tabs { grid-template-columns: repeat(min(3, var(--two)), minmax(0, 1fr)); } }
 /* one row where there is room, two even ones where there is not */
 @container parts (min-width: 440px) { .tabs { grid-template-columns: repeat(var(--one), minmax(0, 1fr)); } }
 .tabs button { height: calc(var(--tc) - 2px); min-width: 0; border-radius: calc(var(--r-ctl) - 1px); color: var(--ink-2); font-size: var(--fs-meta); }
@@ -64,6 +65,9 @@
 .gstrip i { height: 5px; border-radius: 1px; }
 .strip { display: flex; min-width: 0; height: 16px; border-radius: 2px; overflow: hidden; }
 .strip i { flex: 1; min-width: 0; }
+/* a grey the panel's own grey still has an edge */
+.strip { position: relative; }
+.strip::after { content: ''; position: absolute; inset: 0; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--edge); pointer-events: none; }
 
 .alts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--tg); }
 .alt { padding: 3px; border-radius: var(--r-ctl); background: var(--well); }
@@ -112,7 +116,7 @@
 .zone .dot { width: 20px; height: 14px; }
 
 .flats { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: var(--tg); }
-.flat { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 3px; border-radius: var(--r-ctl); background: var(--well); text-align: left; }
+.flat { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 3px; border-radius: var(--r-ctl); background: var(--well); text-align: left; }
 .flat:hover { background: var(--well-hover); }
 .flat[data-out] { opacity: .45; }
 .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; color: var(--ink-2); font-size: var(--fs-meta); }
@@ -143,9 +147,24 @@
 .pair2 small { margin-left: 5px; color: var(--ink); }
 
 .cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: var(--tg); }
-.cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 4px; border-radius: var(--r-ctl); background: var(--well); text-align: left; }
+.cell { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 4px; border-radius: var(--r-ctl); background: var(--well); text-align: left; }
 .cell:hover { background: var(--well-hover); }
 .cell[aria-checked="true"] { background: var(--raise-hover); box-shadow: inset 0 0 0 1px var(--tick-strong); }
 .cell .strip { height: 12px; }
 .cell small { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cell[aria-checked="true"] small { color: var(--ink); }
+
+.ball.object { width: min(100%, 240px); margin: 0 auto; }
+.ball.still { cursor: default; }
+
+.krows { display: flex; flex-direction: column; gap: 8px; }
+.krows[data-surround] { padding: 8px; border-radius: var(--r-ctl); }
+/* names over a surround sit on the panel's own colour, so they read on any ground */
+.krows[data-surround] .khead { padding-left: 6px; border-radius: 2px; background: var(--module); }
+
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: var(--fs-meta); }
+.facts span { color: var(--ink-3); }
+.facts b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.pair2 { flex-wrap: wrap; }
+.pair2 .grow { flex: 1; }
+.checkrow + .slide { margin-top: 8px !important; }

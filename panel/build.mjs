@@ -34,6 +34,7 @@ const plugin = {
     older(/shared[\\/]color[\\/]index\.ts$/, [[/^  return `oklch\(/m, '  if (!NEW_CSS()) return toHex(o);\n$&']]);
     older(/PickerWheel\.tsx$/, [[/conic-gradient\(in srgb, /g, "conic-gradient(${NEW_CSS() ? 'in srgb, ' : ''}"]]);
     older(/pickerModels\.ts$/, [[/deg in srgb,/g, "deg${NEW_CSS() ? ' in srgb' : ''},"], [/deg in \$\{space\},/g, "deg${NEW_CSS() ? ` in ${space}` : ''},"]]);
+    older(/Ticks\.tsx$/, [[/`round\((calc\(.*?\)), 1px\)`/, "(CSS.supports('left', 'round(1px, 1px)') ? `round($1, 1px)` : `$1`)"]]);
     // CopyAs keeps its format in a module variable: its setter is exported here so the panel's menu can set it too
     b.onLoad({ filter: /CopyAs\.tsx$/ }, (a) => ({
       contents: readFileSync(a.path, 'utf8') + '\nexport { remember as setCopyFormat };\n',

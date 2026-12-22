@@ -19,6 +19,9 @@ if [ -n "$ANDROID_HOME" ]; then
   cp android/app/build/outputs/apk/release/app-release*.apk out/OK-Picker-Clip-Studio-Android.apk
 else echo "ANDROID_HOME not set: Android version left out"; fi
 
+node photoshop/pack.mjs
+cp photoshop/dist/ok_picker.ccx out/OK-Picker-Photoshop.ccx
+
 python krita/pack.py
 cp krita/dist/ok_picker.zip out/OK-Picker-Krita.zip
 ls -l out

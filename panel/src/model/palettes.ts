@@ -2,14 +2,18 @@
 // colours. Export and import go through Design Tools' own writers and readers.
 import { toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { readPaletteFile } from 'dt:shared/color/palette-readers.ts';
+import { holdValue, valueOf } from 'dt:shared/color/value.ts';
 import { extractColours } from 'dt:shared/palette/extract.ts';
 import { autoName } from 'dt:shared/palette/names.ts';
 import { parseColours } from 'dt:shared/palette/paste.ts';
 import { quietFor } from 'dt:shared/palette/ramp.ts';
-import { writeAco, writeAse, writeCss, writeGpl, writeJson, writeKpl, writeProcreate, writeSheetSvg, writeTailwind4, writeTokens } from 'dt:shared/palette/writers.ts';
+import { writeAco, writeAse, writeGpl, writeKpl, writeProcreate } from 'dt:shared/palette/writers.ts';
 import type { Swatch } from 'dt:shared/types.ts';
 import { cleanRamp, isColour, specOf, stepsOf, type RampDef } from './ramp.ts';
 import { makeStore } from './store.ts';
+
+/** how the palette is shown, and how many colours an image gives */
+export const viewStore = makeStore<{ surround: 'plain' | 'grey' | 'ground'; colours: number }>('cspPicker.palview', { surround: 'plain', colours: 8 });
 
 export type Row = { id: string; name: string; colours: Oklch[]; names?: string[]; ramp?: RampDef; hero?: boolean };
 export type Palette = { id: string; name: string; rows: Row[] };
@@ -95,6 +99,27 @@ export function removeColour(id: string, i: number): void {
   if (!colours.length) return removeRow(id);
   changeRow(id, { colours, ...(r.names && { names: r.names.filter((_, k) => k !== i) }) });
 }
+export const duplicateRow = (r: Row): void => {
+  const rows = [...current().rows];
+  rows.splice(rows.findIndex((x) => x.id === r.id) + 1, 0, { ...r, id: newId(), hero: false });
+  put({ ...current(), rows });
+};
+export const renameColour = (r: Row, i: number, name: string): void => changeRow(r.id, { names: r.colours.map((_, k) => (k === i ? name : (r.names?.[k] ?? ''))) });
+/** swatches given new colours, by id (swatchesOf): a loose colour, a step kept by hand, or a ramp's base, which its ramp follows */
+export function recolour(changes: Record<string, Oklch>): void {
+  const p = current();
+  put({ ...p, rows: p.rows.map((r) => {
+    const mine = Object.entries(changes).filter(([id]) => id.startsWith(`${r.id}:`)).map(([id, c]) => [Number(id.slice(r.id.length + 1)), c] as const);
+    if (!mine.length) return r;
+    if (!r.ramp) return { ...r, colours: r.colours.map((c, i) => mine.find(([k]) => k === i)?.[1] ?? c) };
+    let { base, edits } = r.ramp;
+    for (const [step, c] of mine) {
+      if (step) edits = { ...edits, [step]: c };
+      else base = quietOf(p, r) ? holdValue(valueOf(c), base[1], base[2]) : c; // a ramp beside the hero is shown with less chroma than its base has
+    }
+    return { ...r, ramp: { ...r.ramp, base, edits } };
+  }) });
+}
 
 const quietOf = (p: Palette, r: Row) => quietFor({ ...specOf(r.ramp!), hero: !!r.hero }, p.rows.some((x) => x.hero && x.ramp));
 export const coloursOf = (p: Palette, r: Row): Oklch[] => (r.ramp ? stepsOf(r.ramp, quietOf(p, r)).map((s) => s.oklch) : r.colours);
@@ -116,11 +141,6 @@ export const FORMATS: Format[] = [
   { ext: 'gpl', label: 'GIMP, Inkscape (.gpl)', make: writeGpl },
   { ext: 'swatches', label: 'Procreate (.swatches)', make: writeProcreate },
   { ext: 'hex', label: 'Hex list (.hex)', make: (_, w) => w.map((x) => toHex(x.oklch).slice(1)).join('\n') + '\n' },
-  { ext: 'css', label: 'CSS variables (.css)', make: (_, w) => writeCss(w) },
-  { ext: 'theme.css', label: 'Tailwind theme (.css)', make: (_, w) => writeTailwind4(w) },
-  { ext: 'json', label: 'JSON (.json)', make: writeJson },
-  { ext: 'tokens.json', label: 'Design tokens (.json)', make: (_, w) => writeTokens(w) },
-  { ext: 'svg', label: 'Colour sheet (.svg)', make: (n, w) => writeSheetSvg(n, w) },
 ];
 export function base64(data: Uint8Array | string): string {
   let s = '';
@@ -160,7 +180,7 @@ async function fromImage(bytes: Uint8Array): Promise<Row> {
   [c.width, c.height] = [w, h];
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(img, 0, 0, w, h);
-  return colourRow(extractColours(ctx.getImageData(0, 0, w, h).data, w, h, 8).map((x) => x.oklch));
+  return colourRow(extractColours(ctx.getImageData(0, 0, w, h).data, w, h, viewStore.get().colours).map((x) => x.oklch));
 }
 /** any file the panel takes, as a palette named after it; throws with words for the person */
 export async function readFile(file: string, bytes: Uint8Array): Promise<Palette> {

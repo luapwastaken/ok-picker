@@ -17,3 +17,4 @@ android/probe/conn.json
 __pycache__/
 *.pyc
 krita/dist/
+photoshop/dist/

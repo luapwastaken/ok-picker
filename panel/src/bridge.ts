@@ -3,6 +3,7 @@
 //     [name, ...args], which calls window.cspPicker[name](...args).
 //   Android (android/.../OverlayService.kt, class Bridge): page -> host calls window.AndroidBridge[name](...args), strings and numbers only;
 //     host -> page calls window.cspPicker directly.
+//   Photoshop (photoshop/main.js): the same messages as Windows, through window.uxpHost and the page's own message event.
 // window.cspPicker is installed by main.tsx. In a plain browser there is no host: every call goes to
 // window.__bridgeCalls, so a test can read what the panel sent.
 
@@ -16,13 +17,15 @@ type AndroidBridge = Record<string, ((...args: unknown[]) => void) | undefined>;
 declare global {
   interface Window {
     AndroidBridge?: AndroidBridge;
+    uxpHost?: { postMessage(m: unknown): void };
     __bridgeCalls?: BridgeCall[];
   }
 }
 
 const webview = (window as { chrome?: { webview?: WebView } }).chrome?.webview;
 const droid = window.AndroidBridge;
-export const host: 'windows' | 'android' | null = droid ? 'android' : webview ? 'windows' : null;
+const uxp = window.uxpHost; // looked for before webview: Photoshop's web view on Windows may have both
+export const host: 'windows' | 'android' | 'photoshop' | null = droid ? 'android' : uxp ? 'photoshop' : webview ? 'windows' : null;
 
 /** calls as Android's host takes them: also in a browser opened with ?platform=android, for the checks */
 const asAndroid = host === 'android' || (!host && new URLSearchParams(location.search).get('platform') === 'android');
@@ -32,13 +35,17 @@ const call = (fn: string, ...args: unknown[]): void => {
   if (droid) {
     // the methods are native: called on the object itself, and one an older app lacks is passed over
     try { if (typeof droid[fn] === 'function') droid[fn]!(...args); } catch (e) { console.warn('bridge', fn, e); }
-  } else if (webview) webview.postMessage([fn, ...args]);
+  } else if (uxp) uxp.postMessage([fn, ...args]);
+  else if (webview) webview.postMessage([fn, ...args]);
   else calls.push({ fn, args });
 };
-webview?.addEventListener('message', (e) => {
+const hear = (e: MessageEvent) => {
+  if (!Array.isArray(e.data)) return;
   const [fn, ...args] = e.data as [keyof Window['cspPicker'], ...never[]];
   (window.cspPicker?.[fn] as ((...x: never[]) => void) | undefined)?.(...args);
-});
+};
+if (uxp) window.addEventListener('message', hear);
+else webview?.addEventListener('message', hear);
 
 export const bridge = {
   /** sRGB bytes, 0..255. Called continuously while dragging; the host keeps the latest only. */

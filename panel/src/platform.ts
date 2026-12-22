@@ -1,9 +1,10 @@
-// Which host shows the panel: Windows (WebView2) or Android (WebView). In a plain browser ?platform= picks one.
+// Which host shows the panel: Clip Studio's Windows or Android version, or Photoshop. In a plain browser ?platform= picks one.
 import { host } from './bridge.ts';
 
 const asked = new URLSearchParams(location.search).get('platform');
-export const platform: 'windows' | 'android' = host ?? (asked === 'android' ? 'android' : 'windows');
+export const platform: 'windows' | 'android' | 'photoshop' = host ?? (asked === 'android' || asked === 'photoshop' ? asked : 'windows');
 export const android = platform === 'android';
+export const photoshop = platform === 'photoshop';
 /** what a person does to a button here */
 export const Tap = android ? 'Tap' : 'Click';
 export const tap = Tap.toLowerCase();

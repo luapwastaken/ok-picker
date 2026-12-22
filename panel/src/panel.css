@@ -15,6 +15,7 @@ button { touch-action: manipulation; cursor: default; }
 .tb:active { background: var(--well); color: var(--ink); }
 .title > .tb:first-child { width: 19px; }
 .mark { width: 7px; height: 7px; margin-right: 0; border-block: 1px solid var(--tick); background: linear-gradient(var(--tick), var(--tick)) center / 100% 1px no-repeat; }
+[data-platform="photoshop"] .mark { --tick: var(--ink-2); }
 .tab { display: flex; align-items: center; gap: 5px; height: calc(var(--titlebar-h) - 3px); padding: 0 9px 0 6px; border: 1px solid var(--rule); border-bottom: 0; background: var(--module); color: var(--ink); font-size: var(--fs-meta); white-space: nowrap; }
 .tab svg { color: var(--ink-2); }
 .grow { flex: 1; }

@@ -8,8 +8,8 @@ import { specOf, stepsOf, type RampDef } from './ramp.ts';
 import { makeStore } from './store.ts';
 
 export type { FlatIn, LayerKey, Recipe, Row };
-export type LayerState = { mode: 'add' | 'screen'; space: Space; out: string[]; background: string[]; star: string[]; off: LayerKey[]; rim: number; mood: number };
-export const layerStore = makeStore<LayerState>('cspPicker.layers', { mode: 'screen', space: 'srgb', out: [], background: [], star: [], off: ['mood'], rim: 35, mood: 15 });
+export type LayerState = { mode: 'add' | 'screen'; space: Space; out: string[]; background: string[]; star: string[]; off: LayerKey[]; rim: number; mood: number; show: 'layers' | 'ramps' | 'flats' };
+export const layerStore = makeStore<LayerState>('cspPicker.layers', { mode: 'screen', space: 'srgb', out: [], background: [], star: [], off: ['mood'], rim: 35, mood: 15, show: 'layers' });
 
 const flat = (id: string, name: string, r: RampDef, s: LayerState): FlatIn => ({
   id, name, hex: toHex(r.base).toUpperCase(), material: r.material,

@@ -2,20 +2,22 @@
 import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { DotsThree, Export, FolderOpen, Plus } from '@phosphor-icons/react';
 import { cssColor } from 'dt:shared/color/index.ts';
+import { surroundOf } from 'dt:renderer/tools/common/surround.ts';
 import { LIGHTS, SETS } from 'dt:renderer/tools/illustration/scene.ts';
 import type { MenuItem } from 'dt:renderer/ui/menu.ts';
 import { toast } from 'dt:renderer/ui/toast.ts';
 import { android, ICON } from '../platform.ts';
 import { bridge, host } from '../bridge.ts';
 import {
-  ACCEPT, addColour, addPalette, addRow, base64, changeRow, coloursOf, current, fileName, FORMATS, freeName, fromText, moveRow, newPalette, openPalette, rampRow,
-  readFile, removeColour, removePalette, removeRow, renamePalette, restore, setHero, setLight, snapshot, swatchesOf, usePalettes, type Format, type Palette, type Row,
+  ACCEPT, addColour, addPalette, addRow, base64, changeRow, coloursOf, duplicateRow, current, fileName, FORMATS, freeName, fromText, moveRow, newPalette, openPalette, rampRow,
+  readFile, removeColour, removePalette, removeRow, renameColour, renamePalette, restore, setHero, setLight, snapshot, swatchesOf, usePalettes, viewStore, type Format, type Palette, type Row,
 } from '../model/palettes.ts';
 import { rampAt, rampStore } from '../model/ramp.ts';
 import { openTool } from '../parts/store.ts';
 import { Chips } from '../parts/chips.tsx';
 import type { PartProps } from '../parts/types.ts';
-import { Bar, Btn, Note, openMenu } from './kit.tsx';
+import { Bar, Btn, Note, openMenu, useOpen } from './kit.tsx';
+import { Suggest } from './suggest.tsx';
 
 const fail = (e: unknown) => toast.show({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
 /** a removal, with Undo */
@@ -40,13 +42,15 @@ function save(how: 'save' | 'share', p: Palette, f: Format) {
   bridge[how](fileName(p.name, f.ext), 'application/octet-stream', base64(f.make(p.name, swatchesOf(p))));
 }
 
-type Entry = { what: 'name'; value: string } | { what: 'row'; id: string; value: string } | { what: 'paste'; value: string };
+type Entry = { what: 'name'; value: string } | { what: 'row'; id: string; value: string } | { what: 'colour'; row: Row; i: number; value: string } | { what: 'paste'; value: string };
 
 export function PaletteTool(p: PartProps) {
   const st = usePalettes();
   const pal = current(st);
   const file = useRef<HTMLInputElement>(null);
   const [entry, setEntry] = useState<Entry | null>(null);
+  const [extra, toggle] = useOpen<'suggest'>();
+  const view = viewStore.use();
   const has = pal.rows.length > 0;
   const open = () => (android && host ? bridge.open() : file.current!.click());
   const paste = () => { if (host) bridge.paste(); else setEntry({ what: 'paste', value: '' }); };
@@ -61,6 +65,8 @@ export function PaletteTool(p: PartProps) {
   const more = (el: HTMLElement) => openMenu(el, [
     { label: 'Rename', onSelect: () => setEntry({ what: 'name', value: pal.name }) },
     { label: 'Paste colours', onSelect: paste },
+    { label: 'Surround', submenu: ([['plain', 'Panel'], ['grey', '18% grey'], ['ground', 'Palette background']] as const).map(([v, label]) => ({ label, checked: view.surround === v, onSelect: () => viewStore.set({ surround: v }) })) },
+    { label: 'Colours from an image', submenu: [3, 4, 5, 6, 8, 10, 12, 16].map((n) => ({ label: String(n), checked: view.colours === n, onSelect: () => viewStore.set({ colours: n }) })) },
     { label: 'Light on every ramp', disabled: !pal.rows.some((r) => r.ramp), submenu: LIGHTS.map((l) => ({ label: l.label, strip: [cssColor(l.light), cssColor(l.shadow)], onSelect: () => setLight(l.light, l.shadow) })) },
     ...(android ? [{ label: 'Share', disabled: !has, submenu: FORMATS.map((f) => ({ label: f.label, onSelect: () => save('share', pal, f) })) }] : []),
     'separator',
@@ -70,6 +76,7 @@ export function PaletteTool(p: PartProps) {
     const v = entry?.value.trim();
     if (v && entry!.what === 'name') renamePalette(v);
     if (v && entry!.what === 'row') changeRow(entry!.id, { name: v });
+    if (v && entry!.what === 'colour') renameColour(entry!.row, entry!.i, v);
     if (v && entry!.what === 'paste') takeText(v);
     setEntry(null);
   };
@@ -81,6 +88,7 @@ export function PaletteTool(p: PartProps) {
       'separator' as const,
     ] : []),
     { label: 'Rename', onSelect: () => setEntry({ what: 'row', id: r.id, value: r.name }) },
+    { label: 'Duplicate', onSelect: () => duplicateRow(r) },
     { label: 'Move up', disabled: i === 0, onSelect: () => moveRow(r.id, -1) },
     { label: 'Move down', disabled: i === pal.rows.length - 1, onSelect: () => moveRow(r.id, 1) },
     'separator',
@@ -88,6 +96,7 @@ export function PaletteTool(p: PartProps) {
   ]);
   const chipMenu = (r: Row) => (i: number, el: HTMLElement) => openMenu(el, [
     { label: 'Set to current colour', onSelect: () => changeRow(r.id, { colours: r.colours.map((c, k) => (k === i ? p.value : c)) }) },
+    { label: 'Rename', onSelect: () => setEntry({ what: 'colour', row: r, i, value: r.names?.[i] ?? '' }) },
     { label: 'Remove', danger: true, onSelect: () => removing('Colour', () => removeColour(r.id, i)) },
   ]);
 
@@ -101,6 +110,7 @@ export function PaletteTool(p: PartProps) {
       </div>
       {entry && <Field entry={entry} onChange={(value) => setEntry({ ...entry, value })} onDone={done} onCancel={() => setEntry(null)} />}
       {!has && <Note>No colours yet</Note>}
+      {has && <div className="krows" data-surround={view.surround === 'plain' ? undefined : view.surround} style={view.surround === 'plain' ? undefined : { background: surroundOf(view.surround, swatchesOf(pal)) }}>
       {pal.rows.map((r, i) => (
         <div className="krow" key={r.id} data-loose={!r.ramp || undefined}>
           <div className="khead">
@@ -110,15 +120,18 @@ export function PaletteTool(p: PartProps) {
           <Chips chips={coloursOf(pal, r).map((oklch, k) => ({ oklch, label: r.names?.[k] }))} current={p.value} onPick={p.set} onMenu={r.ramp ? undefined : chipMenu(r)} label={r.name} />
         </div>
       ))}
+      </div>}
       <Bar>
         <Btn onClick={() => addColour(p.value)}><Plus size={ICON} />Add colour</Btn>
+        <Btn on={extra === 'suggest'} onClick={() => toggle('suggest')}>Suggest</Btn>
       </Bar>
+      {extra === 'suggest' && <Suggest p={p} />}
       <input ref={file} type="file" accept={ACCEPT} hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) await takeFile(f.name, new Uint8Array(await f.arrayBuffer())); }} />
     </div>
   );
 }
 
-const LABEL = { name: 'Palette name', row: 'Row name', paste: 'Colours' };
+const LABEL = { name: 'Palette name', row: 'Row name', colour: 'Colour name', paste: 'Colours' };
 function Field({ entry, onChange, onDone, onCancel }: { entry: Entry; onChange(v: string): void; onDone(): void; onCancel(): void }) {
   const el = useRef<HTMLInputElement>(null);
   useEffect(() => { el.current?.focus(); el.current?.select(); bridge.typing(true); }, []);

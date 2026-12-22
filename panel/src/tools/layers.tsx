@@ -1,13 +1,14 @@
 // Layers: one shadow and one light layer that bring every flat of a drawing close to its own ramp, as blend mode,
 // colour and opacity to type into Clip Studio.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Copy, Eye, EyeSlash } from '@phosphor-icons/react';
 import { cssColor, hexToOklch, toHex } from 'dt:shared/color/index.ts';
 import { composite8, hexRgb, MODE_NAME, rgbHex, shadeFlat, shadowStack } from 'dt:shared/palette/recipe.ts';
 import { NumberField } from 'dt:renderer/ui/NumberField.tsx';
 import { toast } from 'dt:renderer/ui/toast.ts';
 import { bridge } from '../bridge.ts';
-import { asText, eyesOf, flatsOf, layerRows, layerStore, muddy, solve, type FlatIn, type LayerKey, type Solved } from '../model/layers.ts';
+import { asText, eyesOf, flatsOf, layerRows, layerStore, muddy, solve, type FlatIn, type LayerKey, type Row, type Solved } from '../model/layers.ts';
+import { paintStill, SIZE, type Show } from '../model/still.ts';
 import { current, usePalettes } from '../model/palettes.ts';
 import { useRamp } from '../model/ramp.ts';
 import type { PartProps } from '../parts/types.ts';
@@ -41,6 +42,8 @@ export function LayersTool(p: PartProps) {
   ]);
   return (
     <div className="tool">
+      <Still show={s.show} flats={flats} got={got} rows={rows} />
+      <Switch label="Picture" value={s.show} options={[['layers', 'Layers'], ['ramps', 'Ramps'], ['flats', 'Flats']]} onChange={(show) => set({ show })} />
       <div className="flats" role="group" aria-label="Flats">
         {flats.map((f) => {
           const out = s.out.includes(f.id);
@@ -78,4 +81,12 @@ export function LayersTool(p: PartProps) {
       </Bar>
     </div>
   );
+}
+
+/** a box, a ball and a can on a table in the flats' colours */
+function Still({ show, flats, got, rows }: { show: Show; flats: FlatIn[]; got: Solved | null; rows: Row[] }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const key = JSON.stringify([show, flats, got?.recipe, got?.space, rows]);
+  useEffect(() => { paintStill(ref.current!.getContext('2d', { willReadFrequently: true })!, show, flats, got, rows); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <canvas ref={ref} className="ball still" width={SIZE} height={(SIZE * 3) / 4} role="img" aria-label="Still life in the flats" />;
 }

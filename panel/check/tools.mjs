@@ -165,7 +165,7 @@ ok('Light: seven zones, the ball, strengths');
   assert.equal(p.list[0].rows.length, 2);
   const name = p.list[0].rows[0].name;
   assert.deepEqual(await chips(page, name), ramp);
-  const FORMATS = [['Clip Studio', 'aco'], ['Illustrator', 'ase'], ['Krita', 'kpl'], ['GIMP', 'gpl'], ['Procreate', 'swatches'], ['Hex list', 'hex'], ['CSS', 'css'], ['Tailwind', 'theme.css'], ['JSON', 'json'], ['Design tokens', 'tokens.json'], ['Colour sheet', 'svg']];
+  const FORMATS = [['Clip Studio', 'aco'], ['Illustrator', 'ase'], ['Krita', 'kpl'], ['GIMP', 'gpl'], ['Procreate', 'swatches'], ['Hex list', 'hex']];
   const files = {};
   for (const [label, ext] of FORMATS) {
     await press(page, 'Save as'); await press(page, label);
@@ -175,7 +175,7 @@ ok('Light: seven zones, the ball, strengths');
   }
   // each format the panel reads comes back with the same colours
   const dir = mkdtempSync(path.join(tmpdir(), 'okpicker-'));
-  for (const ext of ['aco', 'ase', 'kpl', 'gpl', 'swatches', 'hex', 'css', 'json']) {
+  for (const ext of ['aco', 'ase', 'kpl', 'gpl', 'swatches', 'hex']) {
     const f = path.join(dir, `Back ${ext}.${ext}`);
     writeFileSync(f, Buffer.from(files[ext], 'base64'));
     await (await page.$('input[type=file]')).uploadFile(f);
@@ -234,8 +234,67 @@ ok('Light: seven zones, the ball, strengths');
   assert.match((await calls(page, 'copy')).at(-1)[0], /Shadow: Multiply #[0-9A-F]{6} at \d+%/);
   await done(page, 'palette');
 }
-ok('Palette: keep, eleven formats out, eight in, paste, image, edit, undo, rename');
+ok('Palette: keep, six formats out and in, paste, image, edit, undo, rename');
 ok('Check, Vary and Layers over a palette');
+
+// ── Check on a palette, Suggest, and what a colour can be told ──
+{
+  const page = await open(browser, base, { height: 1000 });
+  await press(page, 'Palette');
+  await page.evaluate(() => window.cspPicker.onPaste('#c65834 #4a7a3a #3a6ea5 #8a5a9a')); await wait(150);
+  const got = () => page.$$eval('.krow .chip', (c) => c.map((x) => x.getAttribute('aria-label').slice(-7)));
+  const was = await got();
+  await press(page, 'Check');
+  const bad = () => page.$$eval('.checkrow', (l) => l.filter((r) => r.querySelector('.pair2')).map((r) => r.querySelector('.hlbl').textContent));
+  assert.ok((await bad()).includes('Greyscale'), 'colours of one value are found');
+  await press(page, 'Fix Greyscale');
+  assert.ok(!(await bad()).includes('Greyscale'), 'and moved apart');
+  for (let i = 0; i < 6 && (await page.$('[aria-label^="Fix "]')); i++) { await page.click('[aria-label^="Fix "]'); await wait(80); }
+  assert.deepEqual(await bad(), [], 'every fix holds');
+  await press(page, 'Palette'); assert.notDeepEqual(await got(), was);
+  await page.evaluate(() => window.cspPicker.onPaste('#808080 #7a8180')); await wait(150);
+  await press(page, 'Check'); await press(page, 'Ignore Greyscale');
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Show ignored pairs')));
+  await press(page, 'Print');
+  assert.equal((await page.$$('.recipe')).length, 1, 'the nearest Riso ink');
+  await page.click('.recipe .chip'); await wait(80);
+  assert.equal((await text(page, '.recipe small')), 'ΔE 0.0', 'the ink taken is the current colour');
+  // Suggest
+  await press(page, 'Palette'); const n = (await got()).length;
+  await press(page, 'Suggest');
+  const some = await chips(page, 'Suggested'); assert.equal(some.length, 5);
+  await press(page, 'New'); assert.notDeepEqual(await chips(page, 'Suggested'), some);
+  await press(page, 'Add all'); assert.equal((await got()).length, n + 5);
+  // a swatch's menu
+  const swatch = async (i, ...items) => { await page.evaluate((i) => document.querySelectorAll('.krow .chip')[i].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), i); await wait(150); for (const x of items) await press(page, x); };
+  await swatch(0, 'Rename'); await page.keyboard.type('Moss'); await page.keyboard.press('Enter');
+  assert.equal((await kept(page, 'palettes')).list[0].rows[0].names[0], 'Moss');
+  await press(page, 'Palette options'); await press(page, 'Surround'); await press(page, '18% grey');
+  assert.ok(await page.$('.krows[data-surround=grey]'));
+  await done(page, 'check');
+}
+ok('Check fixes and print; Suggest, a colour’s name, surround');
+
+// ── the lit object and the still life ──
+{
+  const page = await open(browser, base, { height: 1000 });
+  await press(page, 'Light'); await press(page, 'Object');
+  const px = () => page.$eval('canvas.object', (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((a, v, i) => (a * 31 + v * (i % 7)) % 1e9, 7));
+  const seenPx = new Set([await px()]);
+  for (const b of ['Cube', 'Cloth', 'Drape', 'Crumple']) { await press(page, b); await wait(300); seenPx.add(await px()); }
+  await press(page, 'Finish: Material’s own'); await press(page, 'Satin'); await wait(300); seenPx.add(await px());
+  await press(page, 'Shading: Smooth'); await press(page, 'Banded'); await wait(300); seenPx.add(await px());
+  await type(page, 'Height', -60); await wait(300); seenPx.add(await px());
+  assert.equal(seenPx.size, 8, 'every shape, fold, finish and light draws its own picture');
+  await press(page, 'Sphere'); await type(page, 'Height', 45); await wait(200);
+  await page.click('canvas.object'); await wait(80); assert.ok(await sent(page), 'a click takes the colour');
+  await press(page, 'Layers'); await wait(900);
+  const still = () => page.$eval('canvas.still', (c) => c.toDataURL());
+  const a = await still(); await press(page, 'Flats'); await wait(100); const b = await still(); await press(page, 'Ramps'); await wait(100);
+  assert.ok(a !== b && b !== (await still()), 'layers, flats and ramps differ');
+  await done(page, 'pictures');
+}
+ok('Light on an object, and the still life under the layers');
 
 // ── Panel parts: a tool off, as a tab, pinned ──
 {
@@ -255,10 +314,11 @@ for (const [q, width] of [['docked=1', 180], ['compact=1', 200], ['', 220], ['pl
   const page = await open(browser, base, { q, width, height: 900 });
   const cut = await page.$$eval('[role=tab]', (l) => l.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
   if (cut.length) { console.log(`tabs too narrow: ${q} ${width}px: ${cut}`); process.exitCode = 1; }
-  for (const t of ['Ramp', 'Mix', 'Harmony', 'Light', 'Layers', 'Palette', 'Check', 'Vary']) {
+  for (const [t, sub] of [['Ramp'], ['Mix'], ['Harmony'], ['Light'], ['Light', 'Object'], ['Layers'], ['Palette'], ['Palette', 'Suggest'], ['Check'], ['Check', 'Print'], ['Vary']]) {
     if ((await page.evaluate(() => document.querySelector('[role=tab][aria-selected=true]')?.textContent)) !== t) await press(page, t);
+    if (sub) { await press(page, sub); await wait(150); }
     const over = await page.evaluate(() => { const b = document.querySelector('.body'), r = b.getBoundingClientRect(); return [...b.querySelectorAll('.tool *')].filter((e) => e.getBoundingClientRect().right > r.right + 1).map((e) => `${e.className || e.tagName} "${e.textContent.slice(0, 20)}"`).slice(0, 3); });
-    if (over.length) { console.log(`over the side: ${q} ${width}px ${t}: ${over}`); process.exitCode = 1; }
+    if (over.length) { console.log(`over the side: ${q} ${width}px ${t} ${sub ?? ''}: ${over}`); process.exitCode = 1; }
   }
   await done(page, q);
 }

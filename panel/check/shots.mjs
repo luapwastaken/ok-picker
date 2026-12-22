@@ -8,6 +8,8 @@ const out = path.join(root, 'shots');
 mkdirSync(out, { recursive: true });
 const only = process.argv[2] ?? '';
 const TOOLS = ['Ramp', 'Mix', 'Harmony', 'Light', 'Layers', 'Palette', 'Check', 'Vary'];
+/** what is behind a button inside a tool, each a picture of its own */
+const INSIDE = { Light: ['Object'], Palette: ['Suggest'], Check: ['Print'] };
 const LAYOUTS = [
   { name: 'win-docked', q: 'docked=1', width: 236, height: 760 },
   { name: 'win-compact', q: 'compact=1', width: 230, height: 900 },
@@ -16,13 +18,14 @@ const LAYOUTS = [
 ];
 const { srv, base } = await serve();
 const browser = await launch();
-for (const l of LAYOUTS) for (const t of ['none', ...TOOLS]) {
-  const name = `${l.name}-${t.toLowerCase()}`;
+for (const l of LAYOUTS) for (const [t, sub] of ['none', ...TOOLS].flatMap((x) => [[x], ...(INSIDE[x] ?? []).map((y) => [x, y])])) {
+  const name = [l.name, t, sub].filter(Boolean).join('-').toLowerCase();
   if (!name.includes(only)) continue;
   const page = await open(browser, base, l);
   const now = await page.evaluate(() => document.querySelector('[role=tab][aria-selected=true]')?.textContent ?? 'none');
   if (t !== now) await press(page, t === 'none' ? now : t);
   if (t === 'Palette') { await press(page, 'Ramp'); await press(page, 'Add to palette'); await press(page, 'Palette'); await press(page, 'Add colour'); }
+  if (sub) await press(page, sub);
   await wait(600);
   // grown to its contents, so the whole tool is in the picture
   const h = await page.evaluate(() => { const b = document.querySelector('.body'); return innerHeight + Math.max(0, b.scrollHeight - b.clientHeight); });

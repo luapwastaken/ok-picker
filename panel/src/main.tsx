@@ -25,7 +25,7 @@ import { hold } from './model/anchor.ts';
 import { coloursOf, current, usePalettes } from './model/palettes.ts';
 import { takeFile, takeText } from './tools/palette.tsx';
 import { useHistory } from './parts/history.ts';
-import { android, platform, Tap } from './platform.ts';
+import { android, photoshop, platform, Tap } from './platform.ts';
 import type { PartProps } from './parts/types.ts';
 import { eyedropperArmed, observeCspColor, subscribeEyedropper } from './eyedropper.ts';
 import { bridge, type Display, type Edge, type Phase } from './bridge.ts';
@@ -42,7 +42,7 @@ type Dock = 'left' | 'right' | 'float';
 type Skin = { strip: string; body: string; line: string; title: number };
 type Status = { state: 'connected' | 'connecting' | 'disconnected' | 'unpaired'; detail?: string };
 type Csp = { index: number; transparent: boolean; canSet: boolean };
-type CspColor = { r: number; g: number; b: number; index?: number; transparent?: boolean; canSet?: boolean };
+type CspColor = { r: number; g: number; b: number; index?: number; transparent?: boolean; canSet?: boolean; /** the last colour sent waits for the program (Photoshop) */ held?: boolean };
 
 /** how long a sent colour still counts as ours when CSP reports it back */
 const ECHO_MS = 1500;
@@ -127,6 +127,7 @@ function App() {
         // canSet flips at every stroke and nothing on screen shows it, so it stays out of state: a stroke re-renders nothing
         const wasFree = canSet.current;
         canSet.current = next.canSet;
+        if (c.held) setWaiting(true);
         if (next.canSet && !wasFree) setWaiting(false); // CSP is free: native has sent the held colour
         if (prev.index !== next.index || prev.transparent !== next.transparent) {
           setCsp(next);
@@ -227,7 +228,7 @@ function App() {
         ],
       },
     ];
-    items.push('separator', ...(android
+    if (!photoshop) items.push('separator', ...(android
       ? [{ label: 'Pair with CSP…', onSelect: () => bridge.pair() }, { label: 'Send report', onSelect: () => bridge.sendReport() }]
       : [{ label: 'Open with Clip Studio', checked: auto, onSelect: () => { setAuto(!auto); bridge.auto(!auto); } }]));
     menu.open(e.currentTarget.getBoundingClientRect(), items, { owner: e.currentTarget, width: android ? 220 : 180 });
@@ -253,7 +254,7 @@ function App() {
   // CSP is busy for every stroke (however long) and under dialogs, and the two look the same. Busy shows only when it
   // matters: a colour picked here is waiting for CSP. It never dims or resizes anything.
   const busy = waiting && status.state === 'connected';
-  const statusText = armed ? `${Tap} the canvas to pick` : busy ? 'Sent when CSP is free' : status.detail && status.state !== 'connected' ? `${STATUS_TEXT[status.state]}: ${status.detail}` : STATUS_TEXT[status.state];
+  const statusText = armed ? `${Tap} the canvas to pick` : busy ? `Sent when ${photoshop ? 'Photoshop' : 'CSP'} is free` : status.detail && status.state !== 'connected' ? `${STATUS_TEXT[status.state]}: ${status.detail}` : STATUS_TEXT[status.state];
   const message = csp.transparent ? 'Transparent colour' : statusText;
   const boxState = busy ? 'busy' : status.state === 'connecting' ? 'connecting' : status.state === 'connected' ? 'ok' : 'bad';
   // what Match can take a value from: the sub colour, the last few used, and the palette
@@ -280,7 +281,7 @@ function App() {
     <div className="frame" data-min={minimized || undefined} data-docked={docked || undefined} data-dock={android ? dock : undefined} data-compact={layout !== 'full' || undefined}>
       <header className="title" onPointerDown={titleDown} onPointerMove={titleMove} onPointerUp={titleUp} onPointerCancel={titleUp}>
         <button type="button" className="tb" aria-label="Palette menu" onClick={(e) => (e.preventDefault(), openMenu(e as never))}>{android ? <List size={18} /> : <i className="mark" />}</button>
-        <div className="tab"><Palette size={android ? 18 : 14} weight={android ? 'fill' : 'regular'} /><span>OK Picker</span></div>
+        {!photoshop && <div className="tab"><Palette size={android ? 18 : 14} weight={android ? 'fill' : 'regular'} /><span>OK Picker</span></div>}
         <span className="grow" />
         <Tooltip content="Grey check: the panel in grey, to judge values">
           <button type="button" className="tb tg" aria-label="Grey check" aria-pressed={parts.grey} onClick={toggleGrey}>G</button>

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { cssColor, hexToOklch, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { greyOf, valueOf } from 'dt:shared/color/value.ts';
 import { menu, type MenuItem } from 'dt:renderer/ui/menu.ts';
+import { toast } from 'dt:renderer/ui/toast.ts';
 import { Slider } from 'dt:renderer/ui/Slider.tsx';
 import type { ComponentProps } from 'react';
 import { css } from '../boxes.tsx';
@@ -75,3 +76,10 @@ export function useOpen<T extends string>(first: T | null = null): [T | null, (v
 }
 export const Bar = ({ children }: { children: ReactNode }) => <div className="tbar">{children}</div>;
 export const Note = ({ children }: { children: ReactNode }) => <p className="cnote">{children}</p>;
+
+/** a change with Undo: what the store held before is put back */
+export function withUndo<T extends object>(message: string, store: { get(): T; set(patch: Partial<T>): void }, run: () => void) {
+  const was = store.get();
+  run();
+  toast.show({ message, undo: () => store.set(was) });
+}
