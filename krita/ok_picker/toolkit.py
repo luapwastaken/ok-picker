@@ -258,34 +258,41 @@ class _Slider(QSlider):
 
 
 class Slide(QWidget):
-    """A label, a slider and a number, in whole steps."""
+    """A label, a slider and a number, in whole steps or in `step`s."""
 
-    LABEL = "Saturation"  # every label column is as wide as the widest
+    LABEL = "Translucency"  # every label column is as wide as the widest
 
-    def __init__(self, label, lo, hi, unit, fn):
+    def __init__(self, label, lo, hi, unit, fn, step=1):
         super().__init__()
-        self.fn = fn
+        self.step = step
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
         name = QLabel(label)
         name.setFixedWidth(name.fontMetrics().horizontalAdvance(self.LABEL) + 2)
         self.slider = _Slider(Qt.Orientation.Horizontal)
-        self.slider.setRange(lo, hi)
         self.slider.setMinimumWidth(40)
         self.slider.setPageStep(10)
-        self.field = NumField(lo, hi, 1, 0, unit)
+        self.field = NumField(lo, hi, step, 0 if step == 1 else 1, unit)
         self.field.setFixedWidth(self.field.minimumWidth())
-        self.field.setToolTip(f"{label}, {unit}")
+        self.field.setToolTip(f"{label}, {unit}" if unit else label)
+        self.span(lo, hi)
         row.addWidget(name)
         row.addWidget(self.slider, 1)
         row.addWidget(self.field)
-        self.slider.valueChanged.connect(fn)
-        self.field.committed.connect(lambda v: fn(round(v)))
+        self.slider.valueChanged.connect(lambda v: fn(v * step))
+        self.field.committed.connect(lambda v: fn(round(v / step) * step))
+
+    def span(self, lo, hi):
+        """Another range. The slider's own clamping is not an edit."""
+        self.slider.blockSignals(True)
+        self.slider.setRange(round(lo / self.step), round(hi / self.step))
+        self.slider.blockSignals(False)
+        self.field.lo, self.field.hi = lo, hi
 
     def show_value(self, v):
         self.slider.blockSignals(True)
-        self.slider.setValue(v)
+        self.slider.setValue(round(v / self.step))
         self.slider.blockSignals(False)
         self.field.set_value(v)
 
@@ -438,12 +445,13 @@ class Chips(QWidget):
 
 class Flow(QLayout):
     """Widgets one after another, on to the next line where they don't fit. With `cell` they fill even columns at least that
-    wide; with `push` the last one keeps to the right."""
+    wide; with `push` the last one keeps to the right; with `fill` the lines are as even as they can be, and those that can grow take
+    them to the edge."""
 
-    def __init__(self, parent=None, cell=0, push=False, gap=GAP):
+    def __init__(self, parent=None, cell=0, push=False, fill=False, gap=GAP):
         super().__init__(parent)
         self.setContentsMargins(0, 0, 0, 0)
-        self.cell, self.push, self.gap, self.items = cell, push, gap, []
+        self.cell, self.push, self.fill, self.gap, self.items = cell, push, fill, gap, []
 
     def addItem(self, item):
         self.items.append(item)
@@ -477,8 +485,36 @@ class Flow(QLayout):
         shown = [i.sizeHint() for i in self.items if not i.isEmpty()]
         return QSize(self.cell or max((s.width() for s in shown), default=0), max((s.height() for s in shown), default=0))
 
+    def _lines(self, sizes, width):
+        """How many go on each line: the fewest lines they fit on, a full line shorter than the next by one at most."""
+        n = len(sizes)
+        for lines in range(1, n + 1):
+            counts = [n * (k + 1) // lines - n * k // lines for k in range(lines)]
+            at = [sum(counts[:k]) for k in range(lines + 1)]
+            if all(sum(sizes[a:b]) + self.gap * (b - a - 1) <= width for a, b in zip(at, at[1:])):
+                break
+        return counts
+
+    def _fill(self, rect, move, shown):
+        sizes, y, at = [i.sizeHint() for i in shown], 0, 0
+        for count in self._lines([s.width() for s in sizes], rect.width()) if shown else ():
+            line = sizes[at : at + count]
+            grows = [bool(i.expandingDirections() & Qt.Orientation.Horizontal) for i in shown[at : at + count]]
+            share = (rect.width() - sum(s.width() for s in line) - self.gap * (count - 1)) / (sum(grows) or 1)
+            x = 0.0
+            for item, s, grow in zip(shown[at:], line, grows):
+                w = s.width() + share * grow
+                if move:
+                    item.setGeometry(QRect(rect.left() + round(x), rect.top() + y, round(x + w) - round(x), s.height()))
+                x += w + self.gap
+            at += count
+            y += max(s.height() for s in line) + self.gap
+        return max(0, y - self.gap)
+
     def _place(self, rect, move):
         shown = [i for i in self.items if not i.isEmpty()]
+        if self.fill:
+            return self._fill(rect, move, shown)
         x, y, high = 0, 0, 0
         cols = max(1, min(len(shown) or 1, (rect.width() + self.gap) // (self.cell + self.gap))) if self.cell else 0
         for k, item in enumerate(shown):
@@ -510,6 +546,17 @@ def flow(widgets, **how):
     return box
 
 
+def columns(*widgets, stretch=()):
+    """The widgets side by side in a widget of their own."""
+    box = QWidget()
+    row = QHBoxLayout(box)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(GAP)
+    for i, w in enumerate(widgets):
+        row.addWidget(w, stretch[i] if i < len(stretch) else 0)
+    return box
+
+
 # ── slow work, in slices ────────────────────────────────────────────────────────────────────────
 
 
@@ -532,6 +579,13 @@ class Jobs:
         self.jobs[name] = [key, time.perf_counter() + delay / 1000, make, done, None]
         if not self.timer.isActive():
             self.timer.start(15)
+
+    def latest(self, name, key, make, done):
+        """Like `run` with no rest, for what is shown while something is dragged: the job under way ends first, and its
+        `done` asks again for whatever is wanted by then."""
+        job = self.jobs.get(name)
+        if not (job and job[2]):
+            self.run(name, key, make, done)
 
     def drop(self, name):
         self.jobs.pop(name, None)

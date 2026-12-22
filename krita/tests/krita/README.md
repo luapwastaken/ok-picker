@@ -19,7 +19,8 @@ Hold value across full hue sweeps in every style, read back through the harness'
 the Value field, Hold hue and Match (Krita's background colour and recent colours); the colour field in a dozen
 syntaxes and what it says when it can't read one; the number fields; previous, tints and recent; colours changed
 outside the docker; the eight colour tools at 240 and 400 px (opening, closing, nothing cut off, the ramp staying put after
-a pick, drags with a tool open); document and tab switching; the two actions; one write per drag move; layout at 240, 480
+a pick, drags with a tool open), the lit object while its light turns, the still life, Check's Print view, Suggest, and the
+parts sheet with a tool pinned; document and tab switching; the two actions; one write per drag move; layout at 240, 480
 and 620 px (nothing clipped, no horizontal bar, areas scale); the marker ring at every edge; timing and memory
 over thousands of events; the Python Plugin Manager entry; and, when given sample palettes, Krita loading the
 `.kpl` files Design Tools writes. Screenshots: every style and model at 240 and 480 px, Hold value off and on,

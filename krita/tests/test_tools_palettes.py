@@ -9,7 +9,6 @@ import fx
 from ok_picker import palread, palwrite, parse
 from test_tools_math import T, Same, tup
 
-WRITERS = {ext: write for ext, _, write in palwrite.FORMATS}
 
 
 def unzip(data):
@@ -20,8 +19,8 @@ def unzip(data):
 class Palettes(Same):
     def test_writers(self):
         for case in T["writers"]:
-            swatches = [palwrite.Swatch(n, tup(o), g, s) for n, o, g, s in case["swatches"]]
-            for ext, write in WRITERS.items():
+            swatches = [palwrite.Swatch(n, tup(o), *more) for n, o, *more in case["swatches"]]
+            for ext, _, write in palwrite.FORMATS:
                 data = write(case["name"], swatches)
                 with self.subTest(name=case["name"], ext=ext):
                     if ext in ("ase", "aco"):
@@ -31,10 +30,7 @@ class Palettes(Same):
                     elif ext == "swatches":
                         self.assertIsNone(fx.differ(json.loads(unzip(data)["Swatches.json"]), case["swatches_zip"]))
                     elif ext == "hex":
-                        self.assertEqual(data.decode().split()[: len(swatches)], [palwrite.okcolor.to_hex(s.oklch)[1:] for s in swatches])
-                    elif ext == "json":  # full precision: the last digit of a double may differ
-                        self.assertIsNone(fx.differ(json.loads(data), json.loads(case["json"])))
-                        self.assertEqual(data.count(b"\n"), case["json"].count("\n"))
+                        self.assertEqual(data.decode().split(), [palwrite.okcolor.to_hex(s.oklch)[1:] for s in swatches])
                     else:
                         self.assertEqual(data.decode(), case[ext])
 

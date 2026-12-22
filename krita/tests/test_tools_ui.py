@@ -267,6 +267,130 @@ class ToolsUi(unittest.TestCase):
         tool.use.click()
         self.assertTrue(self.state.palette["rows"])
 
+    def test_check(self):
+        self.state.add_colour((0.6, 0.1, 30.0))
+        self.state.add_colour((0.602, 0.1, 250.0))
+        was = self.state.palettes
+        tool = self.open("check")
+        row = tool.rows["grey"]
+        self.assertEqual(row.words.text(), "Same grey")
+        row.fix.click()
+        settle(self.docker)
+        self.assertIsNone(row.problem)
+        self.tools.undo.click()
+        settle(self.docker)
+        self.assertEqual(self.state.palettes["list"], was["list"])
+        row.ignore.click()
+        settle(self.docker)
+        self.assertIsNone(row.problem)
+        self.assertEqual(len(self.state.check["ignored"]), 1)
+        self.state.add_colour((0.7, 0.35, 140.0))
+        tool.view.buttons["print"].click()
+        settle(self.docker)
+        self.assertFalse(tool.wide.isHidden())
+        self.assertTrue(tool.ink_name.text().startswith("Riso "))
+        tool._map()
+        settle(self.docker)
+        self.assertTrue(tool.wide.isHidden())
+
+    def test_suggest(self):
+        tool = self.open("palette")
+        tool.suggest_button.click()
+        settle(self.docker)
+        self.assertEqual(len(tool.found.cells), 5)
+        found = list(tool.found.cells)
+        self.state.set("suggest", seed=9)
+        settle(self.docker)
+        self.assertNotEqual(tool.found.cells, found)
+        self.state.set("palview", surround="grey")
+        self.state.add_colour(found[0])
+        settle(self.docker)
+        self.assertTrue(tool.box.autoFillBackground())
+
+    def test_object(self):
+        self.docker.resize(300, 900)
+        self.docker.show()
+        tool = self.open("light")
+        tool.view.buttons["object"].click()
+        settle(self.docker)
+        for shape in ("sphere", "cube", "cloth"):
+            tool.shape.buttons[shape].click()
+            settle(self.docker)
+            self.assertTrue(tool.picture.shown[1], shape)
+            self.assertEqual(tool.picture.image.width(), 160 if shape == "cloth" else 200)
+        # while the light turns, the small picture keeps up; the large one comes when it rests
+        before = tool.picture.image.copy()
+        for v in range(10):
+            tool.angle.slider.setValue(v * 9)
+            APP.processEvents()
+            time.sleep(0.03)
+        self.assertFalse(tool.picture.shown[1])
+        settle(self.docker)
+        self.assertTrue(tool.picture.shown[1])
+        self.assertNotEqual(tool.picture.image, before)
+        was = self.docker.session.value
+        self.drag(tool.picture, (0.5, 0.5))
+        self.assertNotEqual(self.docker.session.value, was)
+        tool.height_.slider.setValue(-60)
+        tool.view.buttons["zones"].click()
+        settle(self.docker)
+        self.assertEqual((self.state.light["elevation"], tool.height_.slider.value()), (-60, 5))
+
+    def test_still(self):
+        tool, seen = self.open("layers"), []
+        for show in ("layers", "ramps", "flats"):
+            tool.show_.buttons[show].click()
+            settle(self.docker)
+            seen.append(tool.still.image.copy())
+        self.assertEqual(len([a for i, a in enumerate(seen) if a not in seen[:i]]), 3)
+
+    def test_parts(self):
+        order = list(self.state.parts["order"])
+        self.docker.show_sheet()
+        sheet = self.docker.sheet
+        self.assertTrue(self.docker.controls.isHidden())
+        sheet.shows["harmony"].buttons["pinned"].click()
+        sheet.shows["vary"].buttons["off"].click()
+        sheet.shows["tints"].click()
+        for _ in range(3):
+            sheet.rows["harmony"].findChild(type(sheet.rows["harmony"].layout().itemAt(0).widget())).stepped.emit(-1)
+        settle(self.docker)
+        self.assertEqual(self.state.parts["order"].index("harmony"), order.index("harmony") - 3)
+        sheet.findChildren(importlib.import_module(QT + ".QtWidgets").QToolButton)[0].click()
+        self.assertIsNone(self.docker.sheet)
+        d, column = self.docker, self.docker.controls.layout()
+        harmony = self.tools.made["harmony"]
+        self.assertFalse(harmony.isHidden())
+        self.assertLess(column.indexOf(harmony), column.indexOf(self.tools))
+        self.assertTrue(d.parts["tints"].isHidden() and self.tools.tabs["vary"].isHidden() and self.tools.tabs["harmony"].isHidden())
+        self.open("mix")
+        self.assertFalse(harmony.isHidden() or self.tools.made["mix"].isHidden())
+        # the next start has the same layout; back to a tab, the tool is under the tabs again
+        settle(self.docker)
+        d.deleteLater()
+        self.docker, self.view = make_docker(self.store)
+        self.tools, self.state = self.docker.tools, self.docker.tools.state
+        self.assertFalse(self.tools.made["harmony"].isHidden())
+        self.state.use_preset("full")
+        settle(self.docker)
+        self.assertTrue(self.tools.made["harmony"].isHidden())
+        self.assertFalse(self.open("harmony").isHidden())
+        self.state.use_preset("minimal")
+        settle(self.docker)
+        self.assertTrue(all(b.isHidden() for b in self.tools.tabs.values()))
+        self.assertEqual([p for p, w in self.docker.parts.items() if not w.isHidden()], ["area"])
+
+    def test_older_settings(self):
+        self.docker.deleteLater()
+        self.store = Store({("ok_picker", "style"): "square", ("ok_picker", "tool_tabs"): '{"open":"mix"}', ("ok_picker", "tool_light"): '{"azimuth":30,"elevation":20}'})
+        self.docker, self.view = make_docker(self.store)
+        self.tools, self.state = self.docker.tools, self.docker.tools.state
+        settle(self.docker)
+        self.assertFalse(self.tools.made["mix"].isHidden())
+        self.assertFalse(any(b.isHidden() for b in self.tools.tabs.values()))
+        self.assertEqual([p for p, w in self.docker.parts.items() if w.isHidden()], ["sliders"])
+        self.assertEqual((self.state.light["azimuth"], self.state.light["view"]), (30, "zones"))
+
     def drag(self, w, *points):
         """Press at the first point (0..1 of the widget), move through the rest, let go at the last."""
         qt, core = importlib.import_module(QT + ".QtTest").QTest, importlib.import_module(QT + ".QtCore")
@@ -319,8 +443,12 @@ class ToolsUi(unittest.TestCase):
                     self.assertTrue(it.fn or it.sub is not None, it.label)
                     lines(it.sub or ())
 
+        self.state.set("light", view="object")
         for tid in self.tools.tabs:
             tool = self.open(tid)
+            if tid == "palette":
+                tool.suggest_button.click()
+                settle(self.docker)
             for w in tool.findChildren(qw.QWidget):
                 items = getattr(w, "items", None)
                 if callable(items):
@@ -328,7 +456,7 @@ class ToolsUi(unittest.TestCase):
                     lines(made)
                     fill(qw.QMenu(), made)
                 menu = getattr(w, "menu", None)
-                if menu and hasattr(w, "cells"):
+                if menu and getattr(w, "cells", None):
                     lines(menu(0))
 
 

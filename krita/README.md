@@ -57,6 +57,10 @@ The tabs under the swatches open one tool at a time; click the open tab to close
 Krita's colour. A row stays where it is while you pick from it, and starts again from the next colour that comes from
 somewhere else. No tool touches the document.
 
+**⋯** after the tabs opens **Parts**: each part of the picker on or off, each tool **Off**, a **Tab** or **Pinned** (always
+open, among the picker's parts), and their order, dragged by the dots or moved with Up and Down. **Full**, **Compact** and
+**Minimal** are starting points. **Sliders** adds the model's sliders under the Square and the Wheel.
+
 - **Ramp:** light to shadow steps of the current colour for a material (**Cloth**, **Skin**, **Metal** and others) under
   a light, with the grey of each step under it. **Base** follows the current colour or is pinned to one. **Curves** drags
   the lightness, chroma or hue of a step. **Same value** shows ramps of other hues with the same grey. **Push**, **Hue
@@ -65,17 +69,23 @@ somewhere else. No tool touches the document.
   it mixes, paint included. **Paint recipe** lists the paints that come closest to the current colour, from the paints
   you have switched on.
 - **Harmony:** complement, analogous, triad, split and tetrad.
-- **Light:** the ramp's colour as a lit ball, with the colour of every light zone. Set the light, its strengths, its
-  angle, the rim light and the ground colour. The light is the same one Ramp uses.
+- **Light:** the ramp's colour under a light, the same one Ramp uses. **Zones** is a lit ball with the colour of every light
+  zone: set the light, its strengths, its angle, the rim light and the ground colour. **Object** is the whole ramp on a
+  sphere, a cube or cloth (**Curtain**, **Drape**, **Crumple**), in the material's own finish or **Satin**, **Silk**,
+  **Linen** or **Gold**, smooth or banded; **Surface** has the finish's numbers. Click either picture to take a colour.
 - **Layers:** the shadow, light, rim and mood layers that shade all of the palette's flats at once: colour, blending mode
-  and opacity, to set up by hand. Click a flat to leave it out, make it a background or make it matter most. **Copy**
-  copies the layers as text.
+  and opacity, to set up by hand. A still life shows the flats under them, with each flat's own ramp, or plain. Click a
+  flat to leave it out, make it a background or make it matter most. **Copy** copies the layers as text.
 - **Palette:** ramps and loose colours, in as many palettes as you like. **Open** reads `.kpl`, `.ase`, `.aco`, `.gpl`,
-  `.swatches`, `.hex`, `.json`, `.css`, `.txt`, and pictures (their main colours). **Save as** writes `.kpl`, `.ase`,
-  `.aco`, `.gpl`, `.swatches`, hex, CSS, Tailwind, JSON, design tokens and an SVG sheet. A `.kpl` is offered Krita's own
-  palettes folder: saved there, it is in Krita's Palette docker from the next start.
-- **Check:** the palette, or the ramp while the palette is empty, in greyscale and as four kinds of colour vision see it,
-  with the two colours that come closest.
+  `.swatches`, `.hex`, colours in a text, CSS or JSON file, and pictures (their main colours; **⋯** sets how many).
+  **Save as** writes `.kpl`, `.ase`, `.aco`, `.gpl`, `.swatches` and `.hex`. A `.kpl` is offered Krita's own palettes
+  folder: saved there, it is in Krita's Palette docker from the next start. **Suggest** makes colours that go with the
+  palette, or with the current colour. **Surround** puts the palette on 18% grey or on its own darkest colour. The menus
+  of a row and of a loose colour rename, copy, move and remove.
+- **Check:** the palette, or the ramp while the palette is empty. **Vision** shows it in greyscale and as four kinds of
+  colour vision see it, with the colours that come too close; **Fix** moves their values apart, **Ignore** leaves a grey
+  pair alone, and **Min ΔE** and **Min value** say how close is too close. **Print** gives the current colour as ≈CMYK,
+  whether sRGB and P3 have it, and the nearest Riso ink; **Map into sRGB** brings in the palette's colours outside it.
 - **Vary:** other colour schemes, or other lights, for what you have. **More like this** goes on from the chosen one,
   **Subjects** says what is in the picture, **Locks** keeps a ramp as it is, **Use** makes a palette of it.
 
@@ -88,7 +98,8 @@ With an area, ring or plane focused the arrow keys move it (Shift ×10).
 
 ### Saved between sessions
 
-Style, model, plane, both holds, the Copy format, the recent colours, the open tool, every tool's settings and the palettes.
+Style, model, plane, both holds, the Copy format, the recent colours, the open tool, every tool's settings, the palettes, and the
+parts with their order. Settings from an older version stay as they were, with every tool on a tab.
 
 ## Limits
 
@@ -100,21 +111,23 @@ Style, model, plane, both holds, the Copy format, the recent colours, the open t
 
 ```
 python -m unittest discover -s tests
-node tests/make_fixtures.mjs     # only to regenerate the fixtures and ok_picker/namelist.py from Design Tools
-python tests/bench.py            # timings of the grids and the hold moves
+node tests/make_fixtures.mjs     # only to regenerate the fixtures, ok_picker/namelist.py and inklist.py
+python tests/bench.py            # timings of the grids, the hold moves and the tools
 ```
 
 The maths (`okcolor`, `fast`, `value`, `models`, `hold`, `planes`, `areas`, `parse`, `formats`, `arith`, `tints`) is a
 port of Design Tools' colour picker and is checked against Design Tools itself (and culori) on a few thousand cases per
 function: numbers to 1e-9, hexes, pixels and text byte for byte. The colour tools' maths (`ramp`, `harmony`, `kelvin`,
 `scene`, `zones`, `km`, `mix`, `paintrecipe`, `layers`, `generate`, `variations`, `checks`, `names`, `palread`,
-`palwrite`, `extract`) is a port too, checked the same way against `tests/fixtures_tools.json`. The docker's logic that
+`palwrite`, `extract`, `adjust`, `finish`, `lit`, `still`) is a port too, checked the same way against `tests/fixtures_tools.json`. The docker's logic that
 needs no Qt (`session`, `channels`, `layout`, `artcache`) is unit-tested here, and so is what the tools keep
 (`toolstate`). `test_tools_ui.py` drives the docker and its tools with a stand-in for Krita; it needs PyQt6 or PyQt5
 and is skipped without one. The Krita calls (`kritaio.py`) only run inside Krita.
 
-Slow work (the layers, the paint recipes, the schemes, the colours of a picture) runs in slices of a few milliseconds
-between Krita's own events (`toolkit.Jobs`), so nothing waits for it.
+Slow work (the layers, the paint recipes, the schemes, the checks, the colours of a picture, the lit object) runs in slices
+of a few milliseconds between Krita's own events (`toolkit.Jobs`), so nothing waits for it. While its light turns the
+object is drawn small and scaled up, and in full once the slider rests. The still life's shapes are drawn once; a new colour
+only changes the few hundred different pixels it has.
 
 Known differences, all float noise: the hue of a colour with next to no chroma, a dark primary's HSB hue that can read 360
 for 0, and now and then one more digit in a copied `hsl()`. Of the `color()` profiles only `srgb`, `srgb-linear` and

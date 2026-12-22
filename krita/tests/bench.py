@@ -95,3 +95,18 @@ row("the layers of one flat", lambda i: space.finish(layers.solve_steps(state.fl
 row("paint recipes, 2 paints", lambda i: space.finish(paintrecipe.recipes_steps((0.62, 0.13, 30.0 + i), PIGMENTS, 2)), n=7)
 row("paint recipes, 3 paints", lambda i: space.finish(paintrecipe.recipes_steps((0.62, 0.13, 30.0 + i), PIGMENTS, 3)), n=3)
 row("other ramps of the same value", lambda i: variations.ramp_alternatives({**r, "base": (0.62, 0.13, 30.0 + i)}), n=7)
+print("-- the object under Light: all of it, then a new light, then a new colour")
+from ok_picker import finish, lit  # noqa: E402
+
+fin, steps = finish.finish_of("cloth"), [s.oklch for s in ramp.steps_of(r)]
+for shape, fold, sizes in (("sphere", "", (72, 200)), ("cube", "", (72, 200)), ("cloth", "curtain", (64, 160)), ("cloth", "crumple", (64, 160))):
+    for size in sizes:
+        def shape_at(_i=0):
+            lit._KEPT.clear()
+            return space.finish(lit.surface_steps(shape, size, fold))
+
+        row(f"{fold or shape}, {size} px: shape", shape_at, n=3)
+        sf = shape_at()
+        row(f"{fold or shape}, {size} px: light", lambda i: space.finish(lit.light_steps(sf, fin, 40 + i, 45)), n=5)
+        seen = space.finish(lit.light_steps(sf, fin, 40, 45))
+        row(f"{fold or shape}, {size} px: colours", lambda i: space.finish(lit.paint_steps(seen, steps, "cloth", light.light, fin)), n=5)

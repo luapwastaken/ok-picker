@@ -37,7 +37,7 @@ def ramp_of(s):
 class Maths(Same):
     def test_no_qt(self):
         code = ("import sys; sys.path.insert(0, sys.argv[1]); "
-                "from ok_picker import " + ", ".join(m.__name__.split(".")[-1] for m in (checks, extract, generate, harmony, kelvin, km, layers, mix, names, paintrecipe, ramp, scene, variations, zones)) + ", palread, palwrite, parse, toolstate; "
+                "from ok_picker import " + ", ".join(m.__name__.split(".")[-1] for m in (checks, extract, generate, harmony, kelvin, km, layers, mix, names, paintrecipe, ramp, scene, variations, zones)) + ", adjust, finish, lit, palread, palwrite, parse, still, toolstate; "
                 "assert not [m for m in sys.modules if m.startswith(('PyQt', 'krita'))]")
         subprocess.run([sys.executable, "-c", code, str(fx.HERE.parent)], check=True)
 
@@ -120,7 +120,7 @@ class Maths(Same):
                 flats = [layers.Flat(i, n, h, m, tup(s), tup(l), star, back) for i, n, h, m, s, l, star, back in c["flats"]]
                 for f, s in zip(flats, c["specs"]):
                     r = ramp_of(s)
-                    yield f, layers.targets_of(r, ramp.steps_of(r)), (f.shadow, f.light)
+                    yield f, layers.targets_of(r, ramp.steps_of(r))[:2], (f.shadow, f.light)
                 r = layers.solve_recipe(flats, c["space"], c["lightMode"])
                 on = set(c["on"])
                 rows = layers.rows_of(r, flats, c["light"], c["shadow"], 35, 15, on)
@@ -133,6 +133,7 @@ class Maths(Same):
 
     def test_generate(self):
         self.every(((seed, n, style), generate.generate(seed, n, style, hues), want) for seed, n, style, hues, want in T["generate"])
+        self.every(((seed, n, style), generate.generate(seed, n, style, hues, [tup(o) for o in taken]), want) for seed, style, taken, n, hues, want in T["suggest"])
 
     def test_variations(self):
         def shape(cells):

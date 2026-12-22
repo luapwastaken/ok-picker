@@ -10,16 +10,22 @@ import math
 import re
 import time
 
-from . import layers, palread, palwrite, parse, ramp, scene, variations
+from . import finish, generate, layers, lit, palread, palwrite, parse, ramp, scene, variations
 from .km import PIGMENTS
 from .mix import MID_MAX, MID_MIN, PATHS
 from .names import auto_name
+from .okcolor import linear_to_srgb, to_oklch
 from .session import GROUP
 from .space import hex_of
+from .value import hold_value, value_of
 from .zones import DEFAULT_STRENGTHS, GROUND, LAMPS
 
 TOOLS = (("ramp", "Ramp"), ("mix", "Mix"), ("harmony", "Harmony"), ("light", "Light"), ("layers", "Layers"), ("palette", "Palette"), ("check", "Check"), ("vary", "Vary"))
 TOOL_IDS = tuple(i for i, _ in TOOLS)
+PARTS = (("styles", "Styles"), ("area", "Picker"), ("numbers", "Numbers"), ("sliders", "Sliders"), ("holds", "Hold"), ("hex", "Colour code"), ("current", "Current and previous"), ("tints", "Tints"), ("recent", "Recent"))
+PART_IDS = tuple(i for i, _ in PARTS + TOOLS)
+# what a layout starts from: the parts shown, and the tools behind tabs
+PRESETS = {"full": (tuple(i for i, _ in PARTS if i != "sliders"), TOOL_IDS), "compact": (("area", "holds", "hex"), TOOL_IDS), "minimal": (("area",), ())}
 LAYER_KEYS = ("rim", "mood", "light", "shadow2", "shadow", "cast")
 
 
@@ -91,7 +97,32 @@ def _clean_light(s):
     v = s.get("strengths")
     own = isinstance(v, list) and len(v) == 4
     return {"strengths": tuple(number(x, lo, hi, d) for x, (_, _, lo, hi), d in zip(v, LAMPS, DEFAULT_STRENGTHS)) if own else None,
-            "rim": colour(s.get("rim")), "ground": colour(s.get("ground"), GROUND), "azimuth": number(s.get("azimuth"), -180, 180, -45), "elevation": number(s.get("elevation"), 5, 85, 45)}
+            "rim": colour(s.get("rim")), "ground": colour(s.get("ground"), GROUND), "azimuth": number(s.get("azimuth"), -180, 180, -45), "elevation": number(s.get("elevation"), -90, 90, 45),
+            "view": _one_of(s.get("view"), ("zones", "object"), "zones")}
+
+
+def _clean_object(s):
+    v = s.get("surface")
+    own = {k: number(v.get(k), 0, 1, None) for k, _ in finish.SLIDERS} if isinstance(v, dict) else {}
+    return {"shape": _one_of(s.get("shape"), dict(lit.SHAPES), "sphere"), "fold": _one_of(s.get("fold"), dict(lit.FOLDS), "curtain"), "banded": s.get("banded") is True,
+            "surface": {**{k: x for k, x in own.items() if x is not None}, **({"across": True} if own and v.get("across") is True else {})}}
+
+
+def _clean_parts(s):
+    """The picker's parts and the tools in order; which are shown (a tool: pinned open), and which tools are behind tabs.
+    A layout saved by an older version gets what has been added since: a part last in the order, a tool as a tab."""
+    def ids(v):
+        return list(dict.fromkeys(_strings(v, PART_IDS)))
+
+    had = ids(s.get("order"))
+    on = ids(s["on"]) if isinstance(s.get("on"), list) else list(PRESETS["full"][0])
+    tabs = [i for i in ids(s["tabs"]) if i in TOOL_IDS] if isinstance(s.get("tabs"), list) else list(TOOL_IDS)
+    tabs += [i for i in TOOL_IDS if tabs and i not in had and i not in tabs]
+    return {"order": [*had, *(i for i in PART_IDS if i not in had)], "on": on, "tabs": [i for i in tabs if i not in on]}
+
+
+def _path(v):
+    return [int(x) for x in v if number(x, 1, 6, None) == x][: variations.MAX_DEPTH] if isinstance(v, list) else []
 
 
 def _tones(v):
@@ -106,10 +137,16 @@ _PARTS = {
     "paints": lambda s: {"owned": _strings(s["owned"], {p.id for p in PIGMENTS}) if isinstance(s.get("owned"), list) else [p.id for p in PIGMENTS], "most": round(number(s.get("most"), 1, 3, 2))},
     "light": _clean_light,
     "layers": lambda s: {"mode": _one_of(s.get("mode"), ("screen", "add"), "screen"), "space": _one_of(s.get("space"), ("srgb", "linear"), "srgb"), "out": _strings(s.get("out")), "background": _strings(s.get("background")),
-                         "star": _strings(s.get("star")), "off": _strings(s["off"], LAYER_KEYS) if isinstance(s.get("off"), list) else ["mood"], "rim": round(number(s.get("rim"), 0, 100, 35)), "mood": round(number(s.get("mood"), 0, 100, 15))},
+                         "star": _strings(s.get("star")), "off": _strings(s["off"], LAYER_KEYS) if isinstance(s.get("off"), list) else ["mood"], "rim": round(number(s.get("rim"), 0, 100, 35)), "mood": round(number(s.get("mood"), 0, 100, 15)),
+                         "show": _one_of(s.get("show"), ("layers", "ramps", "flats"), "layers")},
     "palettes": _clean_palettes,
-    "vary": lambda s: {"mode": _one_of(s.get("mode"), ("colours", "light"), "colours"), "seed": int(number(s.get("seed"), 0, 2**31, 240817)), "path": [int(x) for x in s["path"] if number(x, 1, 6, None) == x][: variations.MAX_DEPTH] if isinstance(s.get("path"), list) else [],
+    "vary": lambda s: {"mode": _one_of(s.get("mode"), ("colours", "light"), "colours"), "seed": int(number(s.get("seed"), 0, 2**31, 240817)), "path": _path(s.get("path")),
                        "on": _strings(s.get("on"), {k.id for k in variations.KINDS}), "tones": _tones(s.get("tones")), "locked": _strings(s.get("locked"))},
+    "parts": _clean_parts,
+    "object": _clean_object,
+    "check": lambda s: {"view": _one_of(s.get("view"), ("vision", "print"), "vision"), "flagE": number(s.get("flagE"), 1, 40, 10), "flagV": number(s.get("flagV"), 1, 20, 6), "ignored": _strings(s.get("ignored"))},
+    "suggest": lambda s: {"style": _one_of(s.get("style"), {p.id for p in generate.STYLES}, "quiet"), "from": _one_of(s.get("from"), ("all", "current"), "all"), "count": round(number(s.get("count"), 2, 12, 5)), "seed": int(number(s.get("seed"), 0, 999999, 1))},
+    "palview": lambda s: {"surround": _one_of(s.get("surround"), ("plain", "grey", "ground"), "plain"), "colours": s.get("colours") if s.get("colours") in IMAGE_COLOURS else 8},
 }
 
 _made = 0
@@ -172,6 +209,44 @@ class ToolState:
         """The colour `row` is made from while the current colour is `value`: any colour but the one picked starts it again."""
         h = self.anchors[row]
         return h[0] if h and h[1] == hex_of(tuple(value)) else tuple(value)
+
+    # ── the parts of the docker ──
+
+    def place_of(self, i):
+        p = self.parts
+        return "pinned" if i in p["on"] else "tab" if i in p["tabs"] else "off"
+
+    def place(self, i, to):
+        """Where a part or a tool goes: "off", "tab" (a tool) or "pinned" (a part is shown)."""
+        p = self.parts
+        self.set("parts", on=[x for x in p["on"] if x != i] + [i] * (to == "pinned"), tabs=[x for x in p["tabs"] if x != i] + [i] * (to == "tab"))
+        self._close()
+
+    def move_part(self, i, to):
+        order = [x for x in self.parts["order"] if x != i]
+        order.insert(to, i)
+        self.set("parts", order=order)
+
+    def use_preset(self, name):
+        on, tabs = PRESETS[name]
+        self.set("parts", on=list(on), tabs=list(tabs))
+        self._close()
+
+    def preset(self):
+        now = (set(self.parts["on"]), set(self.parts["tabs"]))
+        return next((k for k, (on, tabs) in PRESETS.items() if now == (set(on), set(tabs))), None)
+
+    def _close(self):
+        if self.tabs["open"] and self.tabs["open"] not in self.parts["tabs"]:
+            self.set("tabs", open=None)
+
+    def open_tool(self, i):
+        """A tool another one sends the person to: one that is off gets a tab."""
+        place = self.place_of(i)
+        if place == "off":
+            self.place(i, "tab")
+        if place != "pinned":
+            self.set("tabs", open=i)
 
     # ── the ramp being worked on ──
 
@@ -267,6 +342,33 @@ class ToolState:
             return self.remove_row(rid)
         self.change_row(rid, **{k: row[k][:i] + row[k][i + 1 :] for k in ("colours", "names") if k in row})
 
+    def name_colour(self, rid, i, name):
+        row = next(r for r in self.palette["rows"] if r["id"] == rid)
+        names = row.get("names") or [""] * len(row["colours"])
+        self.change_row(rid, names=[name if k == i else x for k, x in enumerate(names)])
+
+    def duplicate_row(self, rid):
+        rows = list(self.palette["rows"])
+        i = next(k for k, r in enumerate(rows) if r["id"] == rid)
+        rows.insert(i + 1, {**{k: v for k, v in rows[i].items() if k != "hero"}, "id": new_id()})
+        self._put(rows=rows)
+
+    def recolour(self, changes):
+        """Swatches given new colours, by id (swatches_of): a loose colour, a step kept by hand, or a ramp's base, which its
+        ramp follows."""
+        p, rows = self.palette, []
+        for r in p["rows"]:
+            mine = {int(k.rpartition(":")[2]): tuple(c) for k, c in changes.items() if k.rpartition(":")[0] == r["id"]}
+            if mine and "ramp" not in r:
+                r = {**r, "colours": [mine.get(i, c) for i, c in enumerate(r["colours"])]}
+            elif mine:
+                base, edits = r["ramp"]["base"], {**r["ramp"]["edits"], **{str(k): c for k, c in mine.items() if k}}
+                if 0 in mine:  # a ramp beside the hero is shown with less chroma than its base has
+                    base = hold_value(value_of(mine[0]), base[1], base[2]) if quiet_of(p, r) else mine[0]
+                r = {**r, "ramp": {**r["ramp"], "base": base, "edits": edits}}
+            rows.append(r)
+        self._put(rows=rows)
+
     def ramps(self):
         return [r for r in self.palette["rows"] if "ramp" in r]
 
@@ -277,8 +379,8 @@ class ToolState:
         s = self.layers
 
         def flat(fid, name, x):
-            shadow, light = layers.targets_of(x, ramp.steps_of(x))
-            return layers.Flat(fid, name, hex_of(x["base"]).upper(), x["material"], shadow, light, fid in s["star"], fid in s["background"])
+            shadow, light, rim = layers.targets_of(x, ramp.steps_of(x))
+            return layers.Flat(fid, name, hex_of(x["base"]).upper(), x["material"], shadow, light, fid in s["star"], fid in s["background"], rim)
 
         kept = [flat(x["id"], x["name"], x["ramp"]) for x in self.ramps()]
         now = flat("ramp", "Ramp", r)
@@ -300,15 +402,22 @@ class ToolState:
         found = swatches_of(self.palette)
         if found:
             return self.palette["name"], found
-        return "Ramp", [palwrite.Swatch(f"Step {s.step}" if s.step else "Base", s.oklch) for s in ramp.steps_of(r)]
+        return "Ramp", [palwrite.Swatch(f"Step {s.step}" if s.step else "Base", s.oklch, "ramp", s.step, id=str(s.step)) for s in ramp.steps_of(r)]
+
+    def suggested(self, value):
+        """More colours for the palette, in the gaps its own leave."""
+        s = self.suggest
+        own = [w.oklch for w in swatches_of(self.palette) if w.group is None or w.step == 0]
+        return generate.generate(s["seed"], s["count"], s["style"], (tuple(value),) if s["from"] == "current" or not own else (), own)
+
+
+def quiet_of(p, row):
+    return ramp.QUIET if not row.get("hero") and any(r.get("hero") for r in p["rows"]) else 0
 
 
 def colours_of(p, row):
     """A row's colours as shown: a ramp's steps, quieter beside a hero."""
-    if "ramp" not in row:
-        return row["colours"]
-    quiet = ramp.QUIET if not row.get("hero") and any(r.get("hero") for r in p["rows"]) else 0
-    return [s.oklch for s in ramp.steps_of(row["ramp"], quiet)]
+    return row["colours"] if "ramp" not in row else [s.oklch for s in ramp.steps_of(row["ramp"], quiet_of(p, row))]
 
 
 def swatches_of(p):
@@ -318,11 +427,12 @@ def swatches_of(p):
         if "ramp" in row:
             for o, s in zip(colours_of(p, row), ramp.steps_of(row["ramp"])):
                 name = f"{row['name']} {'shadow' if s.step > 0 else 'light'} {abs(s.step)}" if s.step else row["name"]
-                out.append(palwrite.Swatch(name, o, row["id"], s.step))
+                out.append(palwrite.Swatch(name, o, row["id"], s.step, id=f"{row['id']}:{s.step}"))
         else:
             names = row.get("names") or [""] * len(row["colours"])
             for i, (o, n) in enumerate(zip(row["colours"], names)):
-                out.append(palwrite.Swatch(n or (auto_name(o) if row["name"] == "Colours" else f"{row['name']} {i + 1}"), o))
+                name = n or (auto_name(o) if row["name"] == "Colours" else f"{row['name']} {i + 1}")
+                out.append(palwrite.Swatch(name, o, id=f"{row['id']}:{i}"))
     return out
 
 
@@ -358,6 +468,7 @@ def palette_of(name, cell, like, was):
 # ── files ───────────────────────────────────────────────────────────────────────────────────────
 
 IMAGES = ("png", "jpg", "jpeg", "webp", "gif", "bmp")
+IMAGE_COLOURS = (3, 4, 5, 6, 8, 10, 12, 16)  # how many colours a picture may give
 TEXTS = ("json", "css", "txt")
 
 
@@ -403,3 +514,13 @@ def limited_set(kind, hue, like):
     """One of the limited sets round a hue, as a palette of ramps."""
     s = next(x for x in scene.SETS if x.id == kind)
     return new_palette(s.label, [ramp_row({**like, "base": c, "material": "cloth", "edits": {}}) for c in s.make(hue)])
+
+
+GREY_18 = to_oklch(*(linear_to_srgb(0.18),) * 3, 0)  # the photographer's grey card
+
+
+def surround_of(kind, p):
+    """What the palette's swatches sit on, to judge them by: "grey", or "ground", its darkest colour. None for the docker."""
+    if kind == "grey":
+        return GREY_18
+    return min((s.oklch for s in swatches_of(p)), key=lambda o: o[0], default=None) if kind == "ground" else None

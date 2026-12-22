@@ -25,14 +25,19 @@ def _grey(l):
     return value_of((l, 0, 0))
 
 
-def generate(seed, count, style, hues=()):
-    """`count` colours, dark to light. A style with no hues of its own follows the colourful ones among `hues`."""
+def generate(seed, count, style, hues=(), taken=()):
+    """`count` colours, dark to light, in the gaps `taken` leaves. A style with no hues of its own follows the colourful ones
+    among `hues`, or those of `taken`."""
     shape = next((s for s in STYLES if s.id == style), STYLES[0])
     rnd = random(seed)
-    lo, hi = _range_for(_grey(shape.l[0]), _grey(shape.l[1]), count)
-    vs = _spread_values(count, lo, hi, rnd)
-    base = shape.hues[0] + (shape.hues[1] - shape.hues[0]) * rnd() if shape.hues else rnd() * 360
-    follow = [] if shape.hues else _colourful(hues)
+    lo, hi = _range_for(_grey(shape.l[0]), _grey(shape.l[1]), count + len(taken))
+    vs = _spread_values([value_of(o) for o in taken], count, lo, hi, rnd)
+    lead = max((o for o in taken if o[1] > 0.03), key=lambda o: o[1], default=None)
+    if shape.hues:
+        base = shape.hues[0] + (shape.hues[1] - shape.hues[0]) * rnd()
+    else:
+        base = lead[2] if lead else rnd() * 360
+    follow = [] if shape.hues else _colourful(hues or taken)
     lift = min(2.5, max(1, min(0.1, follow[0][1] * 0.7) / shape.c[1])) if follow else 1
     accent = -1
     if shape.accent:
@@ -53,7 +58,7 @@ def generate(seed, count, style, hues=()):
     for i, o in enumerate(made):
         now = o
         for _ in range(4):
-            if not any(delta_e(x, now) < 6 for x in made[:i]):
+            if not any(delta_e(x, now) < 6 for x in (*taken, *made[:i])):
                 break
             now = made[i] = hold_value(value_of(o), max(now[1], 0.07) * 1.15, wrap(now[2] + 55))
     return made
@@ -77,11 +82,26 @@ def _range_for(lo, hi, n):
     return lo - down, min(0.99, hi + short - down)
 
 
-def _spread_values(m, lo, hi, rnd):
-    """`m` values evenly over the range, jittered by what spacing there is to spare. Darkest first."""
-    if m == 1:
-        vs, jitter = [(lo + hi) / 2], (hi - lo) / 4
-    else:
-        gap = (hi - lo) / (m - 1) if m else 0
-        vs, jitter = [lo + i * gap for i in range(m)], max(0, (gap - MIN_GAP) / 2)
+def _spread_values(taken, m, lo, hi, rnd):
+    """`m` values in the range, each put in the gap between the `taken` ones where it leaves the widest spacing, then
+    jittered by what spacing there is to spare. Darkest first."""
+    fixed = sorted(taken)
+    edges = [min(lo, fixed[0]) if fixed else lo, *fixed, max(hi, fixed[-1]) if fixed else hi]
+    last = len(edges) - 2
+    # a point keeps its distance from a taken value, but may sit right on an end of the range
+    gaps = [[a, b, i == 0, (i != 0) + (i != last), 0] for i, (a, b) in enumerate(zip(edges, edges[1:]))]  # from, to, at the start?, taken ends, points
+
+    def spacing(g, n):
+        return (g[1] - g[0]) / (n + g[3] - 1) if n + g[3] > 1 else math.inf
+
+    for _ in range(m):
+        max(gaps, key=lambda g: spacing(g, g[4] + 1))[4] += 1
+    used = [g for g in gaps if g[4]]
+    least = min((spacing(g, g[4]) for g in used), default=math.inf)
+    jitter = max(0, (least - MIN_GAP) / 2) if least < math.inf else (edges[1] - edges[0]) / 4
+    vs = []
+    for g in used:
+        gap = spacing(g, g[4])
+        start = g[0] if g[2] else g[0] + gap
+        vs += [(g[0] + g[1]) / 2] if gap == math.inf else [start + i * gap for i in range(g[4])]
     return sorted(min(0.99, max(0.02, v + (rnd() * 2 - 1) * jitter)) for v in vs)

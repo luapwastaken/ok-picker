@@ -12,15 +12,14 @@ from .models import hex_to_oklch
 from .okcolor import js_round
 from .ramp import generate_ramp
 from .space import clamp, finish, to_oklab
-from .value import value_of
 
 MODE_NAME = {"multiply": "Multiply", "screen": "Screen", "add": "Add (Linear Dodge)", "overlay": "Overlay"}
 KRITA_MODE = {"multiply": "Multiply", "screen": "Screen", "add": "Addition", "overlay": "Overlay"}
 OFF, CLOSE = 0.05, 0.03  # OKLab distance: past OFF a flat is visibly off its target, under CLOSE it reads as close
 STAR_WEIGHT = 3  # a flat that matters most counts this many times over
 
-# id, name, hex, material; targets: (shadow, light) as OKLCH; star: matters most; background: gets the Cast shadow
-Flat = namedtuple("Flat", "id name hex material shadow light star background")
+# id, name, hex, material; shadow, light, rim: what it should land on, as OKLCH; star: matters most; background: gets the Cast shadow
+Flat = namedtuple("Flat", "id name hex material shadow light star background rim", defaults=(None,))
 Solved = namedtuple("Solved", "mode hex pct dist worst")  # dist: flat id -> distance, worst: (id, distance)
 Recipe = namedtuple("Recipe", "space shadow shadow2 clip cast light")
 Row = namedtuple("Row", "key name mode hex pct on note fit tone")
@@ -88,9 +87,9 @@ _BLEND = {
 }
 
 
-def composite8(base, top, mode, pct, space="srgb"):
-    """One 8-bit colour under one layer."""
-    f, a, out = _BLEND[mode], pct / 100, []
+def composite8(base, top, mode, pct, space="srgb", cover=1):
+    """One 8-bit colour under one layer that covers this share of it."""
+    f, a, out = _BLEND[mode], pct / 100 * cover, []
     for bv, lv in zip(base, top):
         b, l = (bv / 255, lv / 255) if space == "srgb" else (_LIN[bv], _LIN[lv])
         v = b + (f(b, l) - b) * a
@@ -235,17 +234,17 @@ def _away(rgb8, target):
 
 
 def targets_of(ramp, steps):
-    """What a ramp's flat should land on, read off its own steps: (shadow, light), the first darker and the first lighter.
+    """What a ramp's flat should land on, read off its own steps: (shadow, light, rim), the first darker, the first lighter and the lightest.
     A side with no step takes it from the ramp as generated; where that has none either, the base stands in."""
 
-    def side(dark):
+    def side(dark, last=False):
         for listed in (((s.step, s.oklch) for s in steps), generate_ramp(ramp)):
             on = [x for x in listed if (x[0] > 0 if dark else x[0] < 0)]
             if on:
-                return min(on, key=lambda x: abs(x[0]))[1]
+                return (max if last else min)(on, key=lambda x: abs(x[0]))[1]
         return ramp["base"]
 
-    return tuple(side(True)), tuple(side(False))
+    return tuple(side(True)), tuple(side(False)), tuple(side(False, True))
 
 
 def solve_steps(flats, space="srgb", light_mode="add"):

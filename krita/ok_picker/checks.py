@@ -1,8 +1,10 @@
-"""The palette checks: values that read as one grey, and the closest pair to a colour-blind eye (Design Tools'
-src/shared/palette/checks.ts). `items` are OKLCH colours; pairs come back as their indices."""
-import math
+"""The palette checks: values that read as one grey, the closest pair to a colour-blind eye, and the nearest Riso ink (Design
+Tools' src/shared/palette/checks.ts and inks.ts). `items` are OKLCH colours and pairs come back as their indices."""
+import functools
 
-from .okcolor import clamp01, display_rgb, srgb_to_linear, linear_to_srgb, to_oklch
+from .inklist import RISO
+from .models import hex_to_oklch
+from .okcolor import clamp01, display_rgb, linear_to_srgb, srgb_to_linear, to_oklch
 from .parse import ciede2000, lab65
 from .value import value_of
 
@@ -29,27 +31,40 @@ def simulate(o, kind):
     return to_oklch(*(clamp01(v) for v in seen), o[2])
 
 
-def _apart(groups, a, b):
-    return groups is None or groups[a] is None or groups[a] != groups[b]
-
-
-def value_collisions(items, least=0.06, groups=None):
-    """(a, b, difference) for the pairs whose values are closer than `least`, closest first. `groups` names each colour's
-    ramp: the steps of one ramp are close on purpose, so they are no pair (here and below)."""
+def value_collisions(items, least=0.06, skip=None):
+    """(a, b, difference) for the pairs whose values are closer than `least`, closest first. `skip(a, b)` says which pairs
+    are close on purpose: the steps of one ramp (here and below)."""
     vs = [value_of(o) for o in items]
-    out = [(a, b, abs(vs[a] - vs[b])) for a in range(len(vs)) for b in range(a + 1, len(vs)) if abs(vs[a] - vs[b]) < least - 1e-9 and _apart(groups, a, b)]
+    out = [(a, b, abs(vs[a] - vs[b])) for a in range(len(vs)) for b in range(a + 1, len(vs)) if abs(vs[a] - vs[b]) < least - 1e-9 and not (skip and skip(a, b))]
     return sorted(out, key=lambda p: p[2])
 
 
-def closest_steps(items, kind, flag_below=10, groups=None):
-    """(a, b, CIEDE2000, too close?) for the two that look most alike to this vision; None with fewer than two. A generator
-    that yields while it works."""
+def closest_steps(items, kind, flag_below=10, skip=None):
+    """(a, b, CIEDE2000, too close?) for the two that look most alike to this vision; None with no pair to compare. A
+    generator that yields while it works."""
     seen = [lab65(simulate(o, kind)) for o in items]
     best = None
     for a in range(len(seen)):
         for b in range(a + 1, len(seen)):
-            e = ciede2000(seen[a], seen[b]) if _apart(groups, a, b) else math.inf
+            if skip and skip(a, b):
+                continue
+            e = ciede2000(seen[a], seen[b])
             if best is None or e < best[2]:
                 best = (a, b, e)
         yield
-    return (*best, best[2] < flag_below) if best and best[2] < math.inf else None
+    return (*best, best[2] < flag_below) if best else None
+
+
+# ── print ───────────────────────────────────────────────────────────────────────────────────────
+
+
+@functools.lru_cache(maxsize=1)
+def _inks():
+    return [(name, h.lower(), lab65(hex_to_oklch(h))) for name, h in RISO]
+
+
+@functools.lru_cache(maxsize=64)
+def nearest_riso(o):
+    """(name, hex, CIEDE2000) of the closest Riso ink. The hexes are what a screen shows for them: a guide, not a proof."""
+    at = lab65(o)
+    return min(((name, h, ciede2000(at, lab)) for name, h, lab in _inks()), key=lambda x: x[2])

@@ -3,7 +3,7 @@ import json
 import unittest
 
 import fx  # noqa: F401
-from ok_picker import layers, palwrite, ramp, space, toolstate, variations
+from ok_picker import adjust, layers, palwrite, ramp, toolstate
 from ok_picker.space import finish, hex_of
 from ok_picker.toolstate import ToolState
 from test_v2_docker import Store
@@ -47,7 +47,7 @@ class StateTests(unittest.TestCase):
         fresh = ToolState()
         for junk in ("", "nope", "[]", "3", "null", '{"list": 4, "at": [], "steps": "x", "base": [1, null, 2], "owned": 3, "strengths": [1], "ramp": 7, "path": [9, "a"], "off": 1, "tones": []}'):
             s = ToolState(Store({("ok_picker", "tool_" + p): junk for p in toolstate._PARTS}))
-            for part in ("ramp", "mix", "paints", "light", "layers", "vary", "anchors", "tabs"):
+            for part in ("ramp", "mix", "paints", "light", "layers", "vary", "anchors", "tabs", "parts", "object", "check", "suggest", "palview"):
                 self.assertEqual(getattr(s, part), getattr(fresh, part), (part, junk))
             self.assertEqual(s.palette["rows"], [])
 
@@ -82,8 +82,6 @@ class StateTests(unittest.TestCase):
         p = toolstate.new_palette("Night & day", [toolstate.ramp_row(ramp.make_ramp(RED), "Coat"), toolstate.colour_row([RED, BLUE], "Colours", ["Ember", ""])])
         want = [hex_of(s.oklch) for s in toolstate.swatches_of(p)]
         for ext, _, write in palwrite.FORMATS:
-            if ext == "svg":
-                continue
             got = toolstate.read_file(f"C:\\x\\{p['name']}.{ext}", write(p["name"], toolstate.swatches_of(p)))
             hexes = [hex_of(c) for r in got["rows"] for c in r["colours"]]
             # pasted text takes a colour once; the ramp's base is one of the loose colours; Krita lists loose colours first
@@ -128,14 +126,67 @@ class StateTests(unittest.TestCase):
     def test_one_ramp_is_no_pair_with_itself(self):
         s = ToolState()
         s.add_row(toolstate.ramp_row(ramp.make_ramp(RED), "Coat"))
-        _, found = s.checked(s.ramp)
-        groups = [w.group for w in found]
-        from ok_picker import checks
-
-        self.assertEqual(checks.value_collisions([w.oklch for w in found], 1, groups), [])
-        self.assertIsNone(space.finish(checks.closest_steps([w.oklch for w in found], "protan", 10, groups)))
+        title, found = s.checked(s.ramp)
+        self.assertEqual((title, len(found)), ("Palette 1", 5))
+        grey, seen = finish(adjust.check_steps(found, 40, 1))
+        self.assertEqual((grey, set(seen.values())), ([], {None}))
         self.assertEqual(json.loads(json.dumps(s.palettes))["at"], s.palettes["at"])
-        self.assertEqual(len(variations.KINDS), 9)
+
+    def test_fixes_move_the_palette(self):
+        s = ToolState()
+        r = s.ramp_at(RED)
+        self.assertEqual([w.id for w in s.checked(r)[1]], [str(x.step) for x in ramp.steps_of(r)])
+        self.assertEqual(set(finish(adjust.check_steps(s.checked(r)[1], 40, 1))[1].values()), {None})  # steps are close on purpose
+        s.add_row(toolstate.colour_row([RED, BLUE]))
+        s.add_row(toolstate.ramp_row(ramp.make_ramp(RED), "Coat"))
+        loose, coat = (x["id"] for x in s.palette["rows"])
+        s.recolour({f"{loose}:1": RED, f"{coat}:0": BLUE, f"{coat}:-1": RED})
+        a, b = s.palette["rows"]
+        self.assertEqual((a["colours"], b["ramp"]["base"], b["ramp"]["edits"]), ([RED, RED], BLUE, {"-1": RED}))
+
+    def test_named_and_copied(self):
+        s = ToolState()
+        s.add_row(toolstate.colour_row([RED, BLUE]))
+        rid = s.palette["rows"][0]["id"]
+        s.name_colour(rid, 1, "Sea")
+        s.duplicate_row(rid)
+        a, b = s.palette["rows"]
+        self.assertEqual((a["names"], b["names"], b["colours"]), (["", "Sea"], ["", "Sea"], [RED, BLUE]))
+        self.assertNotEqual(a["id"], b["id"])
+        self.assertEqual([w.name for w in toolstate.swatches_of(s.palette)][1], "Sea")
+
+    def test_suggested(self):
+        s = ToolState()
+        self.assertEqual(len(s.suggested(RED)), 5)
+        first = s.suggested(RED)
+        s.set("suggest", seed=2, count=3)
+        self.assertEqual(len(s.suggested(RED)), 3)
+        self.assertNotEqual(s.suggested(RED)[0], first[0])
+
+    def test_parts_of_an_older_version(self):
+        s = ToolState(Store({("ok_picker", "tool_tabs"): '{"open":"mix"}'}))
+        self.assertEqual((s.preset(), s.tabs["open"], s.parts["order"]), ("full", "mix", list(toolstate.PART_IDS)))
+        # a tool added since comes as a tab, unless there are no tabs at all
+        saved = {"order": [i for i in toolstate.PART_IDS if i != "vary"], "on": ["area"], "tabs": ["ramp"]}
+        s = ToolState(Store({("ok_picker", "tool_parts"): json.dumps(saved)}))
+        self.assertEqual((s.parts["tabs"], s.parts["order"][-1]), (["ramp", "vary"], "vary"))
+        s = ToolState(Store({("ok_picker", "tool_parts"): json.dumps({**saved, "tabs": []})}))
+        self.assertEqual((s.parts["tabs"], s.preset()), ([], "minimal"))
+
+    def test_parts(self):
+        s = ToolState()
+        s.set("tabs", open="mix")
+        s.place("mix", "pinned")
+        self.assertEqual((s.place_of("mix"), s.tabs["open"], s.preset()), ("pinned", None, None))
+        s.open_tool("mix")
+        self.assertIsNone(s.tabs["open"])  # pinned is open already
+        s.place("ramp", "off")
+        s.open_tool("ramp")
+        self.assertEqual((s.place_of("ramp"), s.tabs["open"]), ("tab", "ramp"))
+        s.move_part("recent", 0)
+        self.assertEqual(s.parts["order"][:2], ["recent", "styles"])
+        s.use_preset("minimal")
+        self.assertEqual((s.preset(), s.tabs["open"], s.parts["order"][0]), ("minimal", None, "recent"))
 
 
 if __name__ == "__main__":

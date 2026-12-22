@@ -1278,6 +1278,7 @@ def run_tools(label):
             check("[%s] tool %s at %d px: opens, nothing cut off" % (label, tid, width), tool.isVisible() and tab.isChecked() and not beyond and not clipped, d["%d/%s" % (width, tid)])
             images.append(shot(D.controls, "%s-tool-%s-%dpx.png" % (THEME, tid, width)))
         sheet(images, "sheet-%s-tools-%dpx.png" % (THEME, width), 4)
+    d["views"] = run_tool_views(label)
     D.tools.tabs["ramp"].click()
     settle_tools()
     ramp, before = D.tools.made["ramp"], fg_srgb()
@@ -1305,6 +1306,64 @@ def run_tools(label):
     D.tools.tabs[D.tools.state.tabs["open"]].click()
     check("[%s] the open tab pressed again closes its tool" % label, not any(w.isVisible() for w in D.tools.made.values()), "")
     wait(300)
+    return d
+
+
+def run_tool_views(label):
+    """The other views of Light, Check and Palette, the still life, and the parts sheet with a tool pinned."""
+    state, d = D.tools.state, {}
+
+    def open_tool(tid):
+        if state.tabs["open"] != tid:
+            D.tools.tabs[tid].click()
+        settle_tools()
+        return D.tools.made[tid]
+
+    def look(name, w):
+        settle_tools()
+        beyond = [type(x).__name__ for x in w.findChildren(QWidget) if x.isVisible() and x.mapTo(w, x.rect().topRight()).x() > w.width() + 1]
+        d[name] = {"beyond_right": beyond, "clipped": clipped_widgets()}
+        check("[%s] %s: nothing cut off" % (label, name), not beyond and not d[name]["clipped"], d[name])
+        shot(w, "%s-view-%s.png" % (THEME, name))
+
+    floating(260, 960)
+    light = open_tool("light")
+    light.view.buttons["object"].click()
+    for shape in ("sphere", "cube", "cloth"):
+        light.shape.buttons[shape].click()
+        look("object-" + shape, light)
+    times = []
+    for i in range(40):
+        t = time.perf_counter()
+        light.angle.slider.setValue(-170 + i * 8)
+        pump()
+        times.append((time.perf_counter() - t) * 1000)
+        wait(10)
+    settle_tools()
+    d["object_drag_ms"] = {"median": sorted(times)[len(times) // 2], "worst": max(times)}
+    check("[%s] turning the light on the object holds Krita up for less than 60 ms" % label, max(times) < 60 and light.picture.shown[1], d["object_drag_ms"])
+    light.view.buttons["zones"].click()
+    look("layers", open_tool("layers"))
+    check("[%s] the still life is drawn" % label, D.tools.made["layers"].still.image is not None)
+    ck = open_tool("check")
+    ck.view.buttons["print"].click()
+    look("check-print", ck)
+    ck.view.buttons["vision"].click()
+    pal = open_tool("palette")
+    pal.suggest_button.click()
+    look("palette-suggest", pal)
+    pal.suggest_button.click()
+    floating(240, 960)
+    D.show_sheet()
+    D.sheet.shows["harmony"].buttons["pinned"].click()
+    wait(100)
+    look("parts", D.sheet)
+    D.sheet.findChildren(QToolButton)[0].click()
+    settle_tools()
+    check("[%s] a pinned tool shows among the parts" % label, D.controls.isVisible() and D.tools.made["harmony"].isVisible() and not D.tools.tabs["harmony"].isVisible())
+    shot(D.controls, "%s-view-pinned.png" % THEME)
+    state.use_preset("full")
+    settle_tools()
     return d
 
 

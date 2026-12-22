@@ -5,19 +5,22 @@ import os
 
 from krita import Krita
 
-from . import kritaio, layers, palwrite, paintrecipe, ramp, registry, scene, toolstate, variations, zones
-from .checks import VISIONS, closest_steps, simulate, value_collisions
+from . import adjust, finish, generate, kritaio, layers, lit, palwrite, paintrecipe, ramp, registry, scene, toolstate, variations, zones
+from .checks import VISIONS, nearest_riso, simulate
 from .extract import extract_steps
 from .harmony import KINDS, harmony
 from .kelvin import KELVIN_MAX, KELVIN_MIN, colour_to_kelvin, kelvin_to_colour
 from .km import PIGMENTS
 from .mix import MID_MAX, MID_MIN, PATHS, mixer, steps_along
-from .models import hex_to_oklch
+from .models import cmyk_of, hex_to_oklch
+from .okcolor import in_p3_oklch, in_srgb_oklch, to_srgb_gamut
+from .pictures import Ball, ObjectPicture, StillPicture
 from .qt import (
     QApplication,
     QCheckBox,
     QColor,
     QFileDialog,
+    QGridLayout,
     QHBoxLayout,
     QImage,
     QInputDialog,
@@ -40,9 +43,9 @@ from .qt import (
 )
 from .session import from_rgb16
 from .space import clamp, hex_of, turn_between, wrap
-from .toolkit import Bands, BandButton, Chips, Item, Jobs, Pick, Slide, Switch, Words, bands_icon, button, flow, menu_button, popup, qcolour, small_font
+from .toolkit import Bands, BandButton, Chips, Item, Jobs, Pick, Slide, Switch, Words, bands_icon, button, columns, flow, menu_button, popup, qcolour, small_font
 from .value import grey_of, value_of
-from .widgets import NumField, Reflow, Swatch, _faint, _halo, _ink, _role, draw_ring
+from .widgets import NumField, Swatch, _faint, _halo, _ink, _role, draw_ring
 
 THROTTLE = 25  # ms: a drag shows a tool at most this often
 WHITE = (1.0, 0.0, 0.0)
@@ -69,13 +72,14 @@ def shared_state():
 
 
 class Tools(QWidget):
-    """The tabs, the open tool, and the line that says what just happened."""
+    """The tabs, the open tool, and the line that says what just happened. A pinned tool sits among the picker's parts: the
+    docker puts it there."""
 
     def __init__(self, docker):
         super().__init__()
         self.docker, self.state = docker, shared_state()
         self.jobs = Jobs(self)
-        self.made, self.open = {}, None
+        self.made, self.live = {}, []
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(THROTTLE)
@@ -84,9 +88,8 @@ class Tools(QWidget):
         col.setContentsMargins(0, 4, 0, 0)
         col.setSpacing(6)
         self.tabs = {tid: button(label, lambda t=tid: self.press(t), True, wide=True) for tid, label in toolstate.TOOLS}
-        for b in self.tabs.values():
-            b.setMinimumWidth(0)  # its own minimum: a tab's name always shows whole
-        col.addWidget(Reflow(self.tabs.values(), 2))
+        self.tab_row = flow([*self.tabs.values(), button("⋯", docker.show_sheet, tip="Parts")], fill=True, gap=2)
+        col.addWidget(self.tab_row)
         self.notice = QWidget()
         row = QHBoxLayout(self.notice)
         row.setContentsMargins(0, 0, 0, 0)
@@ -160,28 +163,41 @@ class Tools(QWidget):
         if not self._timer.isActive():
             self._timer.start()
 
+    def tool(self, tid):
+        """The tool's widget, made the first time it is wanted."""
+        if tid not in self.made:
+            self.made[tid] = _TOOLS[tid](self)
+        return self.made[tid]
+
     def refresh(self):
-        tid = self.state.tabs["open"]
-        if tid != self.open:
-            for name in ("layers", "paints", "check", "vary"):
-                self.jobs.drop(name)
-            if self.open:
-                self.made[self.open].hide()
-            self.open = tid
+        parts, tid = self.state.parts, self.state.tabs["open"]
+        tid = tid if tid in parts["tabs"] else None
+        live = [i for i in parts["order"] if i in _TOOLS and (i in parts["on"] or i == tid)]
+        for i in self.live:
+            if i not in live:
+                self.made[i].hide()
+                for name in self.made[i].jobs:
+                    self.jobs.drop(name)
+        self.live = live
+        if tid and self.column.indexOf(self.tool(tid)) != 1:
+            self.column.insertWidget(1, self.tool(tid))
+        self.docker.arrange()
+        rank = {self.tabs[i]: k for k, i in enumerate(i for i in parts["order"] if i in self.tabs)}
+        lay = self.tab_row.layout()
+        lay.items.sort(key=lambda item: rank.get(item.widget(), len(rank)))
+        lay.invalidate()
         for i, b in self.tabs.items():
+            b.setVisible(i in parts["tabs"])
             b.setChecked(i == tid)
-        if tid is None:
-            return
-        tool = self.made.get(tid)
-        if tool is None:
-            tool = self.made[tid] = _TOOLS[tid](self)
-            self.column.insertWidget(1, tool)
-        if self.docker._usable:
-            tool.refresh()
-        tool.show()
+        for i in live:
+            if self.docker._usable:
+                self.made[i].refresh()
+            self.made[i].show()
 
 
 class Tool(QWidget):
+    jobs = ()  # the names of its slow work, which stops when it is closed
+
     def __init__(self, host):
         super().__init__()
         self.host, self.state = host, host.state
@@ -201,16 +217,6 @@ class Tool(QWidget):
     def _toggle(self, key):
         self.opened = None if self.opened == key else key
         self.refresh()
-
-
-def columns(*widgets, stretch=()):
-    box = QWidget()
-    row = QHBoxLayout(box)
-    row.setContentsMargins(0, 0, 0, 0)
-    row.setSpacing(4)
-    for i, w in enumerate(widgets):
-        row.addWidget(w, stretch[i] if i < len(stretch) else 0)
-    return box
 
 
 # ── Ramp ────────────────────────────────────────────────────────────────────────────────────────
@@ -504,6 +510,7 @@ class End(Swatch):
 
 
 class MixTool(Tool):
+    jobs = ("paints",)
     pos = None  # where on the bar the current colour was mixed
     _key = None
 
@@ -642,59 +649,14 @@ class HarmonyTool(Tool):
 # ── Light ───────────────────────────────────────────────────────────────────────────────────────
 
 
-class Ball(QWidget):
-    """A ball in the ramp's colour under its light: a press takes the zone it lands on."""
-
-    def __init__(self, fn):
-        super().__init__()
-        self.fn, self.map, self.image, self.colours = fn, None, None, None
-        self.setCursor(Qt.CursorShape.CrossCursor)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-
-    def sizeHint(self):
-        return QSize(zones.BALL, zones.BALL)
-
-    def minimumSizeHint(self):
-        return QSize(90, 90)
-
-    def show_ball(self, m, found):
-        """The picture is made once for a direction of the light; a new colour only changes its palette."""
-        if m is not self.map:
-            self.map, self.colours = m, None
-            self.image = QImage(m.index, m.size, m.size, m.size, QImage.Format.Format_Indexed8)
-        colours = m.palette(found)
-        if colours != self.colours:
-            self.colours = colours
-            self.image.setColorTable([QColor(*c).rgb() for c in colours])
-            self.update()
-
-    def _box(self):
-        side = min(self.width(), self.height())
-        return QRectF((self.width() - side) / 2, 0, side, side)
-
-    def mousePressEvent(self, e):
-        r, pos = self._box(), event_pos(e)
-        if e.button() != Qt.MouseButton.LeftButton or self.map is None or not r.contains(pos):
-            return
-        x, y = (int(clamp((a - b) / r.width() * self.map.size, 0, self.map.size - 1)) for a, b in ((pos.x(), r.left()), (pos.y(), r.top())))
-        zone = self.map.px[y * self.map.size + x]
-        if 1 <= zone <= len(zones.ZONES):
-            self.fn(zones.ZONES[zone - 1])
-
-    def paintEvent(self, _event):
-        if self.image is None:
-            return
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-        if not self.isEnabled():
-            p.setOpacity(0.5)
-        p.drawImage(self._box(), self.image)
-
-
 class LightTool(Tool):
+    jobs = ("object", "object now")
+
     def build(self, add):
         state, host = self.state, self.host
         self.found, self.dots = {}, {}
+        self.view = Switch([("zones", "Zones"), ("object", "Object")], lambda v: state.set("light", view=v))
+        add(self.view)
         self.ball = Ball(self._take)
         names = QWidget()
         col = QVBoxLayout(names)
@@ -708,23 +670,62 @@ class LightTool(Tool):
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             col.addWidget(b)
             self.dots[z] = b
-        add(columns(self.ball, names, stretch=(1, 1)))
+        lit_ball = columns(self.ball, names, stretch=(1, 1))
+        add(lit_ball)
+        self._build_object(add)
         self.row = LightRow(self)
         add(self.row)
         self.rim = Pick("Rim light", lambda: [Item("Same as light", lambda: state.set("light", rim=None), state.light["rim"] is None), None, *host.sources(lambda c: state.set("light", rim=c))])
         self.ground = Pick("Ground", lambda: [Item("Warm ground", lambda: state.set("light", ground=zones.GROUND), colours=[zones.GROUND]), None, *host.sources(lambda c: state.set("light", ground=c))])
-        add(columns(self.rim, self.ground, stretch=(1, 1)))
+        around = columns(self.rim, self.ground, stretch=(1, 1))
+        add(around)
         self.lamps = []
         for i, (_, name, lo, hi) in enumerate(zones.LAMPS):
             s = Slide(name, round(lo * 100), round(hi * 100), "%", lambda v, i=i: state.set("light", strengths=tuple(v / 100 if k == i else x for k, x in enumerate(self.strengths))))
             self.lamps.append(s)
             add(s)
         self.angle = Slide("Angle", -180, 180, "°", lambda v: state.set("light", azimuth=v))
-        self.height_ = Slide("Height", 5, 85, "°", lambda v: state.set("light", elevation=v))
+        self.height_ = Slide("Height", -90, 90, "°", lambda v: state.set("light", elevation=v))
         add(self.angle)
         add(self.height_)
         self.reset = button("Reset strengths", lambda: state.set("light", strengths=None))
-        add(flow([self.reset, button("Add to palette", self._keep)], push=True))
+        end = flow([self.reset, button("Add to palette", self._keep)], push=True)
+        add(end)
+        self.of_zones = (lit_ball, around, *self.lamps, end)
+
+    def _build_object(self, add):
+        state, host = self.state, self.host
+
+        def surface(**patch):
+            state.set("object", surface={**state.object["surface"], **patch})
+
+        def use(numbers, material=None):
+            state.set("object", surface=dict(numbers))
+            if material:
+                state.set("ramp", material=material)
+
+        def finishes():
+            now = finish.preset_of(host.ramp()["material"], state.object["surface"])
+            return [Item("Material's own", lambda: use({}), now == "own")] + [Item(name, lambda n=numbers, m=material: use(n, m), now == pid) for pid, name, material, numbers in finish.PRESETS]
+
+        self.picture = ObjectPicture(host.jobs, lambda c: host.take("ramp", host.ramp()["base"], c))
+        self.shape = Switch(lit.SHAPES, lambda v: state.set("object", shape=v))
+        self.fold = Switch(lit.FOLDS, lambda v: state.set("object", fold=v))
+        self.finish = Pick("Finish", finishes)
+        self.shading = Pick("Shading", lambda: [Item(name, lambda on=on: state.set("object", banded=on), state.object["banded"] is on) for on, name in ((False, "Smooth"), (True, "Banded"))])
+        self.surface_button = self.section("surface", "Surface")
+        self.surface = QWidget()
+        col = QVBoxLayout(self.surface)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(6)
+        self.numbers = {k: Slide(name, 0, 100, "%", lambda v, k=k: surface(**{k: v / 100})) for k, name in finish.SLIDERS}
+        for w in self.numbers.values():
+            col.addWidget(w)
+        self.across = button("Grain across", lambda: surface(across=not state.object["surface"].get("across")), True)
+        col.addWidget(flow([self.across]))
+        self.of_object = (self.picture, self.shape, self.fold, columns(self.finish, self.shading, stretch=(1, 1)), flow([self.surface_button]), self.surface)
+        for w in self.of_object:
+            add(w)
 
     def _take(self, z):
         self.host.take("ramp", self.host.ramp()["base"], self.found[z])
@@ -734,22 +735,51 @@ class LightTool(Tool):
 
     def refresh(self):
         s, r = self.state.light, self.host.ramp()
+        on_object = s["view"] == "object"
+        self.view.show_value(s["view"])
+        for w in self.of_zones:
+            w.setVisible(not on_object)
+        for w in self.of_object:
+            w.setVisible(on_object)
+        self.row.show_ramp(r)
+        lo, hi = (-90, 90) if on_object else (5, 85)
+        height = clamp(s["elevation"], lo, hi)
+        self.angle.show_value(round(s["azimuth"]))
+        self.height_.span(lo, hi)
+        self.height_.show_value(round(height))
+        if on_object:
+            return self._show_object(s, r)
         preset = scene.preset_of(r["light"], r["shadow"])
         self.strengths = s["strengths"] or (preset.strengths if preset else zones.DEFAULT_STRENGTHS)
         self.found = zones.zones_of(r["base"], r["material"], r["light"], r["shadow"], self.strengths, s["rim"], s["ground"])
-        self.ball.show_ball(zones.zone_map(s["azimuth"], s["elevation"], ramp.material(r["material"]).sharp), self.found)
+        self.ball.show_ball(zones.zone_map(s["azimuth"], height, ramp.material(r["material"]).sharp), self.found)
         for z, b in self.dots.items():
             if getattr(b, "colour", None) != self.found[z]:
                 b.colour = self.found[z]
                 b.setIcon(bands_icon([b.colour], 16))
-        self.row.show_ramp(r)
         self.rim.show_value(colour=s["rim"] or r["light"])
         self.ground.show_value(colour=s["ground"])
         for w, v in zip(self.lamps, self.strengths):
             w.show_value(round(v * 100))
-        self.angle.show_value(round(s["azimuth"]))
-        self.height_.show_value(round(s["elevation"]))
         self.reset.setEnabled(s["strengths"] is not None)
+
+    def _show_object(self, s, r):
+        o = self.state.object
+        fin = finish.finish_of(r["material"], o["surface"])
+        self.picture.show_object(o["shape"], o["fold"], o["banded"], fin, s["azimuth"], s["elevation"], [x.oklch for x in ramp.steps_of(r)], r["material"], r["light"])
+        self.shape.show_value(o["shape"])
+        self.fold.setVisible(o["shape"] == "cloth")
+        self.fold.show_value(o["fold"])
+        now = finish.preset_of(r["material"], o["surface"])
+        self.finish.show_value({"own": "Material's own", "custom": "Custom"}.get(now) or next(name for pid, name, *_ in finish.PRESETS if pid == now))
+        self.shading.show_value("Banded" if o["banded"] else "Smooth")
+        opened = self.opened == "surface"
+        self.surface_button.setChecked(opened)
+        self.surface.setVisible(opened)
+        for k, w in self.numbers.items():
+            w.show_value(round(getattr(fin, k) * 100))
+        self.across.setVisible("grain" in o["surface"])
+        self.across.setChecked(fin.across)
 
 
 # ── Layers ──────────────────────────────────────────────────────────────────────────────────────
@@ -801,10 +831,16 @@ class LayerRow(QWidget):
 
 
 class LayersTool(Tool):
+    jobs = ("layers", "still")
+
     def build(self, add):
         state = self.state
         self.solved = None  # (flats, recipe): the last answer stays up until the next one
         self.rows, self.flat_buttons = [], []
+        self.still = StillPicture(self.host.jobs)
+        add(self.still)
+        self.show_ = Switch([("layers", "Layers"), ("ramps", "Ramps"), ("flats", "Flats")], lambda v: state.set("layers", show=v))
+        add(self.show_)
         self.flat_box = flow([], cell=74)
         add(self.flat_box)
         self.mode = Switch([("screen", "Screen"), ("add", "Addition")], lambda m: state.set("layers", mode=m))
@@ -856,6 +892,8 @@ class LayersTool(Tool):
                 shade, lit = layers.shaded(f, self.solved[1], on) if known else (f.hex, f.hex)
                 b.show_rows([[hex_to_oklch(h) for h in (lit, f.hex, shade)]], ("★ " if f.star else "") + f.name, f.id in s["out"])
         self.rows = layers.rows_of(self.solved[1], self.solved[0], r["light"], r["shadow"], s["rim"], s["mood"], on) if self.solved else []
+        self.show_.show_value(s["show"])
+        self.still.show_still(s["show"], flats, self.solved, self.rows)
         shown = {x.key: x for x in self.rows}
         for k, w in self.lines.items():
             w.setVisible(k in shown)
@@ -901,6 +939,22 @@ class PaletteRow(QWidget):
         self.chips.show_chips(toolstate.colours_of(p, row), current, row.get("names"))
 
 
+class Surround(QWidget):
+    """What the palette's rows sit on: the docker, or a colour to judge them by, with the names in black or white over it."""
+
+    def show_surround(self, c):
+        edge = 6 if c else 0
+        self.layout().setContentsMargins(edge, edge, edge, edge)
+        self.setAutoFillBackground(bool(c))
+        pal = QPalette(self.parentWidget().palette())
+        if c:
+            ink = QColor("#000000" if value_of(c) > 0.5 else "#ffffff")
+            pal.setColor(QPalette.ColorRole.Window, qcolour(c))
+            for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.ButtonText, QPalette.ColorRole.Text):
+                pal.setColor(role, ink)
+        self.setPalette(pal)
+
+
 class PaletteTool(Tool):
     def build(self, add):
         self.pick = Pick("Palette", self._choose)
@@ -908,15 +962,61 @@ class PaletteTool(Tool):
         add(columns(self.pick, button("Open", self._open, tip="Open a palette, text or picture"), self.save, menu_button("⋯", self._more, "Palette options"), stretch=(1,)))
         self.none = QLabel("No colours yet")
         add(self.none)
-        self.rows, self.box = [], QWidget()
+        self.rows, self.box = [], Surround()
         self.list = QVBoxLayout(self.box)
-        self.list.setContentsMargins(0, 0, 0, 0)
         self.list.setSpacing(6)
         add(self.box)
-        add(flow([button("Add colour", lambda: self.state.add_colour(self.host.value()))]))
+        self.suggest_button = self.section("suggest", "Suggest")
+        add(flow([button("Add colour", lambda: self.state.add_colour(self.host.value())), self.suggest_button]))
+        self._build_suggest(add)
+
+    def _build_suggest(self, add):
+        state = self.state
+
+        def pick(label, key, options):
+            return Pick(label, lambda: [Item(name, lambda v=v: state.set("suggest", **{key: v}), v == state.suggest[key]) for v, name in options])
+
+        def keep():
+            found = self.found.cells
+            state.add_row(toolstate.colour_row(found, "Suggested"))
+            self.host.say(f"{len(found)} colours added to {state.palette['name']}")
+
+        self.style_ = pick("Style", "style", [(x.id, x.label) for x in generate.STYLES])
+        self.hues = pick("Hues from", "from", (("all", "Palette"), ("current", "Current colour")))
+        self.count = pick("Colours", "count", [(n, str(n)) for n in range(2, 13)])
+        self.found = Chips(24, menu=lambda i: [Item("Add to palette", lambda c=self.found.cells[i]: state.add_colour(c))])
+        self.found.picked.connect(lambda i: self.host.pick(self.found.cells[i]))
+        self.seed = NumField(0, 999999, 1, 0)
+        self.seed.setToolTip("Seed")
+        self.seed.setFixedWidth(self.seed.sizeHint().width())
+        self.seed.committed.connect(lambda v: state.set("suggest", seed=round(v)))
+        self.suggest = QWidget()
+        col = QVBoxLayout(self.suggest)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(6)
+        col.addWidget(columns(self.style_, self.hues, self.count, stretch=(3, 3, 2)))
+        col.addWidget(self.found)
+        col.addWidget(flow([button("New", lambda: state.set("suggest", seed=variations.next_seed(state.suggest["seed"]))), self.seed, button("Add all", keep)], push=True))
+        add(self.suggest)
+
+    def _show_suggest(self):
+        s, value = self.state.suggest, self.host.value()
+        opened = self.opened == "suggest"
+        self.suggest_button.setChecked(opened)
+        self.suggest.setVisible(opened)
+        if not opened:
+            return
+        self.style_.show_value(next(x.label for x in generate.STYLES if x.id == s["style"]))
+        self.hues.show_value("Palette" if s["from"] == "all" else "Current")
+        self.count.show_value(str(s["count"]))
+        self.seed.set_value(s["seed"])
+        self.found.show_chips(self.state.suggested(value), value)
 
     def refresh(self):
+        self._show_suggest()
         p = self.state.palette
+        around = toolstate.surround_of(self.state.palview["surround"], p)
+        self.box.show_surround(around)
         self.pick.show_value(p["name"])
         self.save.setEnabled(bool(p["rows"]))
         self.none.setVisible(not p["rows"])
@@ -946,6 +1046,8 @@ class PaletteTool(Tool):
         return [
             Item("Rename", lambda: self._rename("Palette name", state.palette["name"], state.rename_palette)),
             Item("Paste colours", self._paste),
+            Item("Surround", sub=[Item(name, lambda v=v: state.set("palview", surround=v), v == state.palview["surround"]) for v, name in (("plain", "Panel"), ("grey", "18% grey"), ("ground", "Palette background"))]),
+            Item("Colours from an image", sub=[Item(str(n), lambda n=n: state.set("palview", colours=n), n == state.palview["colours"]) for n in toolstate.IMAGE_COLOURS]),
             Item("Light on every ramp", enabled=bool(state.ramps()), sub=[Item(x.label, lambda x=x: state.set_light(x.light, x.shadow), colours=[x.light, x.shadow]) for x in scene.LIGHTS]),
             None,
             Item("Remove palette", lambda: self._removing(state.palette["name"], state.remove_palette)),
@@ -955,7 +1057,7 @@ class PaletteTool(Tool):
         state, rid = self.state, row["id"]
         ids = [r["id"] for r in state.palette["rows"]]
         ramp_lines = [
-            Item("Edit in Ramp", lambda: (state.set("ramp", **row["ramp"], follow=False), self.host.press("ramp"))),
+            Item("Edit in Ramp", lambda: (state.set("ramp", **row["ramp"], follow=False), state.open_tool("ramp"))),
             Item("Replace with current ramp", lambda r=self.host.ramp(): state.change_row(rid, ramp={k: v for k, v in r.items() if k != "follow"})),
             Item("Hero ramp", lambda: state.set_hero(rid, not row.get("hero")), bool(row.get("hero"))),
             None,
@@ -963,6 +1065,7 @@ class PaletteTool(Tool):
         return [
             *(ramp_lines if "ramp" in row else ()),
             Item("Rename", lambda: self._rename("Row name", row["name"], lambda n: state.change_row(rid, name=n))),
+            Item("Duplicate", lambda: state.duplicate_row(rid)),
             Item("Move up", lambda: state.move_row(rid, -1), enabled=ids[0] != rid),
             Item("Move down", lambda: state.move_row(rid, 1), enabled=ids[-1] != rid),
             None,
@@ -970,7 +1073,9 @@ class PaletteTool(Tool):
         ]
 
     def chip_menu(self, row, i):
+        name = (row.get("names") or {i: ""})[i]
         return [Item("Set to current colour", lambda c=self.host.value(): self.state.set_colour(row["id"], i, c)),
+                Item("Rename", lambda: self._rename("Colour name", name, lambda n: self.state.name_colour(row["id"], i, n))),
                 Item("Remove", lambda: self._removing("Colour", lambda: self.state.remove_colour(row["id"], i)))]
 
     def _removing(self, what, fn):
@@ -1031,7 +1136,8 @@ class PaletteTool(Tool):
                 self.host.say("No colours in the picture")
             self.host.jobs.drop("picture")
 
-        self.host.jobs.run("picture", path, lambda: extract_steps(px, w, h, 8), done)
+        count = self.state.palview["colours"]
+        self.host.jobs.run("picture", path, lambda: extract_steps(px, w, h, count), done)
 
     def _save(self, fmt):
         ext, label, _ = fmt
@@ -1064,74 +1170,154 @@ class PaletteTool(Tool):
 
 
 class CheckRow(QWidget):
-    def __init__(self, host, name):
+    """One way of seeing the palette: its colours that way, and the ones that come too close, with what can be done."""
+
+    MOST = 6  # swatches shown of a run that reads as one grey
+
+    def __init__(self, tool, name):
         super().__init__()
+        self.problem = None
         col = QVBoxLayout(self)
         col.setContentsMargins(0, 0, 0, 0)
-        col.setSpacing(2)
-        self.name = QLabel(name)
+        col.setSpacing(3)
         self.words = Words(faint=True)
         self.words.setAlignment(Qt.AlignmentFlag.AlignRight)
-        self.pair, self.found = [], None
-        for i in range(2):
-            c = Swatch(16, clickable=True)
-            c.setFixedWidth(22)
-            c.clicked.connect(lambda i=i: host.pick(self.found[i].oklch))
-            self.pair.append(c)
         self.bands = Bands()
-        col.addWidget(columns(self.name, self.words, *self.pair, stretch=(0, 1)))
+        self.close = []
+        for i in range(self.MOST):
+            c = Swatch(20, clickable=True)
+            c.setFixedWidth(20)
+            c.clicked.connect(lambda i=i: tool.host.pick(self.problem.swatches[i].oklch))
+            self.close.append(c)
+        self.ignore = button("Ignore", lambda: tool.ignore(self.problem.pairs))
+        self.fix = button("Fix", lambda: tool.move(self.problem.fix))
+        self.line = columns(*self.close, QWidget(), self.ignore, self.fix, stretch=(0,) * self.MOST + (1,))
+        col.addWidget(columns(QLabel(name), self.words, stretch=(0, 1)))
         col.addWidget(self.bands)
+        col.addWidget(self.line)
 
-    def show_pair(self, words, found=None):
-        self.found = found
-        self.words.setText(words)
-        for i, c in enumerate(self.pair):
-            c.setVisible(found is not None)
-            if found:
-                c.set_colour(qcolour(found[i].oklch).getRgb()[:3])
-                c.setToolTip(found[i].name)
+    def show_problem(self, p, more=0):
+        self.problem = p
+        self.words.setText(p.words + (f", {more} more" if more else "") if p else "Colours stay apart")
+        self.line.setVisible(p is not None)
+        if not p:
+            return
+        for i, c in enumerate(self.close):
+            c.setVisible(i < len(p.swatches))
+            if i < len(p.swatches):
+                c.set_colour(qcolour(p.swatches[i].oklch).getRgb()[:3])
+                c.setToolTip(p.swatches[i].name)
+        self.ignore.setVisible(bool(p.pairs))
+        self.fix.setVisible(bool(p.fix))
 
 
 class CheckTool(Tool):
+    jobs = ("check",)
+
     def build(self, add):
-        self.rows = {k: CheckRow(self.host, name) for k, name in (("all", ""), ("grey", "Greyscale"), *VISIONS[1:])}
-        for w in self.rows.values():
+        state, host = self.state, self.host
+        self.view = Switch([("vision", "Vision"), ("print", "Print")], lambda v: state.set("check", view=v))
+        add(self.view)
+        self.title = Words()
+        add(self.title)
+
+        self.bands = Bands()
+        self.rows = {k: CheckRow(self, name) for k, name in (("grey", "Greyscale"), *VISIONS[1:])}
+        self.flag_e = Slide("Min ΔE", 1, 40, "", lambda v: state.set("check", flagE=v), 0.5)
+        self.flag_v = Slide("Min value", 1, 20, "", lambda v: state.set("check", flagV=v), 0.5)
+        self.again = flow([button("Show ignored pairs", lambda: state.set("check", ignored=[]))])
+        self.of_vision = (self.bands, *self.rows.values(), self.flag_e, self.flag_v, self.again)
+
+        self.chips = Chips(24)
+        self.chips.picked.connect(lambda i: host.pick(self.chips.cells[i]))
+        self.facts = {k: QLabel() for k in ("≈CMYK", "sRGB", "P3")}
+        facts = QWidget()
+        grid = QGridLayout(facts)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setColumnStretch(1, 1)
+        for i, (name, w) in enumerate(self.facts.items()):
+            grid.addWidget(QLabel(name), i, 0)
+            grid.addWidget(w, i, 1)
+        self.ink, self.ink_name, self.ink_off = Swatch(20, clickable=True), Words(), QLabel()
+        self.ink.setFixedWidth(28)
+        self.ink.clicked.connect(lambda: host.pick(hex_to_oklch(self.riso[1])))
+        self.outside = Words()
+        self.wide = columns(self.outside, button("Map into sRGB", self._map), stretch=(1, 0))
+        self.of_print = (self.chips, facts, columns(self.ink, self.ink_name, self.ink_off, stretch=(0, 1, 0)), self.wide)
+        for w in self.of_vision + self.of_print:
             add(w)
-        self.rows["all"].show_pair("")
+
+    def ignore(self, pairs):
+        self.state.set("check", ignored=list(dict.fromkeys([*self.state.check["ignored"], *pairs])))
+
+    def move(self, changes, words="Colours moved"):
+        """The palette's colours put right, with a way back."""
+        state = self.state
+        was = state.palettes
+        state.recolour(changes)
+        self.host.say(words, lambda: state.set("palettes", **was))
+
+    def _map(self):
+        self.move({w.id: to_srgb_gamut(w.oklch) for w in self.far}, "Colours moved into sRGB")
 
     def refresh(self):
+        s = self.state.check
         title, found = self.state.checked(self.host.ramp())
-        colours = [w.oklch for w in found]
-        self.rows["all"].name.setText(title)
-        self.rows["all"].bands.show_colours(colours)
+        self.title.setText(title)
+        self.view.show_value(s["view"])
+        vision = s["view"] == "vision"
+        for w in self.of_vision:
+            w.setVisible(vision)
+        for w in self.of_print:
+            w.setVisible(not vision)
+        if not vision:
+            return self._show_print(found)
+        self.bands.show_colours([w.oklch for w in found])
+        self.flag_e.show_value(s["flagE"])
+        self.flag_v.show_value(s["flagV"])
+        self.again.setVisible(bool(s["ignored"]))
 
         def look():
-            groups = [w.group for w in found]
-            same = value_collisions(colours, groups=groups)
-            yield
-            out = {"grey": ([grey_of(value_of(o)) for o in colours], same[0] if same else None, f"{len(same)} pairs the same grey" if len(same) > 1 else "Same grey")}
+            seen = {"grey": [grey_of(value_of(w.oklch)) for w in found]}
             for kind, _ in VISIONS[1:]:
-                close = yield from closest_steps(colours, kind, groups=groups)
-                bad = close if close and close[3] else None
-                out[kind] = ([simulate(o, kind) for o in colours], bad, f"Look alike, ΔE {close[2]:.1f}" if bad else "")
+                seen[kind] = [simulate(w.oklch, kind) for w in found]
                 yield
-            return out
+            return seen, (yield from adjust.check_steps(found, s["flagE"], s["flagV"], s["ignored"]))
 
-        self.host.jobs.run("check", tuple(found), look, lambda out: self._show(found, out), 60)
+        self.host.jobs.run("check", (tuple(found), s["flagE"], s["flagV"], tuple(s["ignored"])), look, self._show, 60)
 
-    def _show(self, found, out):
-        for k, (seen, pair, words) in out.items():
-            self.rows[k].bands.show_colours(seen)
-            if pair:
-                self.rows[k].show_pair(words, (found[pair[0]], found[pair[1]]))
+    def _show(self, out):
+        seen, (grey, vision) = out
+        for k, colours in seen.items():
+            self.rows[k].bands.show_colours(colours)
+            if k == "grey":
+                self.rows[k].show_problem(grey[0] if grey else None, len(grey) - 1)
             else:
-                self.rows[k].show_pair("Colours stay apart")
+                self.rows[k].show_problem(vision[k])
+
+    def _show_print(self, found):
+        value = self.host.value()
+        self.chips.show_chips([w.oklch for w in found], value, [w.name for w in found])
+        self.facts["≈CMYK"].setText(" ".join(map(str, cmyk_of(value))))
+        self.facts["sRGB"].setText("In" if in_srgb_oklch(value) else "Out")
+        self.facts["P3"].setText("In" if in_p3_oklch(value) else "Out")
+        self.riso = name, ink, off = nearest_riso(value)
+        self.ink.set_colour(qcolour(hex_to_oklch(ink)).getRgb()[:3])
+        self.ink.setToolTip(ink.upper())
+        self.ink_name.setText(f"Riso {name}")
+        self.ink_off.setText(f"ΔE {off:.1f}")
+        self.far = [w for w in found if not in_srgb_oklch(w.oklch)] if self.state.palette["rows"] else []
+        self.wide.setVisible(bool(self.far))
+        self.outside.setText(f"{len(self.far)} outside sRGB")
 
 
 # ── Vary ────────────────────────────────────────────────────────────────────────────────────────
 
 
 class VaryTool(Tool):
+    jobs = ("vary",)
+
     def build(self, add):
         state = self.state
         self.at, self.cells, self.lock_buttons = 0, [], []

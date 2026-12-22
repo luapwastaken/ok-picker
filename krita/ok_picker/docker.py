@@ -13,7 +13,6 @@ from .qt import (
     QColor,
     QComboBox,
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QIcon,
     QLabel,
@@ -30,6 +29,7 @@ from .qt import (
     pyqtSignal,
 )
 from .session import MODELS, PLANE_IDS, STYLES, Session
+from .sheet import PartsSheet
 from .tools import Tools
 from .widgets import NumField, Reflow, Surface, Swatch, SwatchRow, TrackBar, WheelSurface
 
@@ -136,6 +136,7 @@ class Docker(DockWidget):
         outer.addStretch(1)
         scroll.setWidget(root)
         self.setWidget(scroll)
+        self.parts, self.sheet, self._outer, self._arranged = {}, None, outer, None
         self._build(QVBoxLayout(self.controls))
         self._status(NO_DOCUMENT, usable=False)
         self.refresh()
@@ -144,13 +145,22 @@ class Docker(DockWidget):
 
     # ---- building ----
 
-    def _build(self, v):
+    def _part(self, pid):
+        """The layout of one part of the picker: what the parts sheet shows, hides and moves."""
+        box = self.parts[pid] = QWidget()
+        v = QVBoxLayout(box)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(5)
+        return v
+
+    def _build(self, column):
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(5)
         s = self.session
         small = QSizePolicy.Policy.Fixed
 
         # the style switch, then the model (Square, Wheel, Sliders) or the plane (OKLCH)
+        v = self._part("styles")
         self.style_buttons = {}
         group = QButtonGroup(self)
         for sid, label in STYLES:
@@ -191,6 +201,7 @@ class Docker(DockWidget):
         v.addLayout(row)
 
         # Square: the area, the bar of its third component
+        v = self._part("area")
         self.area = Surface()
         self.area.on_begin, self.area.on_end = s.begin, self._end
         self.area.on_move = lambda u, w: self._edit(lambda x: x.area_move(self._kind(), u, w))
@@ -213,7 +224,26 @@ class Docker(DockWidget):
         self.wheel.on_resize = self._update_wheel
         v.addWidget(self.wheel)
 
+        # OKLCH: a plane
+        self.plane = Surface(axes=True)
+        self.plane.on_begin, self.plane.on_end = s.begin, self._end
+        self.plane.on_move = lambda u, w: self._edit(lambda x: x.plane_move(u, w))
+        self.plane.on_key = lambda dx, dy, big: self._key(lambda x: x.plane_key(dx, dy, big))
+        self.plane.on_resize = self._update_plane
+        v.addWidget(self.plane)
+        self.caption = QLabel()
+        self.caption.setWordWrap(True)
+        v.addWidget(self.caption)
+        # Sliders: a style of the area's, and a part of its own under the Square and the Wheel
+        self.sliders = self._part("sliders").parentWidget()
+        sv = self.sliders.layout()
+        sv.setSpacing(3)
+        self.slider_rows = [ChannelRow(self) for _ in range(4)]
+        for r in self.slider_rows:
+            sv.addWidget(r.widget)
+
         # the model's numbers under the Square and the Wheel
+        v = self._part("numbers")
         self.nums = QWidget()
         h = QHBoxLayout(self.nums)
         h.setContentsMargins(0, 0, 0, 0)
@@ -229,26 +259,7 @@ class Docker(DockWidget):
             self.num_fields.append(fld)
         v.addWidget(self.nums)
 
-        # Sliders
-        self.sliders = QWidget()
-        sv = QVBoxLayout(self.sliders)
-        sv.setContentsMargins(0, 0, 0, 0)
-        sv.setSpacing(3)
-        self.slider_rows = [ChannelRow(self) for _ in range(4)]
-        for r in self.slider_rows:
-            sv.addWidget(r.widget)
-        v.addWidget(self.sliders)
-
-        # OKLCH: a plane, then L, C, H
-        self.plane = Surface(axes=True)
-        self.plane.on_begin, self.plane.on_end = s.begin, self._end
-        self.plane.on_move = lambda u, w: self._edit(lambda x: x.plane_move(u, w))
-        self.plane.on_key = lambda dx, dy, big: self._key(lambda x: x.plane_key(dx, dy, big))
-        self.plane.on_resize = self._update_plane
-        v.addWidget(self.plane)
-        self.caption = QLabel()
-        self.caption.setWordWrap(True)
-        v.addWidget(self.caption)
+        # OKLCH: L, C, H
         self.oklch = QWidget()
         ov = QVBoxLayout(self.oklch)
         ov.setContentsMargins(0, 0, 0, 0)
@@ -267,6 +278,7 @@ class Docker(DockWidget):
         v.addWidget(self.oklch)
 
         # the hold row: Hold value, Value, Hold hue, Match
+        v = self._part("holds")
         self.hold_value = QToolButton()
         self.hold_value.setText("Hold value")
         self.hold_value.setCheckable(True)
@@ -298,6 +310,7 @@ class Docker(DockWidget):
         v.addWidget(Reflow((self.hold_value, self.value_box, self.hold_hue, self.match_button)))
 
         # the colour field and Copy as
+        v = self._part("hex")
         row = QHBoxLayout()
         row.setSpacing(4)
         self.colour_edit = ColourField()
@@ -322,6 +335,10 @@ class Docker(DockWidget):
         v.addLayout(row)
 
         # the notes, and the way out of a colour outside sRGB
+        self.notes = QWidget()  # after the colour field's place, shown with it or without
+        v = QVBoxLayout(self.notes)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(5)
         self.note = QLabel()
         self.note.setWordWrap(True)
         v.addWidget(self.note)
@@ -331,6 +348,7 @@ class Docker(DockWidget):
         v.addWidget(self.use_srgb)
 
         # the swatches: the colour Krita has and the one before; tints; recent colours
+        v = self._part("current")
         row = QHBoxLayout()
         row.setSpacing(2)
         self.swatch = Swatch()
@@ -344,21 +362,51 @@ class Docker(DockWidget):
         v.addLayout(row)
         self.tint_row = SwatchRow(9)
         self.tint_row.clicked.connect(self._on_tint)
-        v.addLayout(self._captioned("Tints", self.tint_row))
+        self._captioned("tints", "Tints", self.tint_row)
         self.recent_row = SwatchRow(12)
         self.recent_row.clicked.connect(self._on_recent)
-        v.addLayout(self._captioned("Recent", self.recent_row))
+        self._captioned("recent", "Recent", self.recent_row)
         self.tools = Tools(self)
-        v.addWidget(self.tools)
+        column.addWidget(self.tools)
+        self.arrange()
 
-    def _captioned(self, text, widget):
+    def _captioned(self, pid, text, widget):
         row = QHBoxLayout()
         row.setSpacing(4)
         label = QLabel(text)
         label.setMinimumWidth(label.fontMetrics().horizontalAdvance("Recent") + 2)
         row.addWidget(label)
         row.addWidget(widget, 1)
-        return row
+        self._part(pid).addLayout(row)
+
+    def arrange(self):
+        """The parts shown and the pinned tools, in the order kept in the settings; the tabs come last."""
+        kept = self.tools.state.parts
+        if self.sheet:
+            self.sheet.refresh()
+        now = (tuple(kept["order"]), tuple(kept["on"]))
+        if now == self._arranged:
+            return
+        self._arranged, column, at = now, self.controls.layout(), 0
+        for pid in kept["order"]:
+            w = self.parts.get(pid) or (self.tools.tool(pid) if pid in kept["on"] else None)
+            for x in filter(None, (w, self.notes if pid == "hex" else None)):
+                column.insertWidget(at, x)
+                at += 1
+        self.refresh()
+
+    def show_sheet(self):
+        """The parts sheet in the picker's place, until Done."""
+        def done():
+            sheet, self.sheet = self.sheet, None
+            sheet.hide()
+            sheet.deleteLater()
+            self.controls.show()
+
+        self.sheet = PartsSheet(self.tools.state, done)
+        self.sheet.setStyleSheet(CHECKED)
+        self._outer.insertWidget(1, self.sheet)
+        self.controls.hide()
 
     # ---- Krita ----
 
@@ -548,10 +596,15 @@ class Docker(DockWidget):
         if self.model_box.currentData() != s.model:
             self.model_box.setCurrentIndex(self.model_box.findData(s.model))
         sq, wh, sl = style == "square", style == "wheel", style == "sliders"
-        for w, on in ((self.area, sq), (self.bar, sq), (self.wheel, wh), (self.nums, sq or wh), (self.sliders, sl),
-                      (self.plane, ok), (self.caption, ok), (self.oklch, ok)):
-            w.setVisible(on)
-        if sq:
+        on = set(self.tools.state.parts["on"])
+        rows = ("area" if sl else "sliders") in on and not ok  # the Sliders style is the area's own sliders
+        for pid, w in self.parts.items():
+            w.setVisible(rows if pid == "sliders" else pid in on and not (sl and pid in ("area", "numbers")))
+        for w, shown in ((self.area, sq), (self.bar, sq), (self.wheel, wh), (self.nums, sq or wh), (self.plane, ok), (self.caption, ok), (self.oklch, ok)):
+            w.setVisible(shown)
+        if "area" not in on:
+            pass
+        elif sq:
             self._update_area()
         elif wh:
             self._update_wheel()
@@ -568,7 +621,7 @@ class Docker(DockWidget):
                 f.setVisible(True)
                 f.configure(ch.lo, ch.hi, ch.step, ch.precision, ch.unit, ch.wrap)
                 f.set_value(ch.value)
-        if sl:
+        if rows:
             chs = s.channels()
             for i, row in enumerate(self.slider_rows):
                 row.widget.setVisible(i < len(chs))
@@ -594,6 +647,7 @@ class Docker(DockWidget):
         self.note.setText("\n".join(lines))
         self.note.setVisible(bool(lines))
         self.use_srgb.setVisible(s.outside_srgb())
+        self.notes.setVisible(bool(lines) or s.outside_srgb())
         self.swatch.set_colour(_rgb255(s.value))
         self.previous.set_colour(_rgb255(s.previous if s.previous else s.value))
         rgbs, ts, _near = s.tints(self._tint_base())

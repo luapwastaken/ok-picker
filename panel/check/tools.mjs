@@ -240,6 +240,8 @@ ok('Check, Vary and Layers over a palette');
 // ── Check on a palette, Suggest, and what a colour can be told ──
 {
   const page = await open(browser, base, { height: 1000 });
+  await press(page, 'Check');
+  assert.equal((await page.$$('.pair2')).length, 0, 'the steps of a ramp are close on purpose');
   await press(page, 'Palette');
   await page.evaluate(() => window.cspPicker.onPaste('#c65834 #4a7a3a #3a6ea5 #8a5a9a')); await wait(150);
   const got = () => page.$$eval('.krow .chip', (c) => c.map((x) => x.getAttribute('aria-label').slice(-7)));

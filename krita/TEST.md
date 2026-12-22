@@ -41,5 +41,8 @@ Run `python pack.py` first for the zip.
 11. **Palette files.** In the **Palette** tool add a ramp, then *Save as > Krita (.kpl)* in the folder it offers. Restart Krita.
     Expect: Krita's own Palette docker lists it. Then **Open** the same file, a picture and an `.ase` file.
     Expect: each opens as a palette of its own.
-12. **Menus.** Open the menus of the colour tools and right-click a ramp step and a loose colour.
+12. **Parts.** Press **⋯** after the tabs and drag a tool by its dots above the picker's parts, set it to **Pinned**, press
+    **Done**, and restart Krita.
+    Expect: the row follows the pointer, and the tool is open in its new place, also after the restart.
+13. **Menus.** Open the menus of the colour tools and right-click a ramp step and a loose colour.
     Expect: each opens at its button and closes on a click elsewhere. (The harness never opens a menu.)

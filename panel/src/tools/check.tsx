@@ -8,10 +8,10 @@ import type { Swatch } from 'dt:shared/types.ts';
 import { toast } from 'dt:renderer/ui/toast.ts';
 import { asSeen, checksOf, checkStore, type Problem } from '../model/checks.ts';
 import { current, recolour, restore, snapshot, swatchesOf, usePalettes } from '../model/palettes.ts';
-import { rampStore, stepsOf, useRamp } from '../model/ramp.ts';
+import { stepsOf, useRamp } from '../model/ramp.ts';
 import { Chips } from '../parts/chips.tsx';
 import type { PartProps } from '../parts/types.ts';
-import { Bar, Btn, Slide, Switch, withUndo } from './kit.tsx';
+import { Bar, Btn, Slide, Switch } from './kit.tsx';
 
 /** palette colours moved, with Undo */
 function move(message: string, changes: Record<string, Oklch>) {
@@ -25,24 +25,18 @@ export function CheckTool(p: PartProps) {
   const s = checkStore.use();
   const pal = current(usePalettes());
   const all = swatchesOf(pal);
-  const list: Swatch[] = all.length ? all : stepsOf(r).map((x) => ({ id: String(x.step), name: x.step ? `Step ${x.step}` : 'Base', role: null, oklch: x.oklch, type: 'process', step: x.step }));
-  const fix = (changes: Record<string, Oklch>) => {
-    if (all.length) return move('Colours moved', changes);
-    // no palette yet: the ramp's own steps move, kept by hand
-    const { 0: base = r.base, ...edits } = Object.fromEntries(Object.entries(changes).map(([id, c]) => [Number(id), c]));
-    withUndo('Steps moved', rampStore, () => rampStore.set({ follow: false, base, edits: { ...r.edits, ...edits } }));
-  };
+  const list: Swatch[] = all.length ? all : stepsOf(r).map((x) => ({ id: String(x.step), name: x.step ? `Step ${x.step}` : 'Base', role: null, oklch: x.oklch, type: 'process', group: 'ramp', step: x.step }));
   return (
     <div className="tool checks">
       <Switch label="Check" value={s.view} options={[['vision', 'Vision'], ['print', 'Print']]} onChange={(view) => checkStore.set({ view })} />
       <span className="hlbl">{all.length ? pal.name : 'Ramp'}</span>
-      {s.view === 'vision' && <Vision p={p} list={list} fix={fix} />}
+      {s.view === 'vision' && <Vision p={p} list={list} />}
       {s.view === 'print' && <Print p={p} list={list} palette={all.length > 0} />}
     </div>
   );
 }
 
-function Vision({ p, list, fix }: { p: PartProps; list: Swatch[]; fix(c: Record<string, Oklch>): void }) {
+function Vision({ p, list }: { p: PartProps; list: Swatch[] }) {
   const s = checkStore.use();
   const key = JSON.stringify([list, s]);
   const { grey, vision } = useMemo(() => checksOf(list, s), [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,7 +51,7 @@ function Vision({ p, list, fix }: { p: PartProps; list: Swatch[]; fix(c: Record<
           <small>{x.words}{more ? `, ${more} more` : ''}</small>
           <span className="grow" />
           {x.pairs.length > 0 && <Btn aria-label={`Ignore ${name}`} onClick={() => checkStore.set({ ignored: [...new Set([...s.ignored, ...x.pairs])] })}>Ignore</Btn>}
-          {x.fix && <Btn aria-label={`Fix ${name}`} onClick={() => fix(x.fix!)}>Fix</Btn>}
+          {x.fix && <Btn aria-label={`Fix ${name}`} onClick={() => move('Colours moved', x.fix!)}>Fix</Btn>}
         </span>
       )}
     </div>

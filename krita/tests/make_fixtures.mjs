@@ -669,8 +669,8 @@ console.log(`wrote ${file} (${(text.length / 1e6).toFixed(1)} MB)\n${counts}`);
   const entries = (z) => Object.fromEntries(Object.entries(unzipSync(z)).map(([k, v]) => [k, strFromU8(v)]));
   t.writers = palettes.map(({ name, list }) => ({
     name, swatches: list.map((w) => [w.name, w.oklch, w.group ?? null, w.step ?? 0]),
-    ase: b64(WRITE.writeAse(name, list)), aco: b64(WRITE.writeAco(list)), gpl: WRITE.writeGpl(name, list), css: WRITE.writeCss(list), 'theme.css': WRITE.writeTailwind4(list),
-    json: WRITE.writeJson(name, list), 'tokens.json': WRITE.writeTokens(list), svg: WRITE.writeSheetSvg(name, list), kpl: entries(WRITE.writeKpl(name, list)),
+    ase: b64(WRITE.writeAse(name, list)), aco: b64(WRITE.writeAco(list)), gpl: WRITE.writeGpl(name, list),
+    kpl: entries(WRITE.writeKpl(name, list)),
     swatches_zip: JSON.parse(entries(WRITE.writeProcreate(name, list))['Swatches.json']),
   }));
 
@@ -706,7 +706,7 @@ console.log(`wrote ${file} (${(text.length / 1e6).toFixed(1)} MB)\n${counts}`);
     try { const f = READ.readPaletteFile(ext, b, 'File'); return [ext, b64(b), f.name, f.swatches.map((w) => [w.name, w.oklch])]; } catch (e) { return [ext, b64(b), null, e.message]; }
   });
 
-  // pasting back what the tools themselves write, and the shapes other programs' tokens have
+  // pasting back what Design Tools writes as text, and the shapes other programs' tokens have
   t.paste = [
     ...palettes.slice(1).flatMap(({ name, list }) => [WRITE.writeCss(list), WRITE.writeTailwind4(list), WRITE.writeJson(name, list), WRITE.writeTokens(list)]),
     ':root {\n  --background: oklch(0.98 0.01 90); /* Paper */\n  --background-hex: #faf8f2;\n  --on-primary: #fff;\n  --primary: #e8643c;\n  --lone-hex: #123456;\n}\n',
@@ -725,6 +725,66 @@ console.log(`wrote ${file} (${(text.length / 1e6).toFixed(1)} MB)\n${counts}`);
     return [w, h, k, seed, b64(px), EXTRACT.extractColours(px, w, h, k, seed).map((x) => [x.oklch, x.weight])];
   });
 
+  // ── the rest of the colour tools. New ones go here, after the ones above: they share the generator ──
+  // React and localStorage are all the panel's stores need from a browser, and neither is used here
+  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => null, setItem() {} }, configurable: true });
+  const PCHECK = await import(new URL('../../panel/src/model/checks.ts', import.meta.url).href);
+
+  const seen = (w) => [w.id, w.name, w.oklch, w.group ?? null, w.step ?? 0];
+  const near = (o, d) => SPACE.fitChroma([Math.min(0.98, Math.max(0.05, o[0] + range(-d, d))), o[1], o[2]]);
+  t.checksOf = times(26, (i) => {
+    const list = i % 2 ? times(7, (k) => swatch(colour(), k)) : [];
+    for (const k of times(i % 5, (x) => x)) { const o = colour(); list.push(swatch(o, `a${k}`), swatch(near(o, 0.03), `b${k}`)); }
+    for (const g of times(i % 3, (x) => x)) { const s = spec(); RAMP.generateRamp(whole(s)).forEach((x) => list.push(swatch(x.oklch, `g${g}:${x.step}`, { group: `g${g}`, step: x.step }))); }
+    const ignored = list.length > 2 && rnd() < 0.4 ? [[list[0].id, list[1].id].sort().join('|')] : [], s = { view: 'vision', flagE: one([10, 10, 4, 20]), flagV: one([6, 6, 3, 10]), ignored };
+    const r = PCHECK.checksOf(list, s), p = (x) => x && [x.list.map((w) => w.id), x.words, x.fix, x.pairs];
+    return [list.map(seen), s.flagE, s.flagV, ignored, r.grey.map(p), Object.fromEntries(r.vision.map((v) => [v.kind, p(v.problem)]))];
+  });
+  t.inks = times(24, () => { const o = colour(), n = CHECK.printInfo(swatch(o, 0)).nearest[0]; return [o, [n.name, n.hex.toLowerCase(), n.deltaE]]; });
+
+  // colours that suit ones already there: those come first, and only the new ones are made
+  t.suggest = times(48, (i) => {
+    const preset = GEN.PRESETS[i % 6].id, seed = Math.floor(rnd() * 2 ** 31), taken = times(i % 7, colour), count = one([1, 3, 5, 8]), hues = i % 3 ? [] : [colour()];
+    return [seed, preset, taken, count, hues, GEN.generate({ seed, count: taken.length + count, preset, locked: [...taken, ...times(count, () => null)], ...(hues.length ? { hues } : {}) }).slice(taken.length)];
+  });
+  const AROUND = await load('src/renderer/tools/common/surround.ts');
+  t.surround = [['grey', []], ...times(6, (i) => ['ground', times(4 + i, (k) => swatch(colour(), k))])].map(([k, list]) => [k, list.map(seen), AROUND.surroundColour(k, list)]);
+
+  const FINISH = await load('src/renderer/tools/illustration/finish.ts');
+  const SHADE = await load('src/renderer/tools/illustration/shade.ts');
+  t.finish = mats.map((m) => [m, FINISH.finishOf(m)]);
+  t.finishPresets = FINISH.FINISH_PRESETS.map((f) => [f.id, f.label, f.material ?? null, f.surface]);
+  const smallPic = 40;
+  const objects = [['sphere'], ['cube'], ['cloth', 'curtain'], ['cloth', 'drape'], ['cloth', 'crumple']].flatMap(([shape, fold]) => [0, 1, 2, 3].map((k) => [shape, fold ?? 'curtain', k]));
+  // the ramp and the finish vary with the light: the picture, one line per object, packed
+  t.lit = objects.map(([shape, fold], i) => {
+    const s = { ...spec(), material: mats[i % 12] }, steps = RAMP.generateRamp(whole(s)).map((x) => x.oklch), banded = i % 5 === 4;
+    const surface = i % 3 === 2 ? { ...one(FINISH.FINISH_PRESETS).surface, ...(i % 2 ? { across: true } : {}) } : i % 4 === 1 ? { ambient: rnd(), softness: rnd() } : {};
+    const light = { azimuth: Math.round(range(-180, 180)), elevation: one([-70, -20, 0, 20, 45, 45, 80]) };
+    const out = new Uint8ClampedArray(smallPic * smallPic * 4);
+    SHADE.shade(SHADE.surface(shape, smallPic, fold), SHADE.lookOf({ steps, material: s.material, light: s.light, surface, banded, surround: null }), light, out);
+    return [shape, fold, smallPic, slim(s), surface, banded, light.azimuth, light.elevation, deflateSync(out).toString('base64')];
+  });
+
+  // the still life: which ramp each part shows, and the layers over a handful of pixels (the shapes themselves are drawn by the browser there)
+  t.parts = times(24, (i) => { const list = times(i % 8, (k) => ({ id: `r${k}`, material: one(mats) })); return [list.map((r) => [r.id, r.material]), ROWS.defaultParts(list)]; });
+  t.still = times(8, (i) => {
+    const n = 60, on = () => rnd() > 0.15, space = i % 4 === 3 ? 'linear' : 'srgb', part = times(5, (k) => k);
+    const cell = () => { const a = Math.floor(rnd() * 5), b = (a + 1 + Math.floor(rnd() * 4)) % 5, w = one([1, 1, range(0.5, 1)]), c = part.map((k) => (k === a ? w : k === b ? 1 - w : 0)), m = () => one([0, 0, 1, rnd()]); return [c, c.indexOf(Math.max(...c)), m(), m(), m()]; };
+    const cells = times(n, cell), flats = part.map(() => C.rgb255(colour()));
+    const still = { part: Uint8Array.from(cells, (c) => c[1]), shadow: Float32Array.from(cells, (c) => c[2]), light: Float32Array.from(cells, (c) => c[3]), rim: Float32Array.from(cells, (c) => c[4]) };
+    const px = () => Uint8ClampedArray.from(cells.flatMap((c) => [...[0, 1, 2].map((ch) => Math.round(part.reduce((s, k) => s + c[0][k] * flats[k][ch], 0))), 255]));
+    const cover = (ids) => Float32Array.from(cells, (c) => ids.reduce((s, k) => s + c[0][k], 0));
+    const cast = part.filter(() => rnd() < 0.3), second = i % 2 ? part.filter((k) => !cast.includes(k) && rnd() < 0.5) : null;
+    const rows = [['rim', 'add'], ['mood', 'overlay'], ['light', one(['add', 'screen'])], ...(second ? [['shadow2', 'multiply']] : []), ['shadow', 'multiply'], ...(cast.length ? [['cast', 'multiply']] : [])].map(([key, mode]) => ({ key, mode, hex: C.toHex(colour()).toUpperCase(), pct: Math.round(range(5, 100)), on: on() }));
+    const targets = part.map((k) => (k === i % 7 ? null : [0, 1, 2].map(() => C.rgb255(colour())))), ids = ['box', 'ball', 'can', 'table', 'wall'];
+    const [a, b] = [px(), px()], rgb = (d) => times(n, (p) => [...d.slice(p * 4, p * 4 + 3)]);
+    ROWS.paintRecipe(still, a, rows, { character: cover(part.filter((k) => !cast.includes(k))), background: cover(cast), second: second && cover(second) }, space);
+    ROWS.paintTargets(still, b, Object.fromEntries(ids.map((id, k) => [id, targets[k]])));
+    return { cells: cells.map((c, p) => [c[0], c[1], still.shadow[p], still.light[p], still.rim[p]]), flats, cast, second, rows: rows.map((r) => [r.key, r.mode, r.hex, r.pct, r.on]), space, layers: rgb(a), targets, ramps: rgb(b) };
+  });
+  t.rims = times(12, () => { const s = spec(), quiet = whole(s); return [slim(s), LAYER.targetsFrom(quiet, RAMP.generateRamp(quiet)).rim]; });
+
   const file = path.join(HERE, 'fixtures_tools.json');
   const body = `{\n${Object.entries(t).map(([k, v]) => `"${k}": [\n${v.map((r) => JSON.stringify(r)).join(',\n')}\n]`).join(',\n')}\n}\n`;
   writeFileSync(file, body);
@@ -732,4 +792,6 @@ console.log(`wrote ${file} (${(text.length / 1e6).toFixed(1)} MB)\n${counts}`);
 
   const list = (await import(pathToFileURL(path.join(DT, 'src/shared/palette/data/colorNames.json')).href, { with: { type: 'json' } })).default;
   writeFileSync(path.join(HERE, '..', 'ok_picker', 'namelist.py'), `"""Colour names and their hexes, from Design Tools' colorNames.json. Generated by tests/make_fixtures.mjs; do not edit."""\n\nNAMES = (\n${list.map((x) => `    (${JSON.stringify(x.name)}, ${JSON.stringify(x.hex)}),`).join('\n')}\n)\n`);
+  const riso = (await import(pathToFileURL(path.join(DT, 'src/shared/palette/data/riso.json')).href, { with: { type: 'json' } })).default;
+  writeFileSync(path.join(HERE, '..', 'ok_picker', 'inklist.py'), `"""The Riso inks and the hexes a screen shows for them, from Design Tools' riso.json. Generated by tests/make_fixtures.mjs; do not edit."""\n\nRISO = (\n${riso.map((x) => `    (${JSON.stringify(x.name)}, ${JSON.stringify(x.hex)}),`).join('\n')}\n)\n`);
 }
