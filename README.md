@@ -11,6 +11,8 @@ A colour picker for people who paint, inside **Clip Studio Paint** (Windows and 
 | Photoshop, Windows and Mac | a panel | [photoshop/README.md](photoshop/README.md) |
 | Krita | a docker | [krita/README.md](krita/README.md) |
 
+**2.0 is in beta.** Get it from [Releases](https://github.com/luapwastaken/ok-picker/releases). If something is wrong, please [report it](https://github.com/luapwastaken/ok-picker/issues/new/choose).
+
 ## The picker
 
 - **Square, Wheel, Sliders or OKLCH**, with HSB, HSL, RGB, CMYK (approximate) and OKLCH numbers you can type into.

@@ -1,0 +1,11 @@
+name: Something is missing
+description: Ask for a feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like to do?
+      description: What you're painting or trying to get done, and where OK Picker falls short
+    validations:
+      required: true

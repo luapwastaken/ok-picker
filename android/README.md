@@ -6,7 +6,7 @@ OK Picker sits on top of CSP as a small square. Tap the square and the panel ope
 
 ## Install
 
-1. On the tablet, open the [latest release](https://github.com/luapwastaken/ok-picker/releases/latest) and download `OK-Picker-Clip-Studio-Android.apk`.
+1. On the tablet, open the [newest release](https://github.com/luapwastaken/ok-picker/releases) and download `OK-Picker-Clip-Studio-Android.apk`.
 2. Open the file. Android will ask you to allow installs from this source (the browser or Files app you opened it from). Allow it and tap Install.
 
 Requirements:

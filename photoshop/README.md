@@ -4,7 +4,7 @@ The OK Picker panel, docked with Photoshop's own panels, on Windows and Mac. It 
 
 ## Install
 
-1. Download `OK-Picker-Photoshop.ccx` from the [latest release](https://github.com/luapwastaken/ok-picker/releases/latest).
+1. Download `OK-Picker-Photoshop.ccx` from the [newest release](https://github.com/luapwastaken/ok-picker/releases).
 2. Double-click it. Creative Cloud says that the plugin isn't verified by Adobe: choose **Install locally**.
 3. In Photoshop, open it from **Plugins > OK Picker**, then drag it to where you want it.
 

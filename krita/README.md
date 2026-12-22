@@ -12,9 +12,8 @@ have chosen.
 
 ## Install
 
-1. Copy the `ok_picker` folder and `ok_picker.desktop` into `%APPDATA%\krita\pykrita`
-   (make the `pykrita` folder if it is not there). Or run `python pack.py` and import
-   `dist/ok_picker.zip` with *Tools > Scripts > Import Python Plugin from File*.
+1. Download `OK-Picker-Krita.zip` from the [newest release](https://github.com/luapwastaken/ok-picker/releases) and
+   choose it in *Tools > Scripts > Import Python Plugin from File*. Or unpack it into `%APPDATA%\krita\pykrita`.
 2. *Settings > Configure Krita > Python Plugin Manager*: tick **OK Picker**.
 3. Restart Krita, then open it from *Settings > Dockers > OK Picker*.
 

@@ -8,7 +8,7 @@ A colour picker that lives inside Clip Studio Paint's palette column.
 
 ## Install
 
-1. Download `OK-Picker-Clip-Studio-Windows.zip` from the [latest release](https://github.com/luapwastaken/ok-picker/releases/latest) and unpack it somewhere it can stay.
+1. Download `OK-Picker-Clip-Studio-Windows.zip` from the [newest release](https://github.com/luapwastaken/ok-picker/releases) and unpack it somewhere it can stay.
 2. Start `OK Picker.exe`. It isn't signed, so Windows may warn you: choose More info, then Run anyway.
 3. Open Clip Studio Paint. OK Picker appears over the canvas.
 4. Connect it once: in Clip Studio choose **File > Connect to smartphone**, or click the phone icon in the command bar. OK Picker reads the QR code from that window and connects by itself.

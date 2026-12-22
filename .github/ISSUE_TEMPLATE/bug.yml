@@ -1,0 +1,35 @@
+name: Something is wrong
+description: Report a bug in OK Picker
+labels: [bug]
+body:
+  - type: dropdown
+    id: program
+    attributes:
+      label: Which OK Picker?
+      options:
+        - Clip Studio Paint, Windows
+        - Clip Studio Paint, Android
+        - Photoshop
+        - Krita
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: OK Picker, the program it runs in, and Windows, macOS, Linux or Android
+      placeholder: OK Picker 2.0.0-beta.1, Clip Studio Paint 5.0.4, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got instead
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: Screenshot or video
+      description: Drag it in here. Leave out the QR code Clip Studio shows for connecting a smartphone.
