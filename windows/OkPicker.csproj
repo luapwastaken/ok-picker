@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET Framework 4.8 is part of Windows 10 and 11, and so is the WebView2 runtime: nothing to install first -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>OK Picker</AssemblyName>
+    <RootNamespace>OkPicker</RootNamespace>
+    <Version>2.0.0</Version>
+    <Product>OK Picker for Clip Studio Paint</Product>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>9.0</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <WebView2EnableCsWinRTProjection>false</WebView2EnableCsWinRTProjection>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Security" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.*" />
+    <PackageReference Include="ZXing.Net" Version="0.16.*" />
+  </ItemGroup>
+  <!-- not used: the WPF halves of the packages, and loaders for other processors -->
+  <Target Name="Slim" AfterTargets="Build">
+    <Delete Files="$(OutDir)Microsoft.Web.WebView2.Wpf.dll;$(OutDir)zxing.presentation.dll" />
+    <RemoveDir Directories="$(OutDir)runtimes" />
+  </Target>
+  <ItemGroup>
+    <None Include="..\panel\dist\**" LinkBase="panel" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="icon.ico" LogicalName="icon.ico" />
+  </ItemGroup>
+</Project>

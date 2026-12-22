@@ -1,0 +1,21 @@
+// The tools' tabs, under the picker. The open tab pressed again closes, so the picker can have the whole panel.
+import { PARTS } from './index.tsx';
+import { pressTab, tabsOf, type Layout } from './store.ts';
+import type { PartProps } from './types.ts';
+
+export function Tabs({ layout, p }: { layout: Layout; p: PartProps }) {
+  const tabs = tabsOf(layout);
+  if (!tabs.length) return null;
+  const open = layout.open && tabs.includes(layout.open) ? layout.open : null;
+  const Tool = open && PARTS[open].Part;
+  return (
+    <section className="toolbox">
+      <div className="tabs" role="tablist" aria-label="Tools" style={{ ['--one' as string]: tabs.length, ['--two' as string]: tabs.length > 4 ? Math.ceil(tabs.length / 2) : tabs.length }}>
+        {tabs.map((id) => (
+          <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={id === open} aria-controls="tool" onClick={() => pressTab(p.layout, id)}>{PARTS[id].label}</button>
+        ))}
+      </div>
+      {Tool && <div role="tabpanel" id="tool" aria-labelledby={`tab-${open}`}><Tool {...p} /></div>}
+    </section>
+  );
+}

@@ -1,0 +1,61 @@
+/* Reset and base. No transitions here except transform (hard rule 4). */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body, #root { height: 100%; }
+html { background: var(--page); }
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 var(--fs-row)/1.35 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  user-select: none;
+}
+
+::selection { background: var(--signal-ring); color: var(--ink); }
+
+button, input, textarea { font: inherit; color: inherit; border: 0; background: none; outline: none; }
+button { cursor: default; }
+input, textarea { min-width: 0; user-select: text; }
+
+:focus { outline: none; }
+:focus-visible { outline: 1px solid var(--signal); outline-offset: -1px; }
+
+/* scrollbars (brief §7) */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--raise-hover); border: 2px solid transparent; background-clip: padding-box; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--tick); background-clip: padding-box; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* shared text voices */
+/* labels are sans and sentence case; caps only for module and section headers */
+.lbl {
+  font: 400 var(--fs-label)/1 var(--font-sans);
+  color: var(--ink-2);
+}
+.caps {
+  font: 500 var(--fs-caps)/1 var(--font-sans);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.val {
+  font: 400 var(--fs-value)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  color: var(--ink);
+}
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+}
+
+/* icons (brief §3.3): Phosphor svgs sized by font-size, 16px unless told otherwise */
+.ico { font-size: 16px; width: 1em; height: 1em; flex: none; user-select: none; color: inherit; }
+
+/* the greyscale view (G in the colour tools): content colours show as the grey they become, by the
+   value measure (the dt-grey filter, mounted in the shell); chrome is never marked data-colour */
+:root[data-greyscale] [data-colour] { filter: url(#dt-grey); }

@@ -1,0 +1,77 @@
+// The pieces every tool is built from.
+import { useState, type ReactNode } from 'react';
+import { cssColor, hexToOklch, toHex, type Oklch } from 'dt:shared/color/index.ts';
+import { greyOf, valueOf } from 'dt:shared/color/value.ts';
+import { menu, type MenuItem } from 'dt:renderer/ui/menu.ts';
+import { Slider } from 'dt:renderer/ui/Slider.tsx';
+import type { ComponentProps } from 'react';
+import { css } from '../boxes.tsx';
+import { android } from '../platform.ts';
+import { Chips, useCols, type Chip } from '../parts/chips.tsx';
+import type { PartProps, Rgb } from '../parts/types.ts';
+import './tools.css';
+
+export const fromRgb = (c: Rgb): Oklch => hexToOklch(css(c));
+export const openMenu = (el: HTMLElement, items: MenuItem[], width = 200): void => menu.open(el.getBoundingClientRect(), items, { owner: el, width });
+
+/** a colour taken from the current, main or sub colour */
+export const sourceItems = (p: PartProps, take: (c: Oklch) => void): MenuItem[] => [
+  { label: 'Current colour', swatch: cssColor(p.value), onSelect: () => take(p.value) },
+  { label: 'Main colour', swatch: css(p.main), onSelect: () => take(fromRgb(p.main)) },
+  ...(p.sub ? [{ label: 'Sub colour', swatch: css(p.sub), onSelect: () => take(fromRgb(p.sub!)) }] : []),
+];
+
+/** a labelled button that opens a menu: its value in words, or a colour */
+export function Pick({ label, value, colour, items, width }: { label: string; value?: string; colour?: Oklch; items(): MenuItem[]; width?: number }) {
+  return (
+    <button type="button" className="pickbtn" aria-label={value ? `${label}: ${value}` : label} aria-haspopup="menu" onClick={(e) => openMenu(e.currentTarget, items(), width)}>
+      <small>{label}</small>
+      <span className="pickval">
+        {colour && <i className="dot" style={{ background: cssColor(colour) }} />}
+        {value && <b>{value}</b>}
+      </span>
+    </button>
+  );
+}
+
+export const Btn = ({ on, className = '', ...rest }: ComponentProps<'button'> & { on?: boolean }) => <button type="button" className={`gbtn ${className}`} aria-pressed={on} {...rest} />;
+
+/** Design Tools' slider in the panel's width */
+export const Slide = (p: ComponentProps<typeof Slider>) => <div className="slide"><Slider fieldWidth={android ? 62 : 52} {...p} /></div>;
+
+/** two or more choices, one of them on */
+export function Switch<T extends string>({ options, value, onChange, label }: { options: readonly (readonly [T, string])[]; value: T; onChange(v: T): void; label: string }) {
+  return (
+    <div className="gswitch" role="radiogroup" aria-label={label}>
+      {options.map(([v, name]) => <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}>{name}</button>)}
+    </div>
+  );
+}
+
+/** swatches in even rows, with the grey each one is under it */
+export function Steps({ chips, p, label, onPick, onMenu, marks }: { chips: Chip[]; p: PartProps; label: string; onPick(c: Oklch, i: number): void; onMenu?: (i: number, el: HTMLElement) => void; marks?: (i: number) => boolean }) {
+  const { ref, cols } = useCols(chips.length);
+  const rows: number[][] = [];
+  for (let i = 0; i < chips.length; i += cols) rows.push(chips.slice(i, i + cols).map((_, k) => i + k));
+  return (
+    <div className="grows" ref={ref} style={{ ['--cols' as string]: cols }}>
+      {rows.map((r, n) => (
+        <div key={n}>
+          <Chips plain chips={r.map((i) => ({ ...chips[i], mark: marks?.(i) }))} current={p.value} onPick={(c, k) => onPick(c, r[k])} onMenu={onMenu && ((k, el) => onMenu(r[k], el))} label={rows.length > 1 ? `${label} ${n + 1}` : label} />
+          <div className="gstrip" aria-hidden="true">{r.map((i) => <i key={i} style={{ background: toHex(greyOf(valueOf(chips[i].oklch))) }} />)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** a ramp or a palette at a glance: its colours side by side */
+export const Strip = ({ colours }: { colours: Oklch[] }) => <span className="strip" aria-hidden="true">{colours.map((c, i) => <i key={i} style={{ background: cssColor(c) }} />)}</span>;
+
+/** a section that opens under its button */
+export function useOpen<T extends string>(first: T | null = null): [T | null, (v: T) => void] {
+  const [open, setOpen] = useState<T | null>(first);
+  return [open, (v) => setOpen(open === v ? null : v)];
+}
+export const Bar = ({ children }: { children: ReactNode }) => <div className="tbar">{children}</div>;
+export const Note = ({ children }: { children: ReactNode }) => <p className="cnote">{children}</p>;

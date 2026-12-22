@@ -1,0 +1,33 @@
+.tg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ctl);
+  padding-right: 2px;
+  border-radius: var(--r-ctl);
+  color: var(--ink-2);
+  font-size: var(--fs-ctl);
+  text-align: left;
+}
+.tg[aria-checked="true"] { color: var(--ink); }
+.tg:not(:disabled):hover { color: var(--ink); }
+
+.box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-badge);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--tick);
+  color: var(--signal-ink);
+}
+.tg:not(:disabled):hover .box { box-shadow: inset 0 0 0 1px var(--tick-strong); }
+.tg[aria-checked="true"] .box { background: var(--signal); box-shadow: none; }
+
+.tg.quiet[aria-checked="true"] .box { background: var(--tick-strong); color: var(--well); }
+
+.tg:disabled { color: var(--ink-4); }
+.tg:disabled .box { box-shadow: inset 0 0 0 1px var(--line); }
+.tg:disabled[aria-checked="true"] .box { background: var(--tick); color: var(--well); box-shadow: none; }

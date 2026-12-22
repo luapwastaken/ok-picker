@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=ok_picker
+Name=OK Picker
+Comment=A colour picker with Square, Wheel, Sliders and OKLCH styles and a value hold.

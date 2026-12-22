@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=okpicker_harness
+Name=OK Picker harness
+Comment=In-Krita test harness for OK Picker (tests/krita). Not part of the plugin.

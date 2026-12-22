@@ -1,0 +1,41 @@
+.btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--ctl);
+  padding: 0 12px;
+  border-radius: var(--r-field);
+  font: 500 var(--fs-base)/1 var(--font-sans);
+  white-space: nowrap;
+  transition: transform var(--t-fast) var(--ease);
+}
+.btn > :global(.ico) { margin: 0 -2px; }
+.btn:not(:disabled):active { transform: scale(.97); }
+
+.secondary { background: var(--well); color: var(--ink); }
+.secondary:hover { background: var(--raise); }
+.secondary:not(:disabled):active { background: var(--raise-hover); }
+
+.primary { background: var(--primary); color: var(--primary-ink); }
+.primary:hover { background: var(--primary-hover); }
+
+.ghost { background: none; color: var(--ink-2); }
+.ghost:hover { background: var(--well); color: var(--ink); }
+.ghost:not(:disabled):active { background: var(--raise); }
+
+.danger { background: var(--danger-soft); color: var(--danger); }
+.danger:hover { background: var(--danger-hover); }
+
+.btn:disabled { background: var(--well); color: var(--ink-4); }
+/* a toggle that is on is the raised key: tone, not a stripe */
+.btn[aria-pressed="true"], .btn[aria-pressed="true"]:hover { background: var(--raise-hover); color: var(--ink); }
+.ghost:disabled { background: none; }
+
+.lg { height: var(--btn-lg); padding: 0 14px; font-size: var(--fs-row); }
+.xs { height: var(--btn-xs); padding: 0 9px; gap: 4px; border-radius: var(--r-ctl); font-size: var(--fs-meta); }
+.xs > :global(.ico) { margin: 0 -1px; }
+
+/* on the bone primary key the inside ring would vanish; sit it just outside instead */
+.primary:focus-visible, .danger:focus-visible { outline-offset: 1px; }

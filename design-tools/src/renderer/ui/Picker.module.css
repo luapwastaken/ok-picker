@@ -1,0 +1,213 @@
+/* The picker (plan unit F; styles from the colour UX pass, docs/rewrite/ux-pass/pickers.png). */
+.picker { display: flex; flex-direction: column; min-width: 0; }
+/* the style switch along the top of a popover or Illustration's picker; the box is what is measured to name the segments */
+.top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.styleBox { display: flex; flex: 1 1 0; min-width: 0; }
+/* in a header the switch sets its own size, so it is told whether to name its segments */
+.styleBox.styleFit { flex: none; }
+/* the style switch is four icons, tighter than a labelled segment */
+div.icons button { padding: 0 5px; }
+
+/* ── plane ── */
+.planeWrap {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 16px;
+  column-gap: 6px;
+  /* the plane takes the height its column has left, from --plane-min (what a popover gets) up to --plane-h; a column too short for the floor scrolls */
+  flex: 1 1 0;
+  min-height: calc(var(--plane-min, 206px) + 16px);
+  max-height: calc(var(--plane-h, 640px) + 16px);
+}
+.yAxis { position: relative; }
+.yAxis span, .xAxis span {
+  position: absolute;
+  color: var(--ink-3);
+  font: 400 var(--fs-unit)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.yAxis span { right: 0; }
+.yAxis span:first-child { top: 0; }
+.yAxis span:nth-child(2) { top: 50%; transform: translateY(-50%); }
+.yAxis span:last-child { bottom: 0; }
+
+.plane {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--well);
+  cursor: crosshair;
+  touch-action: none;
+}
+.plane[data-lock], .sb[data-lock] { cursor: ew-resize; }
+/* the plane is colour being judged, so its focus ring is neutral and clear of it (brief §4) */
+.plane:focus-visible { outline: 1px solid var(--tick-strong); outline-offset: 2px; }
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.edges { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* the paths are in the canvas's device pixels, scaled by the viewBox: the line stays one CSS pixel */
+.edges path { fill: none; stroke: var(--tick-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.edges .p3Edge { stroke-dasharray: 3 3; }
+
+.vline, .hline { position: absolute; left: 0; top: 0; background: var(--cross); box-shadow: 0 0 0 1px var(--cross-halo); pointer-events: none; }
+.vline { width: 1px; height: 100%; }
+.hline { width: 100%; height: 1px; }
+.ring { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; overflow: visible; pointer-events: none; }
+.ring circle { fill: none; }
+.halo { stroke: var(--cross-halo); stroke-width: 3; }
+.mark { stroke: var(--cross); stroke-width: 1.5; }
+
+.xAxis { position: relative; grid-column: 2; }
+.xAxis span { top: 5px; transform: translateX(-50%); }
+.xAxis span:first-child { transform: none; }
+.xAxis span:last-child { transform: translateX(-100%); }
+
+.caption { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0 0 30px; }
+div.planes button { padding: 0 8px; }
+/* what the plane shows and what is held, between its switch and its legend (a line of its own where there is no room) */
+.what { flex: 1 1 auto; min-width: 0; color: var(--ink-3); }
+/* a plane with no colour in it says so, rather than sitting blank */
+.none { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 12px; color: var(--ink-3); font-size: var(--fs-meta); text-align: center; pointer-events: none; }
+.legend { display: flex; gap: 12px; margin-left: auto; }
+.legend > span { display: flex; align-items: center; gap: 5px; }
+.legend i { width: 12px; border-top: 1px solid var(--tick-strong); }
+.legend i.dash { border-top-style: dashed; }
+/* the key sits on the panel, not on the plane: the ink token reads in both themes (the line on the plane is white with a dark halo) */
+.legend i.iso { height: 2px; border-top: 0; background: var(--ink); }
+
+/* the value lock's iso-value line: the same ring colours as the marker, drawn once, over the colours */
+.contour { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.contour path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+/* the hold row under the picker: Hold value, the colour's Value, Hold hue, Match */
+.hold { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; }
+.holdValue { width: 96px; }
+/* the toggle and its key cap sit together */
+.holdKey { display: inline-flex; align-items: center; gap: 6px; }
+.holdNote { color: var(--ink-3); font-size: var(--fs-meta); }
+
+/* ── Square and Wheel: the saturation-by-brightness area ── */
+.sb {
+  position: relative;
+  /* the area takes the height its column has left, as the plane does (the Wheel's own area is sized by .wheelSb) */
+  flex: 1 1 0;
+  min-height: var(--sb-min, 196px);
+  max-height: var(--sb-h, 640px);
+  border-radius: 2px;
+  /* HSB: two gradients multiplied, white to the hue across, black to white up (the others set their blend inline) */
+  background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  cursor: crosshair;
+  touch-action: none;
+}
+.sbCanvas { background: var(--well); }
+.sb:focus-visible, .hueRing:focus-visible { outline: 1px solid var(--tick-strong); outline-offset: 2px; }
+.dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; overflow: visible; pointer-events: none; }
+.dot circle { fill: none; }
+.hueBar { margin-top: 8px; }
+
+.wheel {
+  --wheel: 232px;
+  --ring: 20px;
+  --sb: 128px;
+  position: relative;
+  align-self: center;
+  width: var(--wheel);
+  height: var(--wheel);
+  margin-bottom: 8px;
+}
+.hueRing { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--edge); cursor: crosshair; touch-action: none; }
+.hole { position: absolute; inset: var(--ring); border-radius: 50%; background: var(--picker-ground, var(--module)); box-shadow: 0 0 0 1px var(--edge); }
+.wheelSb {
+  flex: none;
+  min-height: 0;
+  max-height: none;
+  position: absolute;
+  left: calc((var(--wheel) - var(--sb)) / 2);
+  top: calc((var(--wheel) - var(--sb)) / 2);
+  width: var(--sb);
+  height: var(--sb);
+}
+.hueMark { left: 50%; top: 50%; }
+
+/* the number row under Square and Wheel: the model menu, then its fields */
+.nums { display: grid; grid-template-columns: 76px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 4px; }
+/* ≈CMYK's four numbers take a row of their own under the menu, so 100% fits at the inspector's 340px */
+.nums[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row; }
+.nums[data-n="4"] > :first-child { grid-column: 1 / -1; width: 76px; }
+
+/* ── channels ── */
+.tabs { margin-bottom: 6px; }
+.chans { margin-top: 12px; }
+.tabs + .chans { margin-top: 4px; }
+.chan { display: grid; grid-template-columns: minmax(0, 1fr) 92px; align-items: center; gap: 10px; height: 34px; }
+/* a button between track and field (OKLCH's Max chroma; L and H keep the gap) */
+.chan[data-aside] { grid-template-columns: minmax(0, 1fr) var(--ib-sm) 92px; gap: 6px; }
+.trk { position: relative; height: 26px; touch-action: none; }
+.grad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 12px;
+  border-radius: 2px;
+  background-color: var(--well);
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.painted { box-shadow: none; }
+/* the strip painted as a canvas: the colours are under the edge ring */
+.painted canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+.painted::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--edge); pointer-events: none; }
+.lim { position: absolute; top: 0; width: 1px; height: 16px; background: var(--ink-3); pointer-events: none; }
+.ndl {
+  position: absolute;
+  top: -1px;
+  width: 4px;
+  height: 18px;
+  margin-left: -2px;
+  border-radius: 1px;
+  background: var(--ink);
+  /* clears the needle from the colours under it; the popover sets its own ground */
+  box-shadow: 0 0 0 1.5px var(--picker-ground, var(--module));
+  pointer-events: none;
+}
+.tk { bottom: 2px; }
+.locked .ndl { background: var(--ink-3); }
+
+.note {
+  margin: 2px 0 4px;
+  color: var(--ink-3);
+  font: 400 var(--fs-unit)/1.4 var(--font-mono);
+ 
+}
+
+.outside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.outside > :global(.ico) { color: var(--ink-3); }
+
+/* ── hex and gamut ── */
+.hexRow { display: flex; flex: none; align-items: flex-start; gap: 6px; margin-top: 8px; }
+.hex { flex: 1; }
+/* Copy and its format caret: a split button, each half its own target */
+.copyAs { display: inline-flex; align-items: center; gap: 1px; }
+
+.gam { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.gam > div:not(.fix) { display: flex; flex-direction: column; gap: 4px; padding: 6px 9px; border-radius: var(--r-ctl); background: var(--well); }
+.gv {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font: 400 var(--fs-ctl)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.swatch { flex: none; width: 28px; height: 18px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--edge); }
+.gam > .use { grid-column: 1 / -1; margin-top: 0; }
+.fix { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 8px 9px; border-radius: var(--r-ctl); background: var(--well); }
+.gv > :global(.ico) { color: var(--ink-2); }

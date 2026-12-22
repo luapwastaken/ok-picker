@@ -1,0 +1,9 @@
+.kbd {
+  flex: none;
+  padding: 3px 6px;
+  border-radius: var(--r-ctl);
+  background: var(--raise);
+  color: var(--ink-2);
+  font: 400 var(--fs-unit)/1 var(--font-mono);
+  white-space: nowrap;
+}

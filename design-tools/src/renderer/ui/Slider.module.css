@@ -1,0 +1,36 @@
+.row { display: flex; align-items: center; gap: 10px; min-height: var(--row); }
+
+.cell { display: flex; flex: none; align-items: center; gap: 4px; width: var(--label-w, 86px); min-width: 0; }
+.label {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ink-2);
+  font: 400 var(--fs-label)/1 var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.label:hover, .scrubbing { color: var(--ink); }
+
+.track { position: relative; flex: 1; min-width: 60px; height: 24px; touch-action: none; }
+.bar, .fill { position: absolute; left: 0; top: 9.5px; height: 3px; border-radius: var(--r-pill); }
+.bar { right: 0; background: var(--raise-hover); }
+.fill { background: var(--signal); }
+.needle {
+  position: absolute;
+  top: 5px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 3px var(--shadow);
+}
+
+.field { flex: none; }
+
+.off .label, .off .label:hover { color: var(--ink-4); cursor: default; }
+.off .fill { background: var(--tick); }
+.off .needle { background: var(--ink-4); }

@@ -1,0 +1,663 @@
+"""The OK Picker docker: Krita's own widgets and the picker's drawing surfaces, and the Krita connection. What an edit
+means is in session.py (and hold.py under it); the colour calls into Krita are in kritaio.py."""
+from krita import DockWidget, Krita
+
+from . import areas, artcache, kritaio, layout, planes, registry
+from .formats import COPY_FORMATS
+from .models import hex_to_oklch
+from .okcolor import rgb255
+from .qt import (
+    QAction,
+    QApplication,
+    QButtonGroup,
+    QColor,
+    QComboBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QIcon,
+    QLabel,
+    QLineEdit,
+    QMenu,
+    QPixmap,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    Qt,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+    pyqtSignal,
+)
+from .session import MODELS, PLANE_IDS, STYLES, Session
+from .tools import Tools
+from .widgets import NumField, Reflow, Surface, Swatch, SwatchRow, TrackBar, WheelSurface
+
+NO_DOCUMENT = "Open a document to pick colours."
+TOO_OLD = "Needs Krita 5.3.3 or later"
+WRITE_FAILED = "Krita would not take the colour."
+HOLD_VALUE_TIP = "Keeps this colour's value (its grey, Rec. 709) while hue and chroma move. Applies to every style."
+HOLD_HUE_TIP = "Keeps the hue while you drag."
+VALUE_TIP = "Rec. 709 luma: the grey a greyscale view shows. L and C change while this is held."
+MAX_TIP = "Most chroma sRGB has here"
+KEEP = 24  # art kept per kind
+# a checked button must read at a glance in any theme: the theme's own selection colours, from the palette
+CHECKED = "QToolButton:checked { background-color: palette(highlight); color: palette(highlighted-text); }"
+
+
+class ColourField(QLineEdit):
+    """The colour field: Enter commits; losing focus puts the hex back."""
+
+    left = pyqtSignal()
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        self.left.emit()
+
+
+class ChannelRow:
+    """A label, a track and a field for one channel of a model (the Sliders style, the OKLCH style)."""
+
+    def __init__(self, docker, aside=None):
+        self.docker = docker
+        self.channel = None
+        self.model = None
+        self.index = 0
+        self.widget = QWidget()
+        h = QHBoxLayout(self.widget)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(4)
+        self.label = QLabel()
+        self.label.setMinimumWidth(10)
+        self.track = TrackBar()
+        self.field = NumField()
+        self.aside = aside
+        h.addWidget(self.label)
+        h.addWidget(self.track, 1)
+        if aside is not None:
+            h.addWidget(aside)
+        h.addWidget(self.field)
+        self.track.on_begin = docker.session.begin
+        self.track.on_drag = self._drag
+        self.track.on_end = docker._end
+        self.track.on_step = self._step
+        self.field.committed.connect(self._typed)
+        self.field.refused.connect(docker._refused)
+
+    def show_channel(self, model, i, ch):
+        self.model, self.index, self.channel = model, i, ch
+        self.label.setText(ch.label)
+        self.field.configure(ch.lo, ch.hi, ch.step, ch.precision, ch.unit, ch.wrap)
+        self.field.set_value(ch.value)
+        self.track.set_state(layout.track_frac(ch.value, *ch.span), ch.track, ch.reason())
+
+    def _drag(self, frac, alt):
+        ch = self.channel
+        v = layout.track_value(frac, ch.span[0], ch.span[1], ch.step, ch.precision, ch.lo, ch.hi, ch.snap, self.track.bar().width(), alt)
+        if v != ch.value:
+            self.docker._edit(lambda s: s.set_channel(self.model, self.index, v))
+
+    def _step(self, n):
+        ch = self.channel
+        v = min(ch.hi, max(ch.lo, round(ch.value + n * ch.step, 6)))
+        if ch.wrap:
+            v = (ch.value + n * ch.step) % ch.hi
+        self.docker._gesture(lambda s: s.set_channel(self.model, self.index, v, True))
+
+    def _typed(self, v):
+        self.docker._gesture(lambda s: s.set_channel(self.model, self.index, v, True))
+
+
+class Docker(DockWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("OK Picker")
+        self._view = None  # the View wrapper foregroundColorChanged is connected on: keep it alive
+        self._usable = False
+        self._syncing = False
+        self._colour_dirty = False
+        self._tint_colours = []
+        self.arts = artcache.LRU(KEEP)
+        self.session = Session(_Io(self), Krita.instance())
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        self.controls = QWidget()
+        self.controls.setStyleSheet(CHECKED)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        root = QWidget()
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(4, 4, 4, 4)
+        outer.setSpacing(4)
+        outer.addWidget(self.message)
+        outer.addWidget(self.controls)
+        outer.addStretch(1)
+        scroll.setWidget(root)
+        self.setWidget(scroll)
+        self._build(QVBoxLayout(self.controls))
+        self._status(NO_DOCUMENT, usable=False)
+        self.refresh()
+        self.tools.refresh()
+        registry.DOCKERS.add(self)
+
+    # ---- building ----
+
+    def _build(self, v):
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(5)
+        s = self.session
+        small = QSizePolicy.Policy.Fixed
+
+        # the style switch, then the model (Square, Wheel, Sliders) or the plane (OKLCH)
+        self.style_buttons = {}
+        group = QButtonGroup(self)
+        for sid, label in STYLES:
+            b = QToolButton()
+            b.setText(label)
+            b.setCheckable(True)
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, small)
+            b.setToolTip(label + " picker")
+            b.clicked.connect(lambda _c=False, x=sid: self._on_style(x))
+            group.addButton(b)
+            self.style_buttons[sid] = b
+        v.addWidget(Reflow(self.style_buttons.values(), 2))
+
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        self.model_label = QLabel("Model")
+        self.model_box = QComboBox()
+        for mid, label in MODELS:
+            self.model_box.addItem(label, mid)
+        self.model_box.setToolTip("The colour model of the area and its numbers")
+        self.model_box.currentIndexChanged.connect(self._on_model)
+        self.plane_buttons = {}
+        pgroup = QButtonGroup(self)
+        self.plane_label = QLabel("Plane")
+        row.addWidget(self.model_label)
+        row.addWidget(self.model_box, 1)
+        row.addWidget(self.plane_label)
+        for pid, label in PLANE_IDS:
+            b = QToolButton()
+            b.setText(label)
+            b.setCheckable(True)
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, small)
+            b.setToolTip({"lc": "Lightness by chroma, at the hue", "ch": "Chroma by hue, at the lightness", "hl": "Hue by lightness, at the chroma"}[pid])
+            b.clicked.connect(lambda _c=False, x=pid: self._on_plane(x))
+            pgroup.addButton(b)
+            row.addWidget(b, 1)
+            self.plane_buttons[pid] = b
+        v.addLayout(row)
+
+        # Square: the area, the bar of its third component
+        self.area = Surface()
+        self.area.on_begin, self.area.on_end = s.begin, self._end
+        self.area.on_move = lambda u, w: self._edit(lambda x: x.area_move(self._kind(), u, w))
+        self.area.on_key = lambda dx, dy, big: self._key(lambda x: x.area_key(self._kind(), dx * (10 if big else 1), dy * (10 if big else 1)))
+        self.area.on_resize = self._update_area
+        v.addWidget(self.area)
+        self.bar = TrackBar()
+        self.bar_channel = None
+        self.bar.on_begin, self.bar.on_end = s.begin, self._end
+        self.bar.on_drag = self._bar_drag
+        self.bar.on_step = self._bar_step
+        v.addWidget(self.bar)
+
+        # Wheel
+        self.wheel = WheelSurface()
+        self.wheel.on_begin, self.wheel.on_end = s.begin, self._end
+        self.wheel.on_hue = lambda h: self._edit(lambda x: x.ring_set(areas.area_kind(x.model, True), h))
+        self.wheel.on_area = lambda u, w: self._edit(lambda x: x.area_move(areas.area_kind(x.model, True), u, w))
+        self.wheel.on_key = lambda dx, dy, big: self._key(lambda x: x.area_key(areas.area_kind(x.model, True), dx * (10 if big else 1), dy * (10 if big else 1)))
+        self.wheel.on_resize = self._update_wheel
+        v.addWidget(self.wheel)
+
+        # the model's numbers under the Square and the Wheel
+        self.nums = QWidget()
+        h = QHBoxLayout(self.nums)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(3)
+        self.num_labels, self.num_fields = [], []
+        for i in range(4):
+            lab, fld = QLabel(), NumField()
+            fld.committed.connect(lambda x, i=i: self._gesture(lambda s_: s_.set_channel(s_.model, i, x, True)))
+            fld.refused.connect(self._refused)
+            h.addWidget(lab)
+            h.addWidget(fld, 1)
+            self.num_labels.append(lab)
+            self.num_fields.append(fld)
+        v.addWidget(self.nums)
+
+        # Sliders
+        self.sliders = QWidget()
+        sv = QVBoxLayout(self.sliders)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(3)
+        self.slider_rows = [ChannelRow(self) for _ in range(4)]
+        for r in self.slider_rows:
+            sv.addWidget(r.widget)
+        v.addWidget(self.sliders)
+
+        # OKLCH: a plane, then L, C, H
+        self.plane = Surface(axes=True)
+        self.plane.on_begin, self.plane.on_end = s.begin, self._end
+        self.plane.on_move = lambda u, w: self._edit(lambda x: x.plane_move(u, w))
+        self.plane.on_key = lambda dx, dy, big: self._key(lambda x: x.plane_key(dx, dy, big))
+        self.plane.on_resize = self._update_plane
+        v.addWidget(self.plane)
+        self.caption = QLabel()
+        self.caption.setWordWrap(True)
+        v.addWidget(self.caption)
+        self.oklch = QWidget()
+        ov = QVBoxLayout(self.oklch)
+        ov.setContentsMargins(0, 0, 0, 0)
+        ov.setSpacing(3)
+        self.max_button = QToolButton()
+        self.max_button.setText("Max")
+        self.max_button.setToolTip(MAX_TIP)
+        self.max_button.clicked.connect(lambda _c=False: self._gesture(lambda x: x.max_chroma()))
+        spacer = QWidget()
+        spacer.setFixedWidth(self.max_button.sizeHint().width())
+        asides = (spacer, self.max_button, QWidget())
+        asides[2].setFixedWidth(self.max_button.sizeHint().width())
+        self.oklch_rows = [ChannelRow(self, a) for a in asides]
+        for r in self.oklch_rows:
+            ov.addWidget(r.widget)
+        v.addWidget(self.oklch)
+
+        # the hold row: Hold value, Value, Hold hue, Match
+        self.hold_value = QToolButton()
+        self.hold_value.setText("Hold value")
+        self.hold_value.setCheckable(True)
+        self.hold_value.setToolTip(HOLD_VALUE_TIP)
+        self.hold_value.clicked.connect(lambda on: registry.set_hold("value", on))
+        self.hold_hue = QToolButton()
+        self.hold_hue.setText("Hold hue")
+        self.hold_hue.setCheckable(True)
+        self.hold_hue.setToolTip(HOLD_HUE_TIP)
+        self.hold_hue.clicked.connect(lambda on: registry.set_hold("hue", on))
+        self.value_box = QWidget()
+        vh = QHBoxLayout(self.value_box)
+        vh.setContentsMargins(0, 0, 0, 0)
+        vh.setSpacing(3)
+        self.value_label = QLabel("Value")
+        self.value_field = NumField(0, 100, 0.5, 1)
+        self.value_field.setToolTip(VALUE_TIP)
+        self.value_field.committed.connect(lambda x: self._gesture(lambda s_: s_.set_value_pct(x)))
+        self.value_field.refused.connect(self._refused)
+        vh.addWidget(self.value_label)
+        vh.addWidget(self.value_field, 1)
+        self.match_button = QToolButton()
+        self.match_button.setText("Match")
+        self.match_button.setToolTip("Set this colour's value to another colour's")
+        self.match_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.match_menu = QMenu(self.match_button)
+        self.match_menu.aboutToShow.connect(self._fill_match)
+        self.match_button.setMenu(self.match_menu)
+        v.addWidget(Reflow((self.hold_value, self.value_box, self.hold_hue, self.match_button)))
+
+        # the colour field and Copy as
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        self.colour_edit = ColourField()
+        self.colour_edit.setToolTip("Type any colour: hex, rgb(), hsl(), oklch(), a name ...")
+        self.colour_edit.textEdited.connect(lambda _t: setattr(self, "_colour_dirty", True))
+        self.colour_edit.returnPressed.connect(self._on_colour)
+        self.colour_edit.left.connect(self._colour_left)
+        self.copy_button = QToolButton()
+        self.copy_button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.copy_button.clicked.connect(lambda _c=False: self._copy())
+        self.copy_menu = QMenu(self.copy_button)
+        self.copy_actions = {}
+        for fid, label in COPY_FORMATS:
+            a = QAction(label, self.copy_menu)
+            a.setCheckable(True)
+            a.triggered.connect(lambda _c=False, f=fid: self._copy(f))
+            self.copy_menu.addAction(a)
+            self.copy_actions[fid] = a
+        self.copy_button.setMenu(self.copy_menu)
+        row.addWidget(self.colour_edit, 1)
+        row.addWidget(self.copy_button)
+        v.addLayout(row)
+
+        # the notes, and the way out of a colour outside sRGB
+        self.note = QLabel()
+        self.note.setWordWrap(True)
+        v.addWidget(self.note)
+        self.use_srgb = QPushButton("Use sRGB colour")
+        self.use_srgb.setToolTip("Make the colour sRGB shows for this one the colour")
+        self.use_srgb.clicked.connect(lambda _c=False: self._gesture(lambda x: x.use_srgb()))
+        v.addWidget(self.use_srgb)
+
+        # the swatches: the colour Krita has and the one before; tints; recent colours
+        row = QHBoxLayout()
+        row.setSpacing(2)
+        self.swatch = Swatch()
+        self.swatch.setToolTip("Current colour")
+        self.previous = Swatch(clickable=True)
+        self.previous.setFixedWidth(44)
+        self.previous.setToolTip("Previous colour: click to go back to it, click again to swap")
+        self.previous.clicked.connect(lambda: self._gesture(lambda x: x.go_previous()))
+        row.addWidget(self.swatch, 1)
+        row.addWidget(self.previous)
+        v.addLayout(row)
+        self.tint_row = SwatchRow(9)
+        self.tint_row.clicked.connect(self._on_tint)
+        v.addLayout(self._captioned("Tints", self.tint_row))
+        self.recent_row = SwatchRow(12)
+        self.recent_row.clicked.connect(self._on_recent)
+        v.addLayout(self._captioned("Recent", self.recent_row))
+        self.tools = Tools(self)
+        v.addWidget(self.tools)
+
+    def _captioned(self, text, widget):
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        label = QLabel(text)
+        label.setMinimumWidth(label.fontMetrics().horizontalAdvance("Recent") + 2)
+        row.addWidget(label)
+        row.addWidget(widget, 1)
+        return row
+
+    # ---- Krita ----
+
+    def canvasChanged(self, canvas):
+        # canvas is None when the last view closes; the old view may be half destroyed by then,
+        # so it is only disconnected, never called
+        self._disconnect()
+        if canvas is None:
+            self._status(NO_DOCUMENT, usable=False)
+            return
+        view = canvas.view()
+        if view is None:
+            self._status(NO_DOCUMENT, usable=False)
+        else:
+            signal = getattr(view, "foregroundColorChanged", None)
+            if signal is None:
+                self._status(TOO_OLD, usable=False)
+            else:
+                self._view = view
+                signal.connect(self._on_krita_color)
+                self._status("", usable=True)
+                self.session.adopt(kritaio.read_foreground(view))  # a new view has its own colour; reading it is not picking
+        self.refresh()
+
+    def _disconnect(self):
+        view, self._view = self._view, None
+        if view is not None:
+            try:
+                view.foregroundColorChanged.disconnect(self._on_krita_color)
+            except (RuntimeError, TypeError):
+                pass  # the view is already gone
+
+    def _fresh_view(self):
+        canvas = self.canvas()
+        return canvas.view() if canvas is not None else None
+
+    def _on_krita_color(self):
+        # a colour picked outside, or the echo of one of ours (which changes nothing)
+        if self.session.external(kritaio.read_foreground(self._fresh_view())):
+            self.refresh()
+
+    def write_color(self, rgb16):
+        return kritaio.write_foreground(self._fresh_view(), rgb16)
+
+    def set_hold(self, which, on):
+        """Called for every docker by the Hold value and Hold hue actions (and the buttons)."""
+        (self.session.set_hold_value if which == "value" else self.session.set_hold_hue)(on)
+        self.refresh()
+
+    def _status(self, text, usable):
+        self._usable = usable
+        self.controls.setEnabled(usable)
+        self.message.setText(text)
+        self.message.setVisible(bool(text))
+
+    # ---- edits ----
+
+    def _kind(self):
+        return areas.area_kind(self.session.model)
+
+    def _edit(self, fn):
+        """One move of a drag in progress."""
+        if fn(self.session):
+            self.refresh()
+
+    def _key(self, fn):
+        if fn(self.session):
+            self.refresh()
+
+    def _end(self):
+        self.session.end()
+        self.refresh()
+
+    def _gesture(self, fn):
+        """A one-shot edit: it is its own gesture, so Previous and Recent see it."""
+        with self.session.gesture():
+            fn(self.session)
+        self.refresh()
+
+    def _refused(self, why):
+        self.session.message = why
+        self.refresh()
+
+    def _on_style(self, sid):
+        self.session.set_style(sid)
+        self.refresh()
+
+    def _on_model(self, _i):
+        if self._syncing:
+            return
+        self.session.set_model(self.model_box.currentData())
+        self.refresh()
+
+    def _on_plane(self, pid):
+        self.session.set_plane(pid)
+        self.refresh()
+
+    def _on_colour(self):
+        s = self.session
+        ok = s.set_text(self.colour_edit.text())
+        if ok:
+            self._colour_dirty = False
+        self.refresh()
+        if ok:
+            self.colour_edit.selectAll()
+
+    def _colour_left(self):
+        self._colour_dirty = False
+        self.session.message = None
+        self.refresh()
+
+    def _on_tint(self, i):
+        base = self._tint_base()
+        c = self.session.tints(base)[1][i]
+        self.tools.take("tints", base, c)
+
+    def _tint_base(self):
+        """The tints stay where they are while the current colour is the one picked from them."""
+        return self.tools.state.base_for("tints", self.session.value)
+
+    def _on_recent(self, i):
+        if i < len(self.session.recent):
+            h = self.session.recent[i]
+            self._gesture(lambda s: s.choose_hex(h))
+
+    def _bar_drag(self, frac, alt):
+        ch = self.bar_channel
+        v = layout.track_value(frac, ch.span[0], ch.span[1], ch.step, ch.precision, ch.lo, ch.hi, ch.snap, self.bar.bar().width(), alt)
+        if v != ch.value:
+            self._edit(lambda s: s.set_channel(*self._bar_target(), v))
+
+    def _bar_target(self):
+        kind = self._kind()
+        return kind, (2 if kind == "oklch" else 0)
+
+    def _bar_step(self, n):
+        ch = self.bar_channel
+        v = (ch.value + n * ch.step) % ch.hi if ch.wrap else min(ch.hi, max(ch.lo, ch.value + n * ch.step))
+        self._gesture(lambda s: s.set_channel(*self._bar_target(), v, True))
+
+    def _copy(self, fmt=None):
+        if fmt:
+            self.session.set_copy_format(fmt)
+        QApplication.clipboard().setText(self.copy_text())
+        self.refresh()
+
+    def copy_text(self):
+        return self.session.copy_text()
+
+    def _fill_match(self):
+        menu = self.match_menu
+        menu.clear()
+        s = self.session
+        bg = kritaio.read_background(self._fresh_view())
+        menu.addSection("Match the value of")
+        for label, rgb, value in s.match_items(bg):
+            pm = QPixmap(14, 14)
+            pm.fill(Qt.GlobalColor.black)
+            pm.fill(_qcolor(rgb))
+            a = QAction(QIcon(pm), "%s    %.1f" % (label, value * 100), menu)
+            a.triggered.connect(lambda _c=False, t=value: self._gesture(lambda x: x.match_value(t)))
+            menu.addAction(a)
+        if bg is None and not s.recent:
+            menu.addAction("Nothing to match yet").setEnabled(False)
+
+    # ---- showing ----
+
+    def refresh(self):
+        s = self.session
+        self._syncing = True
+        try:
+            self._refresh(s)
+        finally:
+            self._syncing = False
+
+    def _refresh(self, s):
+        style = s.style
+        for sid, b in self.style_buttons.items():
+            b.setChecked(sid == style)
+        ok = style == "oklch"
+        self.model_label.setVisible(not ok)
+        self.model_box.setVisible(not ok)
+        self.plane_label.setVisible(ok)
+        for pid, b in self.plane_buttons.items():
+            b.setVisible(ok)
+            b.setChecked(pid == s.plane)
+        if self.model_box.currentData() != s.model:
+            self.model_box.setCurrentIndex(self.model_box.findData(s.model))
+        sq, wh, sl = style == "square", style == "wheel", style == "sliders"
+        for w, on in ((self.area, sq), (self.bar, sq), (self.wheel, wh), (self.nums, sq or wh), (self.sliders, sl),
+                      (self.plane, ok), (self.caption, ok), (self.oklch, ok)):
+            w.setVisible(on)
+        if sq:
+            self._update_area()
+        elif wh:
+            self._update_wheel()
+        elif ok:
+            self._update_plane()
+        if sq or wh:
+            for i, lab in enumerate(self.num_labels):
+                lab.setVisible(False)
+                self.num_fields[i].setVisible(False)
+            for i, ch in enumerate(s.fields()):
+                self.num_labels[i].setText(ch.label)
+                self.num_labels[i].setVisible(True)
+                f = self.num_fields[i]
+                f.setVisible(True)
+                f.configure(ch.lo, ch.hi, ch.step, ch.precision, ch.unit, ch.wrap)
+                f.set_value(ch.value)
+        if sl:
+            chs = s.channels()
+            for i, row in enumerate(self.slider_rows):
+                row.widget.setVisible(i < len(chs))
+                if i < len(chs):
+                    row.show_channel(s.model, i, chs[i])
+        if ok:
+            chs = s.channels("oklch")
+            for i, row in enumerate(self.oklch_rows):
+                row.show_channel("oklch", i, chs[i])
+        # the hold row
+        self.hold_value.setChecked(s.state.value_lock)
+        self.hold_hue.setChecked(s.state.hue_lock)
+        self.value_field.set_value(s.value_pct())
+        # the colour, the notes, the swatches
+        if not self._colour_dirty:
+            self.colour_edit.setText(s.hex())
+        for fid, a in self.copy_actions.items():
+            a.setChecked(fid == s.copy_format)
+        label = dict(COPY_FORMATS)[s.copy_format]
+        self.copy_button.setText("Copy " + label)
+        self.copy_button.setToolTip("Copy the colour as %s; the arrow picks another format" % label)
+        lines = ([s.message] if s.message else []) + s.notes() + ([] if s.write_ok else [WRITE_FAILED])
+        self.note.setText("\n".join(lines))
+        self.note.setVisible(bool(lines))
+        self.use_srgb.setVisible(s.outside_srgb())
+        self.swatch.set_colour(_rgb255(s.value))
+        self.previous.set_colour(_rgb255(s.previous if s.previous else s.value))
+        rgbs, ts, _near = s.tints(self._tint_base())
+        self.tint_row.set_cells([(c, "Set the colour to a tint at L %.0f" % (t[0] * 100)) for c, t in zip(rgbs, ts)])
+        self.recent_row.set_cells([(rgb255(hex_to_oklch(h)), h.upper()) for h in s.recent])
+        self.tools.soon()
+
+    def _update_area(self):
+        s = self.session
+        if s.style != "square":
+            return
+        info = s.area_info()
+        r = self.area.art_rect()
+        gw, gh = layout.grid_dims(r.width(), r.height())
+        art = self.arts.get(artcache.area_key(info.kind, info.ref, gw, gh), lambda: artcache.build_area(info.kind, info.ref, gw, gh))
+        self.area.setToolTip(info.name)
+        self.area.set_scene(art, info.u, info.v, info.line)
+        ch = info.bar
+        self.bar_channel = ch
+        self.bar.set_state(layout.track_frac(ch.value, *ch.span), ch.track, ch.reason())
+
+    def _update_wheel(self):
+        s = self.session
+        if s.style != "wheel":
+            return
+        info = s.area_info(wheel=True)
+        geo, _ox, _oy = self.wheel.geometry_box()
+        sq = geo["square"]
+        gw, gh = layout.grid_dims(sq, sq)
+        art = self.arts.get(artcache.area_key(info.kind, info.ref, gw, gh), lambda: artcache.build_area(info.kind, info.ref, gw, gh))
+        self.wheel.setToolTip(info.name)
+        self.wheel.set_scene(art, info.u, info.v, info.ring, info.line, hue_locked=s.state.hue_lock)
+
+    def _update_plane(self):
+        s = self.session
+        if s.style != "oklch":
+            return
+        info = s.plane_info()
+        r = self.plane.art_rect()
+        gw, gh = layout.grid_dims(r.width(), r.height())
+        key = info.key[:-2] + (gw, gh)
+        art = self.arts.get(key, lambda: artcache.build_plane(key))
+        xs, ys = planes.plane_ticks(info.pid, info.axis)
+        ticks = [(f, label) for _v, label, f in xs]
+        cross = "v" if info.carrier else "both"
+        self.plane.set_scene(art, info.u, info.v, info.line, info.empty_text if art.empty else "", cross, ticks, ys)
+        self.plane.setToolTip(info.caption)
+        legend = "Solid line: sRGB edge. Dashed: P3 edge." if not (info.pid == "ch" and s.state.on()) else "Solid line: sRGB edge."
+        self.caption.setText(info.caption + ("\n" + legend))
+
+
+def _qcolor(rgb):
+    return QColor(*(round(v) for v in rgb))
+
+
+def _rgb255(o):
+    return rgb255(o)
+
+
+class _Io:
+    """What the session writes through: the docker's Krita view, looked up fresh for each write."""
+
+    def __init__(self, docker):
+        self.docker = docker
+
+    def write(self, rgb16):
+        return self.docker.write_color(rgb16)

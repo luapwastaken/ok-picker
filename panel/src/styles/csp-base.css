@@ -1,0 +1,35 @@
+/* Non-colour tokens shared by both looks: type and row sizes of Clip Studio Paint's Windows palettes. */
+:root {
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Segoe UI", system-ui, sans-serif; /* CSP shows numbers in its UI sans */
+
+  --fs-meta: 11px; --fs-base: 12px; --fs-ctl: 12px; --fs-row: 12px; --fs-swatch: 12px; --fs-title: 12px;
+  --fs-label: 11px; --fs-caps: 11px; --fs-mod-title: 11px; --fs-mod-sub: 11px; --fs-unit: 11px;
+  --fs-value: 12px; --fs-value-lg: 15px; --tracking-caps: .04em;
+
+  --space-1: 2px; --space-2: 3px; --space-3: 4px; --space-4: 6px; --space-5: 8px; --space-6: 10px; --space-7: 12px; --space-8: 16px;
+
+  --row: 28px; --ctl: 24px;
+  --r-badge: 2px; --r-ctl: 2px; --r-field: 2px; --r-mod: 0; --r-pop: 3px; --r-pill: 999px;
+  --gap: 4px;
+  --btn-lg: 28px; --btn-xs: 22px;
+  --ib: 26px; --ib-sm: 24px; --ib-xs: 20px;
+  --menu-row: 26px; --toast-h: 30px; --titlebar-h: 24px; --statusbar-h: 26px;
+
+  --shadow-popover: 0 4px 14px var(--shadow);
+  --shadow-dialog: 0 8px 28px var(--shadow);
+  --ring-focus: 0 0 0 1.5px var(--signal);
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --t-fast: 90ms; --t-move: 120ms;
+}
+/* ≡ > Look > Size */
+:root[data-density="large"] {
+  --row: 34px; --ctl: 30px; --btn-lg: 34px; --btn-xs: 28px; --ib: 32px; --ib-sm: 28px; --ib-xs: 24px;
+  --menu-row: 32px; --titlebar-h: 28px; --statusbar-h: 30px;
+  --fs-meta: 12px; --fs-base: 13px; --fs-ctl: 13px; --fs-row: 13px; --fs-value: 13px; --fs-title: 13px;
+}
+:root[data-density="small"] {
+  --row: 24px; --ctl: 20px; --btn-lg: 24px; --btn-xs: 18px; --ib: 22px; --ib-sm: 20px; --ib-xs: 18px;
+  --menu-row: 22px; --titlebar-h: 20px; --statusbar-h: 22px;
+}
