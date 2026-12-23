@@ -114,7 +114,7 @@ node tests/make_fixtures.mjs     # only to regenerate the fixtures, ok_picker/na
 python tests/bench.py            # timings of the grids, the hold moves and the tools
 ```
 
-The maths (`okcolor`, `fast`, `value`, `models`, `hold`, `planes`, `areas`, `parse`, `formats`, `arith`, `tints`) is a
+The maths (`okcolor`, `fast`, `value`, `models`, `hold`, `planes`, `areas`, `parse`, `css_syntax`, `css_colour`, `paste`, `delta_e`, `formats`, `arith`, `tints`) is a
 port of Design Tools' colour picker and is checked against Design Tools itself (and culori) on a few thousand cases per
 function: numbers to 1e-9, hexes, pixels and text byte for byte. The colour tools' maths (`ramp`, `harmony`, `kelvin`,
 `scene`, `zones`, `km`, `mix`, `paintrecipe`, `layers`, `generate`, `variations`, `checks`, `names`, `palread`,

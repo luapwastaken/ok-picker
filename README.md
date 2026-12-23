@@ -57,17 +57,30 @@ You need [Node](https://nodejs.org), and for each program:
 
 Build the panel first: the Windows, Android and Photoshop versions all show it. `sh build.sh` does everything and puts the downloads in `out/`.
 
-Tests: `npm run check` (the panel, in a headless browser), `./gradlew :cspremote:test` in `android` (the connection), `python -m unittest discover -s tests` in `krita`.
+## Work on it
+
+| | |
+| --- | --- |
+| `git config core.hooksPath .githooks` | once per clone: each commit is checked for new mistakes and for keys |
+| `npm run lint` | style and mistakes in every language whose tool is installed (Kotlin needs `ANDROID_HOME`, Python needs [uv](https://docs.astral.sh/uv)) |
+| `npm run format` | puts the code in shape |
+| `npm run check` | tests the panel in a headless browser |
+| `python -m unittest discover -s tests`, in `krita` | tests the docker |
+| `./gradlew :cspremote:test`, in `android` | tests the connection to Clip Studio |
+| `"OK Picker.exe" --check`, after a Windows build | tests the protocol and reads a QR code |
+
+`npm run lint` reports only what is new against `lint-baseline.json`. `node tools/check-new.mjs --save` lowers that list after a tidy-up.
 
 ## What is where
 
-- `design-tools/`: the files used from Design Tools, unchanged. `npm run sync -- <checkout>` updates them.
-- `panel/`: the panel the Clip Studio and Photoshop versions show (React).
-- `windows/`: the window, docking and connection (C#, WebView2).
-- `android/`: the overlay and connection (Kotlin).
+- `panel/`: the panel the Clip Studio and Photoshop versions show (React). `src/main.tsx` puts it together, `src/tools/` has a file per tool, `src/bridge.ts` is every message to and from the program around it. Tests in `check/`.
+- `windows/`: the window, docking and connection (C#, WebView2). `Panel.cs` is the window and its messages, `Panel.Place.cs` moving and resizing, `Panel.Dock.cs` docking, `CspClient.cs` the connection.
+- `android/`: the overlay and connection (Kotlin). `OverlayService.kt` runs it, `PickerWindows.kt` is the square and the panel on screen, `PanelBridge.kt` the page's messages, `cspremote/` the connection.
 - `photoshop/`: the plugin round the panel (UXP).
-- `krita/`: the docker (Python, Qt). Its maths is a port, checked against the panel's.
-- `docs/PROTOCOL.md`: how Clip Studio's Companion Mode works.
+- `krita/`: the docker (Python, Qt). `docker.py` is the picker, `tools.py` the tabs, `tool_*.py` a file per tool. Its maths is a port, checked against Design Tools' (`npm run fixtures`).
+- `design-tools/`: the files used from Design Tools, unchanged. `npm run sync -- <checkout>` updates them; never edit them here.
+- `tools/`: the lint commands.
+- `docs/PROTOCOL.md`: how Clip Studio's Companion Mode works. `docs/CLEANUP.md`: what the last cleanup did, and what is still weak.
 
 ## Credits
 
