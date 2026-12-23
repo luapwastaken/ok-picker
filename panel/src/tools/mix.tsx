@@ -1,7 +1,7 @@
 // Mix: two colours mixed on screen or as paint, and which paints make the current colour. The ends are pinned: picking
 // a step changes the main colour, and a bar that followed it would shift under the finger.
 import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { DotsThree } from '@phosphor-icons/react';
+import { DotsThreeIcon } from '@phosphor-icons/react';
 import { cssColor, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { toast } from 'dt:renderer/ui/toast.ts';
 import { MID_MAX, MID_MIN, mixer, paintsFor, PIGMENTS, stepsAlong, type Path, type Recipe } from '../model/mix.ts';
@@ -158,7 +158,7 @@ export function MixTool(p: PartProps) {
             ])
           }
         >
-          <DotsThree size={18} weight="bold" />
+          <DotsThreeIcon size={18} weight="bold" />
         </button>
       </div>
       <Bar>

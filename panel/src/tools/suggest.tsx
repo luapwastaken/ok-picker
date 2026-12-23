@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowsClockwise } from '@phosphor-icons/react';
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react';
 import { toHex } from 'dt:shared/color/index.ts';
 import { nextSeed } from 'dt:shared/palette/variations.ts';
 import { NumberField } from 'dt:renderer/ui/NumberField.tsx';
@@ -58,7 +58,7 @@ export function Suggest({ p }: { p: PartProps }) {
       />
       <Bar>
         <Btn onClick={() => set({ seed: nextSeed(s.seed) })}>
-          <ArrowsClockwise size={ICON} />
+          <ArrowsClockwiseIcon size={ICON} />
           New
         </Btn>
         <NumberField

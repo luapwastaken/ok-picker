@@ -1,7 +1,7 @@
 // Layers: one shadow and one light layer that bring every flat of a drawing close to its own ramp, as blend mode,
 // colour and opacity to type into Clip Studio.
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Eye, EyeSlash } from '@phosphor-icons/react';
+import { CopyIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
 import { cssColor, hexToOklch, toHex } from 'dt:shared/color/index.ts';
 import { composite8, hexRgb, MODE_NAME, rgbHex, shadeFlat, shadowStack } from 'dt:shared/palette/recipe.ts';
 import { NumberField } from 'dt:renderer/ui/NumberField.tsx';
@@ -126,7 +126,7 @@ export function LayersTool(p: PartProps) {
                 aria-pressed={x.on}
                 onClick={() => set({ off: flip(s.off, x.key) as LayerKey[] })}
               >
-                {x.on ? <Eye size={14} /> : <EyeSlash size={14} />}
+                {x.on ? <EyeIcon size={14} /> : <EyeSlashIcon size={14} />}
               </button>
               <button
                 type="button"
@@ -184,7 +184,7 @@ export function LayersTool(p: PartProps) {
             toast.show({ message: 'Layers copied' });
           }}
         >
-          <Copy size={14} />
+          <CopyIcon size={14} />
           Copy
         </Btn>
       </Bar>

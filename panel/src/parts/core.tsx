@@ -1,7 +1,7 @@
 // The 1.0 panel's pieces as parts, each in its Full and its Compact look, plus Sliders (A2). Composed from
 // Design Tools' exported picker pieces, as compact.tsx was.
 import { useLayoutEffect, useRef } from 'react';
-import { ArrowCounterClockwise, Equals, Eyedropper, Warning } from '@phosphor-icons/react';
+import { ArrowCounterClockwiseIcon, EqualsIcon, EyedropperIcon, WarningIcon } from '@phosphor-icons/react';
 import { cssColor, hexToOklch, inSrgb, READOUT_TOL, toHex, toSrgbGamut, type Oklch } from 'dt:shared/color/index.ts';
 import { fromHex } from 'dt:shared/color/picker.ts';
 import { valueOf } from 'dt:shared/color/value.ts';
@@ -239,13 +239,13 @@ export function HoldsPart(p: PartProps) {
         {p.match && p.match.length > 0 && (
           <Tooltip content="Match the value of another colour">
             <button ref={matchBtn} type="button" className="cbtn" aria-label="Match value" onClick={openMatch}>
-              <Equals size={ICON} />
+              <EqualsIcon size={ICON} />
             </button>
           </Tooltip>
         )}
         <Tooltip content={`Eyedropper: ${tap} a colour on the canvas`}>
           <button type="button" className="cbtn" aria-label="Eyedropper" onClick={() => void dropper()}>
-            <Eyedropper size={ICON} />
+            <EyedropperIcon size={ICON} />
           </button>
         </Tooltip>
       </div>
@@ -282,7 +282,7 @@ function Previous({ p }: { p: PartProps }) {
         style={{ background: prev }}
         onClick={() => p.set(hexToOklch(prev))}
       >
-        <ArrowCounterClockwise size={12} weight="bold" />
+        <ArrowCounterClockwiseIcon size={12} weight="bold" />
       </button>
     </Tooltip>
   );
@@ -304,7 +304,7 @@ export function HexPart(p: PartProps) {
           {outside && (
             <Tooltip content={WARN}>
               <button type="button" className="cwarn" aria-label={WARN} onClick={useSrgb}>
-                <Warning size={ICON} weight="fill" />
+                <WarningIcon size={ICON} weight="fill" />
               </button>
             </Tooltip>
           )}

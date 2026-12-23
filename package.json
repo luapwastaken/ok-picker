@@ -7,6 +7,8 @@
   "scripts": {
     "build": "node panel/build.mjs",
     "check": "node panel/check/all.mjs",
+    "lint": "node tools/lint.mjs",
+    "format": "node tools/lint.mjs --fix",
     "shots": "node panel/check/shots.mjs",
     "sync": "node design-tools/sync.mjs",
     "fixtures": "node krita/tests/make_fixtures.mjs"

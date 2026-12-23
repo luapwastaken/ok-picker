@@ -1,0 +1,168 @@
+{
+ "android/probe/probe.mjs": {
+  "eslint(id-length)": 15,
+  "typescript(restrict-template-expressions)": 2
+ },
+ "krita/tests/krita/make-samples.mjs": {
+  "eslint(id-length)": 4,
+  "eslint(prefer-template)": 1
+ },
+ "krita/tests/make_fixtures.mjs": {
+  "eslint(id-length)": 134,
+  "eslint(no-unused-vars)": 1,
+  "eslint(prefer-const)": 1,
+  "eslint(prefer-template)": 6,
+  "unicorn(no-useless-spread)": 1
+ },
+ "panel/build.mjs": {
+  "eslint(id-length)": 5,
+  "eslint(prefer-template)": 4
+ },
+ "panel/check/framework.mjs": {
+  "eslint(id-length)": 9
+ },
+ "panel/check/lib.mjs": {
+  "eslint(id-length)": 8,
+  "eslint(prefer-template)": 2
+ },
+ "panel/check/penmenu.mjs": {
+  "eslint(id-length)": 2
+ },
+ "panel/check/photoshop.mjs": {
+  "eslint(id-length)": 19,
+  "eslint(no-multi-assign)": 1,
+  "eslint(prefer-template)": 1
+ },
+ "panel/check/shots.mjs": {
+  "eslint(id-length)": 5,
+  "eslint(prefer-template)": 1
+ },
+ "panel/check/tools.mjs": {
+  "eslint(id-length)": 28,
+  "eslint(no-multi-assign)": 1,
+  "eslint(prefer-template)": 4
+ },
+ "panel/check/verify.mjs": {
+  "eslint(id-length)": 24,
+  "eslint(prefer-template)": 10
+ },
+ "panel/src/boxes.tsx": {
+  "eslint(id-length)": 1,
+  "eslint(prefer-template)": 1
+ },
+ "panel/src/bridge.ts": {
+  "eslint(id-length)": 8,
+  "eslint(no-multi-assign)": 1
+ },
+ "panel/src/eyedropper.ts": {
+  "eslint(id-length)": 4,
+  "eslint(prefer-template)": 1
+ },
+ "panel/src/main.tsx": {
+  "eslint(id-length)": 5
+ },
+ "panel/src/model/checks.ts": {
+  "eslint(id-length)": 8
+ },
+ "panel/src/model/layers.ts": {
+  "eslint(id-length)": 3
+ },
+ "panel/src/model/mix.ts": {
+  "eslint(id-length)": 8
+ },
+ "panel/src/model/palettes.ts": {
+  "eslint(id-length)": 24,
+  "eslint(no-control-regex)": 1,
+  "eslint(no-unused-vars)": 1,
+  "eslint(prefer-template)": 2
+ },
+ "panel/src/model/ramp.ts": {
+  "eslint(id-length)": 2
+ },
+ "panel/src/model/screen-mix.ts": {
+  "eslint(id-length)": 7
+ },
+ "panel/src/model/still.ts": {
+  "eslint(id-length)": 11
+ },
+ "panel/src/model/store.ts": {
+  "eslint(id-length)": 3
+ },
+ "panel/src/model/suggest.ts": {
+  "eslint(id-length)": 3
+ },
+ "panel/src/model/vary.ts": {
+  "eslint(id-length)": 2
+ },
+ "panel/src/parts/chips.tsx": {
+  "eslint(id-length)": 3
+ },
+ "panel/src/parts/core.tsx": {
+  "eslint(id-length)": 15,
+  "eslint(no-unused-vars)": 1
+ },
+ "panel/src/parts/history.ts": {
+  "eslint(id-length)": 2
+ },
+ "panel/src/parts/sheet.tsx": {
+  "eslint(id-length)": 11
+ },
+ "panel/src/parts/store.ts": {
+  "eslint(id-length)": 5
+ },
+ "panel/src/parts/swatches.tsx": {
+  "eslint(id-length)": 2
+ },
+ "panel/src/parts/tabs.tsx": {
+  "eslint(id-length)": 2
+ },
+ "panel/src/standins/Tooltip.tsx": {
+  "eslint(id-length)": 9
+ },
+ "panel/src/standins/store.ts": {
+  "eslint(id-length)": 1
+ },
+ "panel/src/tools/check.tsx": {
+  "eslint(id-length)": 15
+ },
+ "panel/src/tools/harmony.tsx": {
+  "eslint(id-length)": 1
+ },
+ "panel/src/tools/kit.tsx": {
+  "eslint(id-length)": 6
+ },
+ "panel/src/tools/layers.tsx": {
+  "eslint(id-length)": 6
+ },
+ "panel/src/tools/light.tsx": {
+  "eslint(id-length)": 3
+ },
+ "panel/src/tools/mix.tsx": {
+  "eslint(id-length)": 15
+ },
+ "panel/src/tools/object.tsx": {
+  "eslint(id-length)": 6
+ },
+ "panel/src/tools/palette.tsx": {
+  "eslint(id-length)": 19
+ },
+ "panel/src/tools/ramp.tsx": {
+  "eslint(id-length)": 16
+ },
+ "panel/src/tools/suggest.tsx": {
+  "eslint(id-length)": 3
+ },
+ "panel/src/tools/vary.tsx": {
+  "eslint(id-length)": 2
+ },
+ "photoshop/boot.js": {
+  "eslint(id-length)": 1
+ },
+ "photoshop/main.js": {
+  "eslint(id-length)": 6,
+  "eslint(no-unused-vars)": 2
+ },
+ "photoshop/pack.mjs": {
+  "eslint(id-length)": 4
+ }
+}

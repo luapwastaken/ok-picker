@@ -1,7 +1,7 @@
 // ≡ → Panel parts: the current layout's parts, each switched on or off (a tool: off, a tab, or pinned open) and dragged
 // into order by its grip, with presets that reset which are on. It covers the panel below the title bar until Done.
 import { useRef, type PointerEvent } from 'react';
-import { DotsSixVertical } from '@phosphor-icons/react';
+import { DotsSixVerticalIcon } from '@phosphor-icons/react';
 import { Toggle } from 'dt:renderer/ui/Toggle.tsx';
 import type { PickerModel } from 'dt:shared/types.ts';
 import { PARTS } from './index.tsx';
@@ -90,7 +90,7 @@ export function PartsSheet({ layout, onDone }: { layout: LayoutId; onDone(): voi
                 onPointerUp={up}
                 onPointerCancel={up}
               >
-                <DotsSixVertical size={18} weight="bold" />
+                <DotsSixVerticalIcon size={18} weight="bold" />
               </span>
               <div className="pmain">
                 {isTool(id) ? (

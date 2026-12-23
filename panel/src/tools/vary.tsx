@@ -1,6 +1,6 @@
 // Vary: six whole palettes from the one there, to compare and keep one.
 import { useMemo, useState } from 'react';
-import { ArrowsClockwise, Lock, LockOpen } from '@phosphor-icons/react';
+import { ArrowsClockwiseIcon, LockIcon, LockOpenIcon } from '@phosphor-icons/react';
 import { cssColor } from 'dt:shared/color/index.ts';
 import { toast } from 'dt:renderer/ui/toast.ts';
 import {
@@ -75,7 +75,7 @@ export function VaryTool(p: PartProps) {
       </div>
       <Bar>
         <Btn onClick={() => again({ seed: nextSeed(s.seed) })}>
-          <ArrowsClockwise size={ICON} />
+          <ArrowsClockwiseIcon size={ICON} />
           New
         </Btn>
         <Btn
@@ -169,7 +169,7 @@ export function VaryTool(p: PartProps) {
             >
               <i className="dot" style={{ background: cssColor(b.base) }} />
               {b.name}
-              {b.locked ? <Lock size={12} /> : <LockOpen size={12} />}
+              {b.locked ? <LockIcon size={12} /> : <LockOpenIcon size={12} />}
             </button>
           ))}
         </div>

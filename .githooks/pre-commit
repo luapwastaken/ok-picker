@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs before every commit. Turn it on once per clone: git config core.hooksPath .githooks
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+# nothing secret goes into git, not even with `git add -f`
+if echo "$staged" | grep -qE '\.(pem|jks|keystore)$|(^|/)\.env|(^|/)conn\.json$|keystore\.properties$'; then
+  echo "Stopped: signing keys, .env files and saved pairings are never committed."
+  exit 1
+fi
+if git diff --cached -U0 | grep -qE '^\+.*(BEGIN [A-Z ]*PRIVATE KEY|sk-ant-[A-Za-z0-9_-]{8}|sk_live_[A-Za-z0-9]{8}|gh[pousr]_[A-Za-z0-9]{20}|AKIA[A-Z0-9]{16})'; then
+  echo "Stopped: this looks like a private key."
+  exit 1
+fi
+
+if echo "$staged" | grep -qE '\.(ts|tsx|mjs|js)$'; then
+  node tools/check-new.mjs || { echo "Stopped: fix the lines above, they are new."; exit 1; }
+fi
+if echo "$staged" | grep -qE '\.py$' && command -v uvx >/dev/null; then
+  uvx -q ruff@0.17.8 check krita || { echo "Stopped: fix the lines above."; exit 1; }
+fi

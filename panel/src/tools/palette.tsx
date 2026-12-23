@@ -1,6 +1,6 @@
 // Palette: the palettes the person keeps, with files in and out.
 import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
-import { DotsThree, Export, FolderOpen, Plus } from '@phosphor-icons/react';
+import { DotsThreeIcon, ExportIcon, FolderOpenIcon, PlusIcon } from '@phosphor-icons/react';
 import { cssColor } from 'dt:shared/color/index.ts';
 import { surroundOf } from 'dt:renderer/tools/common/surround.ts';
 import { LIGHTS, SETS } from 'dt:renderer/tools/illustration/scene.ts';
@@ -240,7 +240,7 @@ export function PaletteTool(p: PartProps) {
           </span>
         </button>
         <button type="button" className="gbtn gicon" aria-label="Open file" title="Open file" onClick={open}>
-          <FolderOpen size={ICON} />
+          <FolderOpenIcon size={ICON} />
         </button>
         <button
           type="button"
@@ -256,7 +256,7 @@ export function PaletteTool(p: PartProps) {
             )
           }
         >
-          <Export size={ICON} />
+          <ExportIcon size={ICON} />
         </button>
         <button
           type="button"
@@ -264,7 +264,7 @@ export function PaletteTool(p: PartProps) {
           aria-label="Palette options"
           onClick={(e) => more(e.currentTarget)}
         >
-          <DotsThree size={18} weight="bold" />
+          <DotsThreeIcon size={18} weight="bold" />
         </button>
       </div>
       {entry && (
@@ -295,7 +295,7 @@ export function PaletteTool(p: PartProps) {
                   aria-label={`${r.name} options`}
                   onClick={(e) => rowMenu(r, i, e.currentTarget)}
                 >
-                  <DotsThree size={16} weight="bold" />
+                  <DotsThreeIcon size={16} weight="bold" />
                 </button>
               </div>
               <Chips
@@ -311,7 +311,7 @@ export function PaletteTool(p: PartProps) {
       )}
       <Bar>
         <Btn onClick={() => addColour(p.value)}>
-          <Plus size={ICON} />
+          <PlusIcon size={ICON} />
           Add colour
         </Btn>
         <Btn on={extra === 'suggest'} onClick={() => toggle('suggest')}>
