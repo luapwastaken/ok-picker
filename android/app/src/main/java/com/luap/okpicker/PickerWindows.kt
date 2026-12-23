@@ -268,6 +268,10 @@ class PickerWindows(
         panel.addView(web, FrameLayout.LayoutParams(-1, -1))
     }
 
+    // Android keeps the whole window on screen. A place further down would only be remembered, not shown, and the next
+    // drag would start from there.
+    private fun lowest(s: Rect) = (s.bottom - panelLp.height).coerceAtLeast(s.top)
+
     // Anchored next to the icon, on the canvas side, unless it was dragged off to float.
     fun placePanel() {
         val s = screen
@@ -280,11 +284,11 @@ class PickerWindows(
         panelLp.height = if (minimized) (34 * dp).toInt() else fullH
         if (floating) {
             panelLp.x = ui.getInt("floatX", s.left).coerceIn(s.left, s.right - panelLp.width)
-            panelLp.y = ui.getInt("floatY", s.top).coerceIn(s.top, s.bottom - (34 * dp).toInt())
+            panelLp.y = ui.getInt("floatY", s.top).coerceIn(s.top, lowest(s))
         } else {
             panelLp.x = if (panelLeftOfIcon) iconLp.x - gap - panelLp.width else iconLp.x + iconLp.width + gap
             panelLp.x = panelLp.x.coerceIn(s.left, s.right - panelLp.width)
-            panelLp.y = iconLp.y.coerceIn(s.top, (s.bottom - panelLp.height).coerceAtLeast(s.top))
+            panelLp.y = iconLp.y.coerceIn(s.top, lowest(s))
         }
         if (panel.isAttachedToWindow) wm.updateViewLayout(panel, panelLp)
         keepIconClear()
@@ -370,7 +374,7 @@ class PickerWindows(
             floating = true
             val s = screen
             panelLp.x = (x0 + dx).coerceIn(s.left, s.right - panelLp.width)
-            panelLp.y = (y0 + dy).coerceIn(s.top, s.bottom - (34 * dp).toInt())
+            panelLp.y = (y0 + dy).coerceIn(s.top, lowest(s))
             lightIcon(onIcon(x0 + grabX + dx, y0 + grabY + dy))
         } else {
             if ("left" in g) {
