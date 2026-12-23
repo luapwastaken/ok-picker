@@ -42,8 +42,8 @@
   "eslint(prefer-template)": 2
  },
  "panel/build.mjs": {
-  "eslint(id-length)": 5,
-  "eslint(prefer-template)": 4
+  "eslint(id-length)": 1,
+  "eslint(prefer-template)": 1
  },
  "panel/check/framework.mjs": {
   "eslint(id-length)": 9

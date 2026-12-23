@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hoverOnly } from './hover-only.mjs';
 import { STANDINS } from './standins.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -74,60 +75,5 @@ await build({
 });
 cpSync(path.join(here, 'index.html'), path.join(out, 'index.html'));
 
-// A touch screen keeps :hover on whatever was tapped last, so every button would stay highlighted after a tap. Hover styles
-// apply only where there is a real pointer: each :hover rule moves under (hover: hover). The bundle is flat after esbuild
-// (nesting lowered), so a brace walk is enough.
-function hoverOnly(css) {
-  const close = (s, open) => {
-    for (let d = 0, j = open; j < s.length; j++) {
-      if (s[j] === '{') d++;
-      else if (s[j] === '}' && --d === 0) return j;
-    }
-    return s.length - 1;
-  };
-  const split = (sel) => {
-    const r = [];
-    let d = 0,
-      from = 0;
-    for (let j = 0; j < sel.length; j++) {
-      const c = sel[j];
-      if (c === '(' || c === '[') d++;
-      else if (c === ')' || c === ']') d--;
-      else if (c === ',' && !d) {
-        r.push(sel.slice(from, j));
-        from = j + 1;
-      }
-    }
-    return [...r, sel.slice(from)];
-  };
-  let res = '';
-  for (let i = 0; i < css.length;) {
-    const brace = css.indexOf('{', i);
-    const semi = css.indexOf(';', i);
-    if (css[i] === '@' && semi !== -1 && (brace === -1 || semi < brace)) {
-      res += css.slice(i, semi + 1);
-      i = semi + 1;
-      continue;
-    }
-    if (brace === -1) {
-      res += css.slice(i);
-      break;
-    }
-    const end = close(css, brace);
-    const head = css.slice(i, brace),
-      body = css.slice(brace + 1, end);
-    if (head.startsWith('@'))
-      res += head + '{' + (/^@(media|supports|layer|container)/.test(head) ? hoverOnly(body) : body) + '}';
-    else {
-      const sels = split(head),
-        hover = sels.filter((s) => s.includes(':hover')),
-        rest = sels.filter((s) => !s.includes(':hover'));
-      if (rest.length) res += rest.join(',') + '{' + body + '}';
-      if (hover.length) res += '@media (hover:hover){' + hover.join(',') + '{' + body + '}}';
-    }
-    i = end + 1;
-  }
-  return res;
-}
 const cssFile = path.join(out, 'assets', 'app.css');
 writeFileSync(cssFile, hoverOnly(readFileSync(cssFile, 'utf8')));
