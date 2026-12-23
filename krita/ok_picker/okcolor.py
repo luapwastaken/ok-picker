@@ -4,6 +4,7 @@ The matrices and the sRGB transfer constants are copied digit for digit from cul
 (src/lrgb and src/oklab), the library Design Tools uses, so the two agree to float noise.
 Hue is in degrees, 0 <= h < 360. sRGB channels are gamma encoded, 0..1.
 """
+
 import functools
 import math
 
@@ -338,6 +339,7 @@ def oklab_of(o):
 
 
 # sRGB-model conversions, ports of culori's hsv, hsl and hwb (hue None for a grey)
+
 
 def _hue_of(r, g, b, M, m):
     if M - m == 0:

@@ -2,11 +2,24 @@
 // Backed by localStorage; defaults suit CSP (a wheel, RGB numbers like CSP's Color panel).
 import { useSyncExternalStore } from 'react';
 
-export type PanelSettings = { pickerStyle: string; pickerModel: string; pickerPlane: string; valueLock: boolean; hueLock: boolean; greyscale?: boolean };
+export type PanelSettings = {
+  pickerStyle: string;
+  pickerModel: string;
+  pickerPlane: string;
+  valueLock: boolean;
+  hueLock: boolean;
+  greyscale?: boolean;
+};
 export type ShellState = { settings: PanelSettings | null };
 
 const KEY = 'cspPicker.settings';
-const DEFAULTS: PanelSettings = { pickerStyle: 'wheel', pickerModel: 'rgb', pickerPlane: 'lc', valueLock: false, hueLock: false };
+const DEFAULTS: PanelSettings = {
+  pickerStyle: 'wheel',
+  pickerModel: 'rgb',
+  pickerPlane: 'lc',
+  valueLock: false,
+  hueLock: false,
+};
 
 function load(): PanelSettings {
   try {
@@ -28,4 +41,4 @@ export function setState(patch: Partial<ShellState>): void {
   listeners.forEach((f) => f());
 }
 export const subscribe = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
-export const useShell = <T,>(select: (s: ShellState) => T): T => useSyncExternalStore(subscribe, () => select(state));
+export const useShell = <T>(select: (s: ShellState) => T): T => useSyncExternalStore(subscribe, () => select(state));

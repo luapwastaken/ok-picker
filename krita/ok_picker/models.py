@@ -4,6 +4,7 @@ A port of the model half of Design Tools' src/shared/color/picker.ts. Colours ar
 (L 0..1, C, H degrees). A model's view is what the screen shows (the gamut-mapped sRGB), and a grey keeps
 the hue you were on, since a grey has none of its own.
 """
+
 import functools
 import math
 
@@ -49,6 +50,7 @@ def from_hex(hex6, hue):
 
 # ── RGB and CMYK ──
 
+
 def rgb_of(o):
     """0-255 per channel: exactly what the hex readout shows."""
     return okcolor.rgb255(o)
@@ -83,6 +85,7 @@ def from_cmyk(cmyk, hue):
 
 
 # ── HSB and HSL: the Square, Wheel and Sliders styles work in sRGB ──
+
 
 def shown(o):
     """The sRGB colour the hex shows (gamut mapped), unrounded, so typed and dragged values stay put."""
@@ -148,6 +151,7 @@ def from_hsl(hsl):
 
 
 # ── the five models through one door ──
+
 
 def read(model, o):
     """The model's numbers for a colour: HSB/HSL/RGB 0-255 as above, CMYK 0-100, OKLCH as (L 0-1, C, H)."""

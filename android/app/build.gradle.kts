@@ -23,11 +23,13 @@ android {
     }
 
     signingConfigs {
-        if (signing != null) create("release") {
-            storeFile = file(signing.getProperty("storeFile"))
-            storePassword = signing.getProperty("storePassword")
-            keyAlias = signing.getProperty("keyAlias")
-            keyPassword = signing.getProperty("keyPassword")
+        if (signing != null) {
+            create("release") {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
         }
     }
 

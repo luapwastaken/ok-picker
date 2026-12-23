@@ -1,5 +1,21 @@
-.hrows { display: grid; gap: 4px; }
-.hrow { display: grid; grid-template-columns: 5.4em minmax(0, 1fr) auto; align-items: center; gap: 6px; }
-.hlbl { color: var(--ink-2); font-size: var(--fs-meta); }
-.hrow .chips { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.hrow .chip { aspect-ratio: auto; height: 28px; }
+.hrows {
+  display: grid;
+  gap: 4px;
+}
+.hrow {
+  display: grid;
+  grid-template-columns: 5.4em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.hlbl {
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.hrow .chips {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.hrow .chip {
+  aspect-ratio: auto;
+  height: 28px;
+}

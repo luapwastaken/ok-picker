@@ -1,4 +1,5 @@
 """What the colour tools keep: anchors, the ramp, palettes, what is saved, and files as palettes."""
+
 import json
 import unittest
 
@@ -45,9 +46,30 @@ class StateTests(unittest.TestCase):
 
     def test_junk_settings_give_fresh_ones(self):
         fresh = ToolState()
-        for junk in ("", "nope", "[]", "3", "null", '{"list": 4, "at": [], "steps": "x", "base": [1, null, 2], "owned": 3, "strengths": [1], "ramp": 7, "path": [9, "a"], "off": 1, "tones": []}'):
+        for junk in (
+            "",
+            "nope",
+            "[]",
+            "3",
+            "null",
+            '{"list": 4, "at": [], "steps": "x", "base": [1, null, 2], "owned": 3, "strengths": [1], "ramp": 7, "path": [9, "a"], "off": 1, "tones": []}',
+        ):
             s = ToolState(Store({("ok_picker", "tool_" + p): junk for p in toolstate._PARTS}))
-            for part in ("ramp", "mix", "paints", "light", "layers", "vary", "anchors", "tabs", "parts", "object", "check", "suggest", "palview"):
+            for part in (
+                "ramp",
+                "mix",
+                "paints",
+                "light",
+                "layers",
+                "vary",
+                "anchors",
+                "tabs",
+                "parts",
+                "object",
+                "check",
+                "suggest",
+                "palview",
+            ):
                 self.assertEqual(getattr(s, part), getattr(fresh, part), (part, junk))
             self.assertEqual(s.palette["rows"], [])
 
@@ -66,7 +88,9 @@ class StateTests(unittest.TestCase):
         coat, hat = s.palette["rows"][0], s.palette["rows"][2]
         plain = toolstate.colours_of(s.palette, hat)
         s.set_hero(coat["id"], True)
-        self.assertLess(toolstate.colours_of(s.palette, s.palette["rows"][2])[0][1], plain[0][1])  # quieter beside the hero
+        self.assertLess(
+            toolstate.colours_of(s.palette, s.palette["rows"][2])[0][1], plain[0][1]
+        )  # quieter beside the hero
         s.set_hero(hat["id"], True)
         self.assertEqual([bool(r.get("hero")) for r in s.palette["rows"]], [False, False, True])
         s.set_light(RED, BLUE)
@@ -79,14 +103,20 @@ class StateTests(unittest.TestCase):
         self.assertEqual(s.free_name(), "Palette 2")
 
     def test_every_format_opens_again(self):
-        p = toolstate.new_palette("Night & day", [toolstate.ramp_row(ramp.make_ramp(RED), "Coat"), toolstate.colour_row([RED, BLUE], "Colours", ["Ember", ""])])
+        p = toolstate.new_palette(
+            "Night & day",
+            [
+                toolstate.ramp_row(ramp.make_ramp(RED), "Coat"),
+                toolstate.colour_row([RED, BLUE], "Colours", ["Ember", ""]),
+            ],
+        )
         want = [hex_of(s.oklch) for s in toolstate.swatches_of(p)]
         for ext, _, write in palwrite.FORMATS:
             got = toolstate.read_file(f"C:\\x\\{p['name']}.{ext}", write(p["name"], toolstate.swatches_of(p)))
             hexes = [hex_of(c) for r in got["rows"] for c in r["colours"]]
             # pasted text takes a colour once; the ramp's base is one of the loose colours; Krita lists loose colours first
             self.assertEqual(set(hexes), set(want), ext)
-        self.assertEqual(toolstate.file_name('a/b:c*?', "kpl"), "a b c.kpl")
+        self.assertEqual(toolstate.file_name("a/b:c*?", "kpl"), "a b c.kpl")
         with self.assertRaises(ValueError):
             toolstate.read_file("x.txt", b"nothing here")
 
@@ -116,7 +146,9 @@ class StateTests(unittest.TestCase):
         s.add_row(toolstate.ramp_row(r, "Coat"))
         self.assertEqual([f.name for f in s.flats(r)], ["Coat"])  # the ramp in hand is the same one
         self.assertEqual([f.name for f in s.flats(s.ramp_at(BLUE))], ["Ramp", "Coat"])
-        rows = layers.rows_of(layers.solve_recipe(s.flats(r)), s.flats(r), r["light"], r["shadow"], 35, 15, {"shadow", "light"})
+        rows = layers.rows_of(
+            layers.solve_recipe(s.flats(r)), s.flats(r), r["light"], r["shadow"], 35, 15, {"shadow", "light"}
+        )
         self.assertEqual(layers.recipe_text(rows).count("\n"), 2)
 
     def test_limited_sets(self):
@@ -136,7 +168,9 @@ class StateTests(unittest.TestCase):
         s = ToolState()
         r = s.ramp_at(RED)
         self.assertEqual([w.id for w in s.checked(r)[1]], [str(x.step) for x in ramp.steps_of(r)])
-        self.assertEqual(set(finish(adjust.check_steps(s.checked(r)[1], 40, 1))[1].values()), {None})  # steps are close on purpose
+        self.assertEqual(
+            set(finish(adjust.check_steps(s.checked(r)[1], 40, 1))[1].values()), {None}
+        )  # steps are close on purpose
         s.add_row(toolstate.colour_row([RED, BLUE]))
         s.add_row(toolstate.ramp_row(ramp.make_ramp(RED), "Coat"))
         loose, coat = (x["id"] for x in s.palette["rows"])

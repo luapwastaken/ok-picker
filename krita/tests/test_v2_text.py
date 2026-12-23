@@ -1,4 +1,5 @@
 """Parsing, Copy as formats, number-field arithmetic and tints against Design Tools."""
+
 import unittest
 
 import fx
@@ -27,7 +28,11 @@ class ParseTests(unittest.TestCase):
             elif fx.differ(flat(got), flat(want), TOL):
                 bad.append((text, got, want))
         # profiles Design Tools reads and this port does not (see parse.py)
-        unsupported = [b for b in bad if b[0].startswith("color(") and any(p in b[0] for p in ("a98-rgb", "prophoto-rgb", "rec2020", "xyz"))]
+        unsupported = [
+            b
+            for b in bad
+            if b[0].startswith("color(") and any(p in b[0] for p in ("a98-rgb", "prophoto-rgb", "rec2020", "xyz"))
+        ]
         rest = [b for b in bad if b not in unsupported]
         self.assertFalse(rest, rest[:5])
         self.assertTrue(all(b[1] is None for b in unsupported))
@@ -72,9 +77,18 @@ class ParseTests(unittest.TestCase):
 
     def test_specific_syntaxes(self):
         for text, hexv in (
-            ("#f00", "#ff0000"), ("#ff000080", "#ff0000"), ("rgb(0 128 255)", "#0080ff"), ("rgba(0, 128, 255, 0.5)", "#0080ff"),
-            ("hsl(120 100% 25%)", "#008000"), ("hwb(0 0% 0%)", "#ff0000"), ("oklch(0.7 0.1 150)", okcolor.to_hex((0.7, 0.1, 150))),
-            ("color(srgb 0 0 1)", "#0000ff"), ("rebeccapurple", "#663399"), ("0xFF8800", "#ff8800"), ("255, 136, 0", "#ff8800"), ("[1, 0.5333, 0, 1]", "#ff8800"),
+            ("#f00", "#ff0000"),
+            ("#ff000080", "#ff0000"),
+            ("rgb(0 128 255)", "#0080ff"),
+            ("rgba(0, 128, 255, 0.5)", "#0080ff"),
+            ("hsl(120 100% 25%)", "#008000"),
+            ("hwb(0 0% 0%)", "#ff0000"),
+            ("oklch(0.7 0.1 150)", okcolor.to_hex((0.7, 0.1, 150))),
+            ("color(srgb 0 0 1)", "#0000ff"),
+            ("rebeccapurple", "#663399"),
+            ("0xFF8800", "#ff8800"),
+            ("255, 136, 0", "#ff8800"),
+            ("[1, 0.5333, 0, 1]", "#ff8800"),
         ):
             o = parse.parse_one(text, 0)
             self.assertIsNotNone(o, text)

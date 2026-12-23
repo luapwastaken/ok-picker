@@ -1,5 +1,6 @@
 """The palette checks: values that read as one grey, the closest pair to a colour-blind eye, and the nearest Riso ink (Design
 Tools' src/shared/palette/checks.ts and inks.ts). `items` are OKLCH colours and pairs come back as their indices."""
+
 import functools
 
 from .inklist import RISO
@@ -8,7 +9,13 @@ from .okcolor import clamp01, display_rgb, linear_to_srgb, srgb_to_linear, to_ok
 from .parse import ciede2000, lab65
 from .value import value_of
 
-VISIONS = (("typical", "Typical"), ("protan", "Protanopia"), ("deutan", "Deuteranopia"), ("tritan", "Tritanopia"), ("achromat", "Achromatopsia"))
+VISIONS = (
+    ("typical", "Typical"),
+    ("protan", "Protanopia"),
+    ("deutan", "Deuteranopia"),
+    ("tritan", "Tritanopia"),
+    ("achromat", "Achromatopsia"),
+)
 # Machado, Oliveira and Fernandes (2009) at full severity, on gamma-encoded sRGB
 _MACHADO = {
     "protan": ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216), (-0.003882, -0.048116, 1.051998)),
@@ -35,7 +42,12 @@ def value_collisions(items, least=0.06, skip=None):
     """(a, b, difference) for the pairs whose values are closer than `least`, closest first. `skip(a, b)` says which pairs
     are close on purpose: the steps of one ramp (here and below)."""
     vs = [value_of(o) for o in items]
-    out = [(a, b, abs(vs[a] - vs[b])) for a in range(len(vs)) for b in range(a + 1, len(vs)) if abs(vs[a] - vs[b]) < least - 1e-9 and not (skip and skip(a, b))]
+    out = [
+        (a, b, abs(vs[a] - vs[b]))
+        for a in range(len(vs))
+        for b in range(a + 1, len(vs))
+        if abs(vs[a] - vs[b]) < least - 1e-9 and not (skip and skip(a, b))
+    ]
     return sorted(out, key=lambda p: p[2])
 
 

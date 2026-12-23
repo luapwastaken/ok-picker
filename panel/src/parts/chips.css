@@ -1,11 +1,52 @@
 /* swatch rows (chips.tsx): equal cells across the row, a ring on the current colour */
-.chips { display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr)); gap: 3px; }
-.pswatch .chips { grid-template-columns: repeat(var(--n), minmax(0, 46px)); }
-.frame[data-compact] .pswatch { margin-top: 8px; }
-.chip { min-width: 0; height: 28px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--edge); position: relative; }
-.chip[data-on] { box-shadow: 0 0 0 2px var(--module), 0 0 0 3.5px var(--ink); z-index: 1; }
-.chip:active { transform: scale(.94); }
+.chips {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr));
+  gap: 3px;
+}
+.pswatch .chips {
+  grid-template-columns: repeat(var(--n), minmax(0, 46px));
+}
+.frame[data-compact] .pswatch {
+  margin-top: 8px;
+}
+.chip {
+  min-width: 0;
+  height: 28px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  position: relative;
+}
+.chip[data-on] {
+  box-shadow:
+    0 0 0 2px var(--module),
+    0 0 0 3.5px var(--ink);
+  z-index: 1;
+}
+.chip:active {
+  transform: scale(0.94);
+}
 /* the ramp's base, among its steps */
-.chip[data-mark]::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); }
-.phead { display: flex; align-items: center; gap: 8px; min-height: 22px; margin: 10px 0 4px; }
-.phead .plabel { flex: 1; min-width: 0; }
+.chip[data-mark]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.phead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  margin: 10px 0 4px;
+}
+.phead .plabel {
+  flex: 1;
+  min-width: 0;
+}

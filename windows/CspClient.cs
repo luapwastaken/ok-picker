@@ -275,9 +275,13 @@ namespace OkPicker
                           : Hls(Unit("HLSColorSubH") * 360, Unit("HLSColorSubL"), Unit("HLSColorSubS"));
             return new CspColor
             {
-                R = Rgb("CurrentColorRed"), G = Rgb("CurrentColorGreen"), B = Rgb("CurrentColorBlue"),
+                R = Rgb("CurrentColorRed"),
+                G = Rgb("CurrentColorGreen"),
+                B = Rgb("CurrentColorBlue"),
                 Index = (int)Num(c, "CurrentColorIndex"),
-                SubR = sub[0], SubG = sub[1], SubB = sub[2],
+                SubR = sub[0],
+                SubG = sub[1],
+                SubB = sub[2],
                 Transparent = Flag(s, "IsCurrentColorTransparent", false) || Flag(c, "IsCurrentColorTransparent", false),
                 CanSet = Flag(s, "CanExecuteSetterCommand", true) && Flag(c, "CanExecuteSetterCommand", true),
             };

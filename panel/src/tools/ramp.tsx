@@ -30,10 +30,41 @@ export function LightRow({ p, r }: { p: PartProps; r: RampDef }) {
   const { k } = colourToKelvin(r.light);
   return (
     <div className="picks" data-n="light">
-      <Pick label="Light" value={presetOf(r)?.label ?? 'Custom'} items={() => LIGHTS.map((l) => ({ label: l.label, strip: [cssColor(l.light), cssColor(l.shadow)], checked: presetOf(r)?.id === l.id, onSelect: () => set({ light: l.light, shadow: l.shadow }) }))} />
-      <Pick label="Lit" colour={r.light} items={() => [{ header: 'Light colour' }, ...sourceItems(p, (light) => set({ light }))]} />
-      <Pick label="Shade" colour={r.shadow} items={() => [{ header: 'Shadow colour' }, ...sourceItems(p, (shadow) => set({ shadow }))]} />
-      <div className="kelvin"><NumberField label="Temperature" hideLabel value={k} min={KELVIN.min} max={KELVIN.max} step={50} precision={0} unit="K" onChange={(v) => set({ light: kelvinToColour(v, r.light[0]) })} /></div>
+      <Pick
+        label="Light"
+        value={presetOf(r)?.label ?? 'Custom'}
+        items={() =>
+          LIGHTS.map((l) => ({
+            label: l.label,
+            strip: [cssColor(l.light), cssColor(l.shadow)],
+            checked: presetOf(r)?.id === l.id,
+            onSelect: () => set({ light: l.light, shadow: l.shadow }),
+          }))
+        }
+      />
+      <Pick
+        label="Lit"
+        colour={r.light}
+        items={() => [{ header: 'Light colour' }, ...sourceItems(p, (light) => set({ light }))]}
+      />
+      <Pick
+        label="Shade"
+        colour={r.shadow}
+        items={() => [{ header: 'Shadow colour' }, ...sourceItems(p, (shadow) => set({ shadow }))]}
+      />
+      <div className="kelvin">
+        <NumberField
+          label="Temperature"
+          hideLabel
+          value={k}
+          min={KELVIN.min}
+          max={KELVIN.max}
+          step={50}
+          precision={0}
+          unit="K"
+          onChange={(v) => set({ light: kelvinToColour(v, r.light[0]) })}
+        />
+      </div>
     </div>
   );
 }
@@ -47,9 +78,23 @@ export function RampTool(p: PartProps) {
   const stepMenu = (i: number, el: HTMLElement) => {
     const s = steps[i];
     openMenu(el, [
-      { label: 'Use as base', disabled: s.step === 0, onSelect: () => { set({ edits: {} }); rebase(p, r, s.oklch); } },
+      {
+        label: 'Use as base',
+        disabled: s.step === 0,
+        onSelect: () => {
+          set({ edits: {} });
+          rebase(p, r, s.oklch);
+        },
+      },
       { label: 'Set to current colour', onSelect: () => edit(r, s.step, p.value) },
-      { label: 'Reset step', disabled: !s.edited, onSelect: () => { const { [s.step]: _, ...edits } = r.edits; set({ edits }); } },
+      {
+        label: 'Reset step',
+        disabled: !s.edited,
+        onSelect: () => {
+          const { [s.step]: _, ...edits } = r.edits;
+          set({ edits });
+        },
+      },
     ]);
   };
   const keep = () => {
@@ -58,37 +103,125 @@ export function RampTool(p: PartProps) {
   };
   return (
     <div className="tool">
-      <Steps label="Ramp" p={p} chips={steps.map((s) => ({ oklch: s.oklch, label: s.step === 0 ? 'Base' : s.step < 0 ? `Light ${-s.step}` : `Shadow ${s.step}` }))} onPick={pick} onMenu={stepMenu} marks={(i) => steps[i].step === 0} />
+      <Steps
+        label="Ramp"
+        p={p}
+        chips={steps.map((s) => ({
+          oklch: s.oklch,
+          label: s.step === 0 ? 'Base' : s.step < 0 ? `Light ${-s.step}` : `Shadow ${s.step}`,
+        }))}
+        onPick={pick}
+        onMenu={stepMenu}
+        marks={(i) => steps[i].step === 0}
+      />
       <Bar>
-        <Btn on={open === 'curves'} onClick={() => toggle('curves')}>Curves</Btn>
-        <Btn on={open === 'same'} onClick={() => toggle('same')}>Same value</Btn>
+        <Btn on={open === 'curves'} onClick={() => toggle('curves')}>
+          Curves
+        </Btn>
+        <Btn on={open === 'same'} onClick={() => toggle('same')}>
+          Same value
+        </Btn>
         <span className="grow" />
         <Btn onClick={keep}>Add to palette</Btn>
       </Bar>
       {open === 'curves' && <Curves r={r} steps={steps} />}
-      {open === 'curves' && edited && <Bar><Btn onClick={() => set({ edits: {} })}>Reset edited steps</Btn></Bar>}
+      {open === 'curves' && edited && (
+        <Bar>
+          <Btn onClick={() => set({ edits: {} })}>Reset edited steps</Btn>
+        </Bar>
+      )}
       {open === 'same' && (
         <div className="alts">
           {sameValue(r).map((a) => (
-            <button key={a.hex} type="button" className="alt" aria-label={`Use ${a.hex}`} title={a.hex} onClick={() => rebase(p, r, a.base)}><Strip colours={a.steps.map((s) => s.oklch)} /></button>
+            <button
+              key={a.hex}
+              type="button"
+              className="alt"
+              aria-label={`Use ${a.hex}`}
+              title={a.hex}
+              onClick={() => rebase(p, r, a.base)}
+            >
+              <Strip colours={a.steps.map((s) => s.oklch)} />
+            </button>
           ))}
         </div>
       )}
       <div className="picks">
-        <Pick label="Base" value={r.follow ? 'Follows' : 'Pinned'} colour={r.base} width={220} items={(): MenuItem[] => [
-          { label: 'Follow current colour', checked: r.follow, onSelect: () => set(r.follow ? { follow: false, base: r.base } : { follow: true, edits: {} }) },
-          { header: 'Pin' },
-          ...sourceItems(p, (base) => set({ follow: false, base })),
-          'separator',
-          { label: 'Subject', submenu: SUBJECTS.map((s) => ({ label: s.label, swatch: cssColor(s.base), onSelect: () => rebase(p, r, s.base, { material: s.material, edits: {} }) })) },
-        ]} />
-        <Pick label="Material" value={MATERIALS.find((m) => m.id === r.material)!.label} items={() => MATERIALS.map((m) => ({ label: m.label, checked: m.id === r.material, onSelect: () => set({ material: m.id }) }))} />
-        <Pick label="Steps" value={String(r.steps)} width={90} items={() => [3, 4, 5, 6, 7, 8, 9].map((n) => ({ label: String(n), checked: n === r.steps, onSelect: () => set({ steps: n }) }))} />
+        <Pick
+          label="Base"
+          value={r.follow ? 'Follows' : 'Pinned'}
+          colour={r.base}
+          width={220}
+          items={(): MenuItem[] => [
+            {
+              label: 'Follow current colour',
+              checked: r.follow,
+              onSelect: () => set(r.follow ? { follow: false, base: r.base } : { follow: true, edits: {} }),
+            },
+            { header: 'Pin' },
+            ...sourceItems(p, (base) => set({ follow: false, base })),
+            'separator',
+            {
+              label: 'Subject',
+              submenu: SUBJECTS.map((s) => ({
+                label: s.label,
+                swatch: cssColor(s.base),
+                onSelect: () => rebase(p, r, s.base, { material: s.material, edits: {} }),
+              })),
+            },
+          ]}
+        />
+        <Pick
+          label="Material"
+          value={MATERIALS.find((m) => m.id === r.material)!.label}
+          items={() =>
+            MATERIALS.map((m) => ({
+              label: m.label,
+              checked: m.id === r.material,
+              onSelect: () => set({ material: m.id }),
+            }))
+          }
+        />
+        <Pick
+          label="Steps"
+          value={String(r.steps)}
+          width={90}
+          items={() =>
+            [3, 4, 5, 6, 7, 8, 9].map((n) => ({
+              label: String(n),
+              checked: n === r.steps,
+              onSelect: () => set({ steps: n }),
+            }))
+          }
+        />
       </div>
       <LightRow p={p} r={r} />
-      <Slide label="Push" value={Math.round(r.push * 100)} min={0} max={200} unit="%" onChange={(v) => set({ push: v / 100 })} />
-      <Slide label="Hue shift" value={Math.round(r.hueShift * 100)} min={-100} max={100} origin={0} unit="%" onChange={(v) => set({ hueShift: v / 100 })} />
-      <Slide label="Saturation" value={Math.round(r.sat * 100)} min={-100} max={100} origin={0} unit="%" onChange={(v) => set({ sat: v / 100 })} />
+      <Slide
+        label="Push"
+        value={Math.round(r.push * 100)}
+        min={0}
+        max={200}
+        unit="%"
+        onChange={(v) => set({ push: v / 100 })}
+      />
+      <Slide
+        label="Hue shift"
+        value={Math.round(r.hueShift * 100)}
+        min={-100}
+        max={100}
+        origin={0}
+        unit="%"
+        onChange={(v) => set({ hueShift: v / 100 })}
+      />
+      <Slide
+        label="Saturation"
+        value={Math.round(r.sat * 100)}
+        min={-100}
+        max={100}
+        origin={0}
+        unit="%"
+        onChange={(v) => set({ sat: v / 100 })}
+      />
     </div>
   );
 }
@@ -102,11 +235,23 @@ function edit(r: RampDef, step: number, c: Oklch) {
 // ── curves: lightness, chroma and hue through the steps; a point is dragged up or down ──────────
 
 type Channel = 0 | 1 | 2;
-const LINES: { ch: Channel; name: string; cls: string }[] = [{ ch: 0, name: 'Lightness', cls: 'cl' }, { ch: 1, name: 'Chroma', cls: 'cc' }, { ch: 2, name: 'Hue', cls: 'ch' }];
-const C_MAX = 0.4, H_SPAN = 60, PAD = 10;
+const LINES: { ch: Channel; name: string; cls: string }[] = [
+  { ch: 0, name: 'Lightness', cls: 'cl' },
+  { ch: 1, name: 'Chroma', cls: 'cc' },
+  { ch: 2, name: 'Hue', cls: 'ch' },
+];
+const C_MAX = 0.4,
+  H_SPAN = 60,
+  PAD = 10;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
-const unitOf = (ch: Channel, o: Oklch, base: Oklch) => (ch === 0 ? o[0] : ch === 1 ? o[1] / C_MAX : 0.5 + ((((((o[2] - base[2]) % 360) + 540) % 360) - 180) / (2 * H_SPAN)));
-const withUnit = (ch: Channel, o: Oklch, base: Oklch, u: number): Oklch => (ch === 0 ? [u, o[1], o[2]] : ch === 1 ? [o[0], u * C_MAX, o[2]] : [o[0], o[1], wrapHue(base[2] + (u - 0.5) * 2 * H_SPAN)]);
+const unitOf = (ch: Channel, o: Oklch, base: Oklch) =>
+  ch === 0 ? o[0] : ch === 1 ? o[1] / C_MAX : 0.5 + (((((o[2] - base[2]) % 360) + 540) % 360) - 180) / (2 * H_SPAN);
+const withUnit = (ch: Channel, o: Oklch, base: Oklch, u: number): Oklch =>
+  ch === 0
+    ? [u, o[1], o[2]]
+    : ch === 1
+      ? [o[0], u * C_MAX, o[2]]
+      : [o[0], o[1], wrapHue(base[2] + (u - 0.5) * 2 * H_SPAN)];
 
 function Curves({ r, steps }: { r: RampDef; steps: Step[] }) {
   const { ref, width } = useSize();
@@ -119,11 +264,19 @@ function Curves({ r, steps }: { r: RampDef; steps: Step[] }) {
     const d = drag.current;
     if (!d) return;
     const top = e.currentTarget.getBoundingClientRect().top;
-    edit(rampStore.get().follow ? r : rampStore.get(), d.step, withUnit(ch, d.start, d.base, clamp(1 - (e.clientY - top - PAD) / (H - 2 * PAD), 0, 1)));
+    edit(
+      rampStore.get().follow ? r : rampStore.get(),
+      d.step,
+      withUnit(ch, d.start, d.base, clamp(1 - (e.clientY - top - PAD) / (H - 2 * PAD), 0, 1)),
+    );
   };
   /** the whole column over a step takes the drag, so a finger needs no aim */
   const down = (e: PointerEvent<SVGSVGElement>) => {
-    const i = clamp(Math.floor(((e.clientX - e.currentTarget.getBoundingClientRect().left) / width) * steps.length), 0, steps.length - 1);
+    const i = clamp(
+      Math.floor(((e.clientX - e.currentTarget.getBoundingClientRect().left) / width) * steps.length),
+      0,
+      steps.length - 1,
+    );
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { step: steps[i].step, start: steps[i].oklch, base: r.base };
     move(e);
@@ -131,13 +284,46 @@ function Curves({ r, steps }: { r: RampDef; steps: Step[] }) {
   return (
     <div className="curves">
       <div className="gswitch" role="radiogroup" aria-label="Curve">
-        {LINES.map((l) => <button key={l.ch} type="button" role="radio" aria-checked={ch === l.ch} onClick={() => setCh(l.ch)}><i className={l.cls} />{l.name}</button>)}
+        {LINES.map((l) => (
+          <button key={l.ch} type="button" role="radio" aria-checked={ch === l.ch} onClick={() => setCh(l.ch)}>
+            <i className={l.cls} />
+            {l.name}
+          </button>
+        ))}
       </div>
       <div ref={ref}>
-        <svg width={width} height={H} role="group" aria-label="Ramp curves" onPointerDown={down} onPointerMove={move} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)}>
-          {[0, 0.5, 1].map((u) => <line key={u} className="grid" x1={0} x2={width} y1={y(u)} y2={y(u)} />)}
-          {LINES.map((l) => <polyline key={l.ch} className={l.cls} data-on={l.ch === ch || undefined} points={steps.map((s, i) => `${x(i)},${y(unitOf(l.ch, s.oklch, r.base))}`).join(' ')} />)}
-          {steps.map((s, i) => <circle key={s.step} data-step={s.step} data-edited={s.edited || undefined} cx={x(i)} cy={y(unitOf(ch, s.oklch, r.base))} r={5} style={{ fill: cssColor(s.oklch) }} />)}
+        <svg
+          width={width}
+          height={H}
+          role="group"
+          aria-label="Ramp curves"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+        >
+          {[0, 0.5, 1].map((u) => (
+            <line key={u} className="grid" x1={0} x2={width} y1={y(u)} y2={y(u)} />
+          ))}
+          {LINES.map((l) => (
+            <polyline
+              key={l.ch}
+              className={l.cls}
+              data-on={l.ch === ch || undefined}
+              points={steps.map((s, i) => `${x(i)},${y(unitOf(l.ch, s.oklch, r.base))}`).join(' ')}
+            />
+          ))}
+          {steps.map((s, i) => (
+            <circle
+              key={s.step}
+              data-step={s.step}
+              data-edited={s.edited || undefined}
+              cx={x(i)}
+              cy={y(unitOf(ch, s.oklch, r.base))}
+              r={5}
+              style={{ fill: cssColor(s.oklch) }}
+            />
+          ))}
         </svg>
       </div>
     </div>

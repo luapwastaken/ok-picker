@@ -1,0 +1,5 @@
+{
+  "printWidth": 120,
+  "singleQuote": true,
+  "ignorePatterns": ["design-tools/**", "**/*.md", "**/*.html", "**/*.yml", "**/*.json", "android/gradle/**"]
+}

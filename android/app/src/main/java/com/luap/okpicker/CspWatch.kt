@@ -40,15 +40,18 @@ class CspWatch(private val context: Context, private val onChange: (Boolean) -> 
             }
         }
         val f = resumed.isNotEmpty()
-        if (f != front) { front = f; onChange(f) }
+        if (f != front) {
+            front = f
+            onChange(f)
+        }
         main.postDelayed(::tick, 700)
     }
 
     companion object {
         const val CSP = "jp.co.celsys.clipstudiopaint.googleplay"
 
-        fun allowed(context: Context): Boolean =
-            context.getSystemService(AppOpsManager::class.java)
-                .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
+        fun allowed(context: Context): Boolean = context.getSystemService(AppOpsManager::class.java)
+            .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) ==
+            AppOpsManager.MODE_ALLOWED
     }
 }

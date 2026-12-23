@@ -3,6 +3,7 @@ own steps laid over its pixels (Design Tools' renderer/tools/illustration/layers
 
 A cell is what some pixels have in common: (how much of it each part covers, the part with the most, and how much the
 shadow, light and rim shapes cover)."""
+
 from .layers import composite8, hex_rgb
 from .okcolor import js_round
 
@@ -36,7 +37,12 @@ def default_parts(flats):
 
 def paint_flats(cells, flats):
     """An 8-bit colour for each cell. `flats` is the colour of each part, in the order of PARTS."""
-    return [flats[c[1]] if c[0][c[1]] == 1 else tuple(js_round(sum(k * f[ch] for k, f in zip(c[0], flats))) for ch in range(3)) for c in cells]
+    return [
+        flats[c[1]]
+        if c[0][c[1]] == 1
+        else tuple(js_round(sum(k * f[ch] for k, f in zip(c[0], flats))) for ch in range(3))
+        for c in cells
+    ]
 
 
 def paint_layers(cells, flats, rows, cast=(), second=None, space="srgb"):
@@ -44,7 +50,14 @@ def paint_layers(cells, flats, rows, cast=(), second=None, space="srgb"):
     their place in PARTS; `second`: those the second Shadow is clipped to."""
     by = {r.key: r for r in rows}
     chars = [i for i in range(len(PARTS)) if i not in cast]
-    steps = [("cast", 2, cast), ("shadow", 2, chars), ("shadow2", 2, second or ()), ("light", 3, chars), ("mood", None, None), ("rim", 4, None)]
+    steps = [
+        ("cast", 2, cast),
+        ("shadow", 2, chars),
+        ("shadow2", 2, second or ()),
+        ("light", 3, chars),
+        ("mood", None, None),
+        ("rim", 4, None),
+    ]
     steps = [(hex_rgb(by[k].hex), by[k].mode, by[k].pct, mask, clip) for k, mask, clip in steps if k in by and by[k].on]
     out = []
     for cell, px in zip(cells, paint_flats(cells, flats)):

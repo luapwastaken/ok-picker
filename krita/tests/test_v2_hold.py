@@ -1,4 +1,5 @@
 """The value lock's moves against Design Tools' hold.ts, and the picker state's behaviour."""
+
 import unittest
 
 from fx import Misses, rows, section
@@ -56,7 +57,13 @@ class StateTests(unittest.TestCase):
     def test_value_is_held_through_a_hue_sweep_in_every_model(self):
         o = (0.6, 0.12, 40.0)
         want = value.value_of(o)
-        for model, i, xs in (("hsb", 0, range(0, 360, 15)), ("hsl", 0, range(0, 360, 15)), ("oklch", 2, range(0, 360, 15)), ("rgb", 0, range(0, 255, 20)), ("cmyk", 0, range(0, 100, 10))):
+        for model, i, xs in (
+            ("hsb", 0, range(0, 360, 15)),
+            ("hsl", 0, range(0, 360, 15)),
+            ("oklch", 2, range(0, 360, 15)),
+            ("rgb", 0, range(0, 255, 20)),
+            ("cmyk", 0, range(0, 100, 10)),
+        ):
             st = self.locked(o)
             for x in xs:
                 new = st.set_channel(model, i, x)
@@ -66,7 +73,11 @@ class StateTests(unittest.TestCase):
     def test_saturation_and_chroma_drags_hold_the_value(self):
         o = (0.55, 0.1, 250.0)
         want = value.value_of(o)
-        for model, i, xs in (("hsb", 1, range(0, 101, 10)), ("hsl", 1, range(0, 101, 10)), ("oklch", 1, [x / 100 for x in range(0, 40, 4)])):
+        for model, i, xs in (
+            ("hsb", 1, range(0, 101, 10)),
+            ("hsl", 1, range(0, 101, 10)),
+            ("oklch", 1, [x / 100 for x in range(0, 40, 4)]),
+        ):
             st = self.locked(o)
             for x in xs:
                 self.assertAlmostEqual(value.value_of(st.set_channel(model, i, x)), want, delta=4e-3, msg=(model, x))

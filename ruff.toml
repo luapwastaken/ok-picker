@@ -1,0 +1,10 @@
+# The Python of the Krita version. Krita ships its own Python, so nothing newer than 3.8 is used.
+line-length = 120
+target-version = "py38"
+# written by krita/tests/make_fixtures.mjs
+extend-exclude = ["krita/ok_picker/namelist.py", "krita/ok_picker/inklist.py"]
+
+[lint]
+select = ["E", "F", "W", "B", "SIM", "C4", "C901"]
+# E501: the formatter breaks what it can. E731, E741: short maths names are the ones of the formulas
+ignore = ["E731", "E741"]

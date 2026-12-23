@@ -79,7 +79,9 @@ class KritaIoTests(unittest.TestCase):
         view = FakeView()
         self.assertTrue(kritaio.write_foreground(view, (65535, 0, 100)))
         color = view.color
-        self.assertEqual((color.colorModel(), color.colorDepth(), color.colorProfile()), ("RGBA", "U16", kritaio.PROFILE))
+        self.assertEqual(
+            (color.colorModel(), color.colorDepth(), color.colorProfile()), ("RGBA", "U16", kritaio.PROFILE)
+        )
         # native order is B G R A; the truncating setter lands on the written values
         self.assertEqual(color._native, [100, 0, 65535, 65535])
 

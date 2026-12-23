@@ -1,5 +1,6 @@
 """The OK Picker docker: Krita's own widgets and the picker's drawing surfaces, and the Krita connection. What an edit
 means is in session.py (and hold.py under it); the colour calls into Krita are in kritaio.py."""
+
 from krita import DockWidget, Krita
 
 from . import areas, artcache, kritaio, layout, planes, registry
@@ -93,7 +94,9 @@ class ChannelRow:
 
     def _drag(self, frac, alt):
         ch = self.channel
-        v = layout.track_value(frac, ch.span[0], ch.span[1], ch.step, ch.precision, ch.lo, ch.hi, ch.snap, self.track.bar().width(), alt)
+        v = layout.track_value(
+            frac, ch.span[0], ch.span[1], ch.step, ch.precision, ch.lo, ch.hi, ch.snap, self.track.bar().width(), alt
+        )
         if v != ch.value:
             self.docker._edit(lambda s: s.set_channel(self.model, self.index, v))
 
@@ -193,7 +196,13 @@ class Docker(DockWidget):
             b.setText(label)
             b.setCheckable(True)
             b.setSizePolicy(QSizePolicy.Policy.Expanding, small)
-            b.setToolTip({"lc": "Lightness by chroma, at the hue", "ch": "Chroma by hue, at the lightness", "hl": "Hue by lightness, at the chroma"}[pid])
+            b.setToolTip(
+                {
+                    "lc": "Lightness by chroma, at the hue",
+                    "ch": "Chroma by hue, at the lightness",
+                    "hl": "Hue by lightness, at the chroma",
+                }[pid]
+            )
             b.clicked.connect(lambda _c=False, x=pid: self._on_plane(x))
             pgroup.addButton(b)
             row.addWidget(b, 1)
@@ -205,7 +214,9 @@ class Docker(DockWidget):
         self.area = Surface()
         self.area.on_begin, self.area.on_end = s.begin, self._end
         self.area.on_move = lambda u, w: self._edit(lambda x: x.area_move(self._kind(), u, w))
-        self.area.on_key = lambda dx, dy, big: self._key(lambda x: x.area_key(self._kind(), dx * (10 if big else 1), dy * (10 if big else 1)))
+        self.area.on_key = lambda dx, dy, big: self._key(
+            lambda x: x.area_key(self._kind(), dx * (10 if big else 1), dy * (10 if big else 1))
+        )
         self.area.on_resize = self._update_area
         v.addWidget(self.area)
         self.bar = TrackBar()
@@ -220,7 +231,9 @@ class Docker(DockWidget):
         self.wheel.on_begin, self.wheel.on_end = s.begin, self._end
         self.wheel.on_hue = lambda h: self._edit(lambda x: x.ring_set(areas.area_kind(x.model, True), h))
         self.wheel.on_area = lambda u, w: self._edit(lambda x: x.area_move(areas.area_kind(x.model, True), u, w))
-        self.wheel.on_key = lambda dx, dy, big: self._key(lambda x: x.area_key(areas.area_kind(x.model, True), dx * (10 if big else 1), dy * (10 if big else 1)))
+        self.wheel.on_key = lambda dx, dy, big: self._key(
+            lambda x: x.area_key(areas.area_kind(x.model, True), dx * (10 if big else 1), dy * (10 if big else 1))
+        )
         self.wheel.on_resize = self._update_wheel
         v.addWidget(self.wheel)
 
@@ -397,6 +410,7 @@ class Docker(DockWidget):
 
     def show_sheet(self):
         """The parts sheet in the picker's place, until Done."""
+
         def done():
             sheet, self.sheet = self.sheet, None
             sheet.hide()
@@ -428,7 +442,9 @@ class Docker(DockWidget):
                 self._view = view
                 signal.connect(self._on_krita_color)
                 self._status("", usable=True)
-                self.session.adopt(kritaio.read_foreground(view))  # a new view has its own colour; reading it is not picking
+                self.session.adopt(
+                    kritaio.read_foreground(view)
+                )  # a new view has its own colour; reading it is not picking
         self.refresh()
 
     def _disconnect(self):
@@ -534,7 +550,9 @@ class Docker(DockWidget):
 
     def _bar_drag(self, frac, alt):
         ch = self.bar_channel
-        v = layout.track_value(frac, ch.span[0], ch.span[1], ch.step, ch.precision, ch.lo, ch.hi, ch.snap, self.bar.bar().width(), alt)
+        v = layout.track_value(
+            frac, ch.span[0], ch.span[1], ch.step, ch.precision, ch.lo, ch.hi, ch.snap, self.bar.bar().width(), alt
+        )
         if v != ch.value:
             self._edit(lambda s: s.set_channel(*self._bar_target(), v))
 
@@ -600,7 +618,15 @@ class Docker(DockWidget):
         rows = ("area" if sl else "sliders") in on and not ok  # the Sliders style is the area's own sliders
         for pid, w in self.parts.items():
             w.setVisible(rows if pid == "sliders" else pid in on and not (sl and pid in ("area", "numbers")))
-        for w, shown in ((self.area, sq), (self.bar, sq), (self.wheel, wh), (self.nums, sq or wh), (self.plane, ok), (self.caption, ok), (self.oklch, ok)):
+        for w, shown in (
+            (self.area, sq),
+            (self.bar, sq),
+            (self.wheel, wh),
+            (self.nums, sq or wh),
+            (self.plane, ok),
+            (self.caption, ok),
+            (self.oklch, ok),
+        ):
             w.setVisible(shown)
         if "area" not in on:
             pass
@@ -662,7 +688,9 @@ class Docker(DockWidget):
         info = s.area_info()
         r = self.area.art_rect()
         gw, gh = layout.grid_dims(r.width(), r.height())
-        art = self.arts.get(artcache.area_key(info.kind, info.ref, gw, gh), lambda: artcache.build_area(info.kind, info.ref, gw, gh))
+        art = self.arts.get(
+            artcache.area_key(info.kind, info.ref, gw, gh), lambda: artcache.build_area(info.kind, info.ref, gw, gh)
+        )
         self.area.setToolTip(info.name)
         self.area.set_scene(art, info.u, info.v, info.line)
         ch = info.bar
@@ -677,7 +705,9 @@ class Docker(DockWidget):
         geo, _ox, _oy = self.wheel.geometry_box()
         sq = geo["square"]
         gw, gh = layout.grid_dims(sq, sq)
-        art = self.arts.get(artcache.area_key(info.kind, info.ref, gw, gh), lambda: artcache.build_area(info.kind, info.ref, gw, gh))
+        art = self.arts.get(
+            artcache.area_key(info.kind, info.ref, gw, gh), lambda: artcache.build_area(info.kind, info.ref, gw, gh)
+        )
         self.wheel.setToolTip(info.name)
         self.wheel.set_scene(art, info.u, info.v, info.ring, info.line, hue_locked=s.state.hue_lock)
 
@@ -695,7 +725,11 @@ class Docker(DockWidget):
         cross = "v" if info.carrier else "both"
         self.plane.set_scene(art, info.u, info.v, info.line, info.empty_text if art.empty else "", cross, ticks, ys)
         self.plane.setToolTip(info.caption)
-        legend = "Solid line: sRGB edge. Dashed: P3 edge." if not (info.pid == "ch" and s.state.on()) else "Solid line: sRGB edge."
+        legend = (
+            "Solid line: sRGB edge. Dashed: P3 edge."
+            if not (info.pid == "ch" and s.state.on())
+            else "Solid line: sRGB edge."
+        )
         self.caption.setText(info.caption + ("\n" + legend))
 
 

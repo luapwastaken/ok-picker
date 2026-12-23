@@ -18,7 +18,15 @@ import { PickerWheel } from 'dt:renderer/ui/PickerWheel.tsx';
 import { PickerNumbers, PickerSliders } from 'dt:renderer/ui/PickerNumbers.tsx';
 import { Gamut, PickerOklch, SrgbFix } from 'dt:renderer/ui/PickerOklch.tsx';
 import { HUE_HELD, PickerHold, VALUE_HELD } from 'dt:renderer/ui/PickerHold.tsx';
-import { PickerStyles, toggleHueLock, toggleValueLock, useHueLock, useValueLock, usePickerModel, usePickerStyle } from 'dt:renderer/ui/PickerStyles.tsx';
+import {
+  PickerStyles,
+  toggleHueLock,
+  toggleValueLock,
+  useHueLock,
+  useValueLock,
+  usePickerModel,
+  usePickerStyle,
+} from 'dt:renderer/ui/PickerStyles.tsx';
 import { NumberField } from 'dt:renderer/ui/NumberField.tsx';
 import { CopyAs, copyColour, useCopyFormat } from 'dt:renderer/ui/CopyAs.tsx';
 import { menu } from 'dt:renderer/ui/menu.ts';
@@ -35,14 +43,25 @@ const WARN = 'Outside sRGB: shown clipped, and kept until you change it. ' + `${
 const HOLD_VALUE = "Keeps this colour's value (its grey, Rec. 709) while hue and chroma move. Applies to every picker.";
 const HOLD_HUE = 'Keeps the hue while you drag.';
 
-const useSrgbOf = (p: PartProps) => () => { p.g.onBegin(); p.onChange(toSrgbGamut(p.value)); };
+const useSrgbOf = (p: PartProps) => () => {
+  p.g.onBegin();
+  p.onChange(toSrgbGamut(p.value));
+};
 
 /** a model's channels as track rows: bare tracks with their letter (Compact), or tracks with their fields (Full) */
 function ChannelRows({ p, model, bare }: { p: PartProps; model: PickerModel; bare: boolean }) {
   const hueHeld = useHueLock();
   const list = p.colour.channels(model);
-  const locked = (ch: (typeof list)[number]) => (ch.carrier ? VALUE_HELD : hueHeld && ch.label === 'H' ? HUE_HELD : undefined);
-  if (!bare) return <div className={s.chans}>{list.map((ch) => <PickerChannel key={ch.label} {...channelProps(ch)} locked={locked(ch)} {...p.g} />)}</div>;
+  const locked = (ch: (typeof list)[number]) =>
+    ch.carrier ? VALUE_HELD : hueHeld && ch.label === 'H' ? HUE_HELD : undefined;
+  if (!bare)
+    return (
+      <div className={s.chans}>
+        {list.map((ch) => (
+          <PickerChannel key={ch.label} {...channelProps(ch)} locked={locked(ch)} {...p.g} />
+        ))}
+      </div>
+    );
   return (
     <div className="cchans">
       {list.map((ch) => (
@@ -56,7 +75,11 @@ function ChannelRows({ p, model, bare }: { p: PartProps; model: PickerModel; bar
 }
 
 export function StylesPart() {
-  return <div className={s.top}><PickerStyles /></div>;
+  return (
+    <div className={s.top}>
+      <PickerStyles />
+    </div>
+  );
 }
 
 /** the active style's main control: the square or wheel, the sliders, or the OKLCH plane */
@@ -70,7 +93,12 @@ export function AreaPart(p: PartProps) {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el || style !== 'wheel') return;
-    const ro = new ResizeObserver(() => el.style.setProperty('--pwheel', `${Math.max(p.layout === 'docked' ? 90 : 150, Math.min(el.clientWidth, el.clientHeight))}px`));
+    const ro = new ResizeObserver(() =>
+      el.style.setProperty(
+        '--pwheel',
+        `${Math.max(p.layout === 'docked' ? 90 : 150, Math.min(el.clientWidth, el.clientHeight))}px`,
+      ),
+    );
     ro.observe(el);
     return () => ro.disconnect();
   }, [style, p.layout]);
@@ -83,7 +111,14 @@ export function AreaPart(p: PartProps) {
           {style === 'sliders' && <ChannelRows p={p} model={model} bare />}
           {style === 'oklch' && (
             <>
-              <PickerPlane value={value} target={colour.target} chroma={colour.chroma} onSlide={colour.slide} {...g} onChange={colour.retarget} />
+              <PickerPlane
+                value={value}
+                target={colour.target}
+                chroma={colour.chroma}
+                onSlide={colour.slide}
+                {...g}
+                onChange={colour.retarget}
+              />
               <ChannelRows p={p} model="oklch" bare />
             </>
           )}
@@ -95,8 +130,24 @@ export function AreaPart(p: PartProps) {
     <div className="parea" data-style={style} ref={box}>
       {style === 'square' && <PickerSquare area={colour.area(model)} {...g} />}
       {style === 'wheel' && <PickerWheel area={colour.area(model, true)} {...g} />}
-      {style === 'sliders' && (p.layout === 'docked' ? <ChannelRows p={p} model={model} bare /> : <PickerSliders model={model} channels={colour.channels(model)} {...g} />)}
-      {style === 'oklch' && <PickerOklch value={value} channels={colour.channels('oklch')} target={colour.target} chroma={colour.chroma} onSlide={colour.slide} onMax={colour.max} {...g} onChange={colour.retarget} />}
+      {style === 'sliders' &&
+        (p.layout === 'docked' ? (
+          <ChannelRows p={p} model={model} bare />
+        ) : (
+          <PickerSliders model={model} channels={colour.channels(model)} {...g} />
+        ))}
+      {style === 'oklch' && (
+        <PickerOklch
+          value={value}
+          channels={colour.channels('oklch')}
+          target={colour.target}
+          chroma={colour.chroma}
+          onSlide={colour.slide}
+          onMax={colour.max}
+          {...g}
+          onChange={colour.retarget}
+        />
+      )}
       {style === 'oklch' && <Gamut value={value} target={colour.target} onUse={useSrgbOf(p)} />}
       {style === 'sliders' && model === 'cmyk' && <p className={s.note}>≈ Estimate from sRGB, no ICC profile</p>}
     </div>
@@ -111,7 +162,11 @@ export function NumbersPart(p: PartProps) {
   return (
     <>
       <PickerNumbers model={model} channels={p.colour.channels(model)} {...p.g} />
-      {model === 'cmyk' && <p className={s.note}>≈ Estimate from sRGB, no ICC profile. Four inks have no flat plane, so the area stays saturation by brightness</p>}
+      {model === 'cmyk' && (
+        <p className={s.note}>
+          ≈ Estimate from sRGB, no ICC profile. Four inks have no flat plane, so the area stays saturation by brightness
+        </p>
+      )}
     </>
   );
 }
@@ -138,13 +193,25 @@ export function HoldsPart(p: PartProps) {
   const matchBtn = useRef<HTMLButtonElement>(null);
   const { colour, value } = p;
   if (p.layout === 'full') return <PickerHold value={value} colour={colour} match={p.match} {...p.g} />;
-  const setValue = (t: number) => { colour.begin(); colour.setValue(t); };
+  const setValue = (t: number) => {
+    colour.begin();
+    colour.setValue(t);
+  };
   const openMatch = () => {
     const el = matchBtn.current!;
-    menu.open(el.getBoundingClientRect(), [
-      { header: 'Match the value of' },
-      ...p.match!.map((m) => ({ label: m.name, swatch: cssColor(m.oklch), hint: (valueOf(m.oklch) * 100).toFixed(1), onSelect: () => setValue(valueOf(m.oklch)) })),
-    ], { owner: el, width: 260 });
+    menu.open(
+      el.getBoundingClientRect(),
+      [
+        { header: 'Match the value of' },
+        ...p.match!.map((m) => ({
+          label: m.name,
+          swatch: cssColor(m.oklch),
+          hint: (valueOf(m.oklch) * 100).toFixed(1),
+          onSelect: () => setValue(valueOf(m.oklch)),
+        })),
+      ],
+      { owner: el, width: 260 },
+    );
   };
   const dropper = async () => {
     const got = await pickFromScreen();
@@ -153,20 +220,47 @@ export function HoldsPart(p: PartProps) {
   return (
     <div className="chold" role="group" aria-label="Hold">
       <div className="chold1">
-        <Tooltip content={HOLD_VALUE}><button type="button" className="cbtn" aria-label="Hold value" aria-pressed={valueHeld} onClick={toggleValueLock}>V</button></Tooltip>
-        <Tooltip content={HOLD_HUE}><button type="button" className="cbtn" aria-label="Hold hue" aria-pressed={hueHeld} onClick={toggleHueLock}>H</button></Tooltip>
+        <Tooltip content={HOLD_VALUE}>
+          <button
+            type="button"
+            className="cbtn"
+            aria-label="Hold value"
+            aria-pressed={valueHeld}
+            onClick={toggleValueLock}
+          >
+            V
+          </button>
+        </Tooltip>
+        <Tooltip content={HOLD_HUE}>
+          <button type="button" className="cbtn" aria-label="Hold hue" aria-pressed={hueHeld} onClick={toggleHueLock}>
+            H
+          </button>
+        </Tooltip>
         {p.match && p.match.length > 0 && (
           <Tooltip content="Match the value of another colour">
-            <button ref={matchBtn} type="button" className="cbtn" aria-label="Match value" onClick={openMatch}><Equals size={ICON} /></button>
+            <button ref={matchBtn} type="button" className="cbtn" aria-label="Match value" onClick={openMatch}>
+              <Equals size={ICON} />
+            </button>
           </Tooltip>
         )}
         <Tooltip content={`Eyedropper: ${tap} a colour on the canvas`}>
-          <button type="button" className="cbtn" aria-label="Eyedropper" onClick={() => void dropper()}><Eyedropper size={ICON} /></button>
+          <button type="button" className="cbtn" aria-label="Eyedropper" onClick={() => void dropper()}>
+            <Eyedropper size={ICON} />
+          </button>
         </Tooltip>
       </div>
       <Tooltip content="Rec. 709 luma: the grey a greyscale view shows. L and C change while this is held.">
         <span className="cvalue">
-          <NumberField label="Value" value={roundTo((colour.target ?? valueOf(value)) * 100, 1)} min={0} max={100} step={0.5} precision={1} onBegin={colour.begin} onChange={(x) => colour.setValue(x / 100)} />
+          <NumberField
+            label="Value"
+            value={roundTo((colour.target ?? valueOf(value)) * 100, 1)}
+            min={0}
+            max={100}
+            step={0.5}
+            precision={1}
+            onBegin={colour.begin}
+            onChange={(x) => colour.setValue(x / 100)}
+          />
         </span>
       </Tooltip>
       {valueHeld && colour.target === null && <span className="cnote">Nothing to hold at black or white</span>}
@@ -181,7 +275,13 @@ function Previous({ p }: { p: PartProps }) {
   if (!prev) return null;
   return (
     <Tooltip content={`Previous colour: ${tap} to go back`}>
-      <button type="button" className="prev" aria-label={`Previous colour ${prev}`} style={{ background: prev }} onClick={() => p.set(hexToOklch(prev))}>
+      <button
+        type="button"
+        className="prev"
+        aria-label={`Previous colour ${prev}`}
+        style={{ background: prev }}
+        onClick={() => p.set(hexToOklch(prev))}
+      >
         <ArrowCounterClockwise size={12} weight="bold" />
       </button>
     </Tooltip>
@@ -203,11 +303,18 @@ export function HexPart(p: PartProps) {
           <HexField value={value} steered onBegin={p.g.onBegin} onChange={p.onChange} />
           {outside && (
             <Tooltip content={WARN}>
-              <button type="button" className="cwarn" aria-label={WARN} onClick={useSrgb}><Warning size={ICON} weight="fill" /></button>
+              <button type="button" className="cwarn" aria-label={WARN} onClick={useSrgb}>
+                <Warning size={ICON} weight="fill" />
+              </button>
             </Tooltip>
           )}
         </div>
-        <IconButton icon="content_copy" size="sm" label={`Copy ${COPY_FORMATS.find((f) => f.id === format)!.label}`} onClick={() => void copyColour(value)} />
+        <IconButton
+          icon="content_copy"
+          size="sm"
+          label={`Copy ${COPY_FORMATS.find((f) => f.id === format)!.label}`}
+          onClick={() => void copyColour(value)}
+        />
       </div>
     );
   }
@@ -221,16 +328,26 @@ export function HexPart(p: PartProps) {
         <Previous p={p} />
         <HexField value={value} steered className={s.hex} onBegin={p.g.onBegin} onChange={p.onChange} />
         <IconButton icon="colorize" label="Eyedropper" onClick={() => void pick()} />
-        <span className="copywide"><CopyAs value={value} /></span>
-        <span className="copynarrow"><IconButton icon="content_copy" label={`Copy ${COPY_FORMATS.find((f) => f.id === format)!.label}`} onClick={() => void copyColour(value)} /></span>
+        <span className="copywide">
+          <CopyAs value={value} />
+        </span>
+        <span className="copynarrow">
+          <IconButton
+            icon="content_copy"
+            label={`Copy ${COPY_FORMATS.find((f) => f.id === format)!.label}`}
+            onClick={() => void copyColour(value)}
+          />
+        </span>
       </div>
       {style !== 'oklch' && outside && (
         <>
-          <p className={s.outside}><Icon name="warning" size={14} />Outside sRGB: shown clipped, and kept until you change it</p>
+          <p className={s.outside}>
+            <Icon name="warning" size={14} />
+            Outside sRGB: shown clipped, and kept until you change it
+          </p>
           <SrgbFix value={value} onUse={useSrgb} />
         </>
       )}
     </>
   );
 }
-

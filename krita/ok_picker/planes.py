@@ -9,6 +9,7 @@ plus the sRGB and P3 gamut edges as polylines in pixel units, and `empty`. Draw 
 
 Positions are (u, v), each 0..1 from the left and from the BOTTOM of the plane.
 """
+
 import functools
 import math
 
@@ -52,6 +53,7 @@ class PlaneArt:
 
 
 # ── geometry ──
+
 
 def plane_hue(h):
     """The hue the plane is drawn at: the H field's 0.1 steps."""
@@ -129,6 +131,7 @@ def fixed_text(pid, o):
 
 # ── pixels ──
 
+
 def _clamped8(x):
     """A Uint8ClampedArray store: clamp to 0..255, round half to even."""
     return 0 if x <= 0 else 255 if x >= 255 else round(x)
@@ -153,7 +156,9 @@ def _column_runs(ys):
 
 
 def _row_run(edge, w, axis):
-    return [[(0.0, 0.0)] + [(_px1(c / axis * w), _px1(y + 0.5)) for y, c in enumerate(edge)] + [(0.0, float(len(edge)))]]
+    return [
+        [(0.0, 0.0)] + [(_px1(c / axis * w), _px1(y + 0.5)) for y, c in enumerate(edge)] + [(0.0, float(len(edge)))]
+    ]
 
 
 def gamut_edges(h, rows):
@@ -207,7 +212,9 @@ def ch_art(l, w, rows):
                 break
             _put(px, (y * w + x) * 4, fast.lrgb(l, c * ca, c * sa), 255 if c <= s[x] else DIM)
     return PlaneArt(
-        w, rows, px,
+        w,
+        rows,
+        px,
         _column_runs([(1 - c / CMAX) * rows for c in s]),
         _column_runs([(1 - c / CMAX) * rows for c in p]),
         empty,
@@ -236,7 +243,9 @@ def hl_art(c, w, rows):
                 if s_top[x] is None:
                     s_top[x] = y
                 s_bot[x] = y + 1
-    return PlaneArt(w, rows, px, _column_runs(s_top) + _column_runs(s_bot), _column_runs(p_top) + _column_runs(p_bot), empty)
+    return PlaneArt(
+        w, rows, px, _column_runs(s_top) + _column_runs(s_bot), _column_runs(p_top) + _column_runs(p_bot), empty
+    )
 
 
 def _hold_curve(target, ca, sa):
@@ -305,6 +314,7 @@ def plane_art(pid, fixed_value, w, rows, axis=None, target=None):
 
 # ── the iso-value lines drawn over the L by C and H by L planes ──
 
+
 def lc_contour(target, hue, w, rows, axis):
     """The value lock's line over the L by C plane: from the grey axis out to the most chroma sRGB has at this
     value, 49 points in pixel units."""
@@ -323,6 +333,7 @@ def hl_contour(target, c, w, rows):
 
 
 # ── the L and H strips: colours where sRGB has them, clear where it doesn't ──
+
 
 class StripArt:
     """One row of RGBA (`w` px); `ends` are 0..1 along the strip where a run of sRGB colours begins or ends;

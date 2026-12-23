@@ -1,11 +1,25 @@
 """The pictures of Light and Layers: the ball in its zones, the object as it is lit, and the still life in the drawing's
 flats. The numbers are in zones.py, lit.py and still.py; here they become images, and a press on one takes its colour."""
+
 import array
 
 from . import layers, lit, still, zones
 from .models import hex_to_oklch
 from .okcolor import js_round
-from .qt import QColor, QImage, QPainter, QPainterPath, QPointF, QPolygonF, QRectF, QSize, QSizePolicy, Qt, QWidget, event_pos
+from .qt import (
+    QColor,
+    QImage,
+    QPainter,
+    QPainterPath,
+    QPointF,
+    QPolygonF,
+    QRectF,
+    QSize,
+    QSizePolicy,
+    Qt,
+    QWidget,
+    event_pos,
+)
 from .space import clamp
 from .toolkit import _policy
 
@@ -45,7 +59,9 @@ class Picture(QWidget):
         if e.button() != Qt.MouseButton.LeftButton or self.image is None or not r.contains(pos):
             return None
         w, h = self.image.width(), self.image.height()
-        return int(clamp((pos.x() - r.left()) / r.width() * w, 0, w - 1)), int(clamp((pos.y() - r.top()) / r.height() * h, 0, h - 1))
+        return int(clamp((pos.x() - r.left()) / r.width() * w, 0, w - 1)), int(
+            clamp((pos.y() - r.top()) / r.height() * h, 0, h - 1)
+        )
 
     def paintEvent(self, _event):
         if self.image is None:
@@ -100,7 +116,13 @@ class ObjectPicture(Picture):
         self.want = want = (shape, fold, banded, fin, azimuth, elevation, tuple(steps), material, tuple(light))
         if self.shown != (want, True):
             self._coarse()
-            self.jobs.run("object", want, lambda: self._steps(want, self.FINE.get(shape, 200)), lambda px: self._show(want, px, True), 200)
+            self.jobs.run(
+                "object",
+                want,
+                lambda: self._steps(want, self.FINE.get(shape, 200)),
+                lambda px: self._show(want, px, True),
+                200,
+            )
 
     def _coarse(self):
         want = self.want
@@ -124,7 +146,10 @@ class ObjectPicture(Picture):
     def _show(self, want, px, fine):
         if fine or self.shown != (want, True):
             self.pixels, size = bytes(px[0]), px[1]  # the image reads these bytes: they stay as long as it does
-            self.image, self.shown = QImage(self.pixels, size, size, size * 4, QImage.Format.Format_RGBA8888), (want, fine)
+            self.image, self.shown = (
+                QImage(self.pixels, size, size, size * 4, QImage.Format.Format_RGBA8888),
+                (want, fine),
+            )
             self.update()
 
     def mousePressEvent(self, e):
@@ -175,7 +200,10 @@ def _drawn(shapes):
 
 def _still_steps():
     """(the cell each pixel is in, the cells): still.py's account of the picture, which only its colours change."""
-    top, side = _path((40, 128), (120, 128), (146, 109.8), (66, 109.8)), _path((120, 128), (146, 109.8), (146, 191.8), (120, 210))
+    top, side = (
+        _path((40, 128), (120, 128), (146, 109.8), (66, 109.8)),
+        _path((120, 128), (146, 109.8), (146, 191.8), (120, 210)),
+    )
     box = _rect(40, 128, 80, 82).united(top).united(side)
     ball = _path(ellipse=(205, 182, 38, 38))
     lid = _path(ellipse=(285, 120, 30, 9))
@@ -183,20 +211,27 @@ def _still_steps():
     can = body.united(lid)
     objects = (box, ball, can)  # back to front
     order = (("wall", _rect(0, 0, W, H)), ("table", _rect(0, 180, W, H)), ("box", box), ("ball", ball), ("can", can))
-    casts = (_path((120, 210), (146, 192), (200, 196), (176, 214)), _path(ellipse=(246, 216, 38, 8)), _path(ellipse=(336, 214, 34, 8)))
+    casts = (
+        _path((120, 210), (146, 192), (200, 196), (176, 214)),
+        _path(ellipse=(246, 216, 38, 8)),
+        _path(ellipse=(336, 214, 34, 8)),
+    )
 
     def mask(*shapes):
         """Each object cuts what it covers of those behind it, then adds its own shape."""
         return [x for thing, own in zip(objects, shapes) for x in ((thing, BLACK), *((q, WHITE) for q in own))]
 
     masks = [
-        [*((q, WHITE) for q in casts), *mask([side], [_crescent(ball, -15.96, -12.92)], [_crescent(body, -18, 0).subtracted(lid)])],
+        [
+            *((q, WHITE) for q in casts),
+            *mask([side], [_crescent(ball, -15.96, -12.92)], [_crescent(body, -18, 0).subtracted(lid)]),
+        ],
         mask([top], [_crescent(ball, 11.4, 9.88)], [lid, _crescent(body, 10, 0)]),
         mask(*([_crescent(q, -5, 0)] for q in objects)),
     ]
     planes = []
     level = bytes(js_round(v * LEVELS / 255) for v in range(256))
-    for shapes in ([[(q, WHITE if part == name else BLACK) for name, q in order] for part in still.PARTS] + masks):
+    for shapes in [[(q, WHITE if part == name else BLACK) for name, q in order] for part in still.PARTS] + masks:
         planes.append(_drawn(shapes).translate(level))
         yield
     numbers, index = {}, array.array("H")
@@ -256,7 +291,11 @@ class StillPicture(Picture):
         if show == "flats":
             return still.paint_flats(cells, rgb)
         if show == "ramps":
-            return still.paint_targets(cells, rgb, [f and [layers.hex_rgb(layers.typed_hex(o)) for o in (f.shadow, f.light, f.rim)] for f in shown])
+            return still.paint_targets(
+                cells,
+                rgb,
+                [f and [layers.hex_rgb(layers.typed_hex(o)) for o in (f.shadow, f.light, f.rim)] for f in shown],
+            )
         used, r = solved
         known = {f.id for f in used}
         cast = [i for i, f in enumerate(shown) if r.cast and f and f.background and f.id in known]

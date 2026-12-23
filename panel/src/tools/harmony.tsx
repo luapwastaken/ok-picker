@@ -7,7 +7,13 @@ import { addRow, colourRow, current } from '../model/palettes.ts';
 import { Chips } from '../parts/chips.tsx';
 import type { PartProps } from '../parts/types.ts';
 
-const KINDS: [HarmonyKind, string][] = [['complementary', 'Complement'], ['analogous', 'Analogous'], ['triad', 'Triad'], ['split', 'Split'], ['tetrad', 'Tetrad']];
+const KINDS: [HarmonyKind, string][] = [
+  ['complementary', 'Complement'],
+  ['analogous', 'Analogous'],
+  ['triad', 'Triad'],
+  ['split', 'Split'],
+  ['tetrad', 'Tetrad'],
+];
 
 export function HarmonyTool(p: PartProps) {
   useAnchors();
@@ -19,8 +25,25 @@ export function HarmonyTool(p: PartProps) {
         return (
           <div className="hrow" key={kind}>
             <span className="hlbl">{name}</span>
-            <Chips plain label={name} chips={chips.map((oklch) => ({ oklch }))} current={p.value} onPick={(c) => p.take('harmony', base, c)} />
-            <button type="button" className="gbtn gicon" aria-label={`Add ${name} to the palette`} title="Add to palette" onClick={() => { addRow(colourRow(chips, name)); toast.show({ message: `${name} added to ${current().name}` }); }}>+</button>
+            <Chips
+              plain
+              label={name}
+              chips={chips.map((oklch) => ({ oklch }))}
+              current={p.value}
+              onPick={(c) => p.take('harmony', base, c)}
+            />
+            <button
+              type="button"
+              className="gbtn gicon"
+              aria-label={`Add ${name} to the palette`}
+              title="Add to palette"
+              onClick={() => {
+                addRow(colourRow(chips, name));
+                toast.show({ message: `${name} added to ${current().name}` });
+              }}
+            >
+              +
+            </button>
           </div>
         );
       })}

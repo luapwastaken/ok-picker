@@ -1,5 +1,6 @@
 """The art the areas and planes are painted from: a coarse grid per fixed value, built once and kept (Design Tools'
 planeImage cache). No Qt: the widgets turn an `Art` into an image."""
+
 from collections import OrderedDict
 
 from . import areas, planes

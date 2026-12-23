@@ -1,6 +1,22 @@
 """The parts of the docker: each part of the picker on or off, each tool off, behind a tab or pinned open, and their order,
 dragged by the grip or moved with Up and Down. It stands in for the picker until Done."""
-from .qt import QCheckBox, QHBoxLayout, QLabel, QPainter, QPalette, QPen, QPointF, QSize, QSizePolicy, Qt, QVBoxLayout, QWidget, event_pos, pyqtSignal
+
+from .qt import (
+    QCheckBox,
+    QHBoxLayout,
+    QLabel,
+    QPainter,
+    QPalette,
+    QPen,
+    QPointF,
+    QSize,
+    QSizePolicy,
+    Qt,
+    QVBoxLayout,
+    QWidget,
+    event_pos,
+    pyqtSignal,
+)
 from .toolkit import Switch, button
 from .toolstate import PARTS, PRESETS, TOOLS
 from .widgets import _faint, _ink, _role
@@ -73,7 +89,9 @@ class PartsSheet(QWidget):
         presets.setSpacing(2)
         self.presets = {}
         for name in PRESETS:
-            b = self.presets[name] = button(name.capitalize(), lambda n=name: self._do(state.use_preset, n), True, wide=True)
+            b = self.presets[name] = button(
+                name.capitalize(), lambda n=name: self._do(state.use_preset, n), True, wide=True
+            )
             presets.addWidget(b, 1)
         col.addLayout(presets)
         self.list = QVBoxLayout()
@@ -97,7 +115,9 @@ class PartsSheet(QWidget):
                 box.clicked.connect(lambda on, i=pid: self._do(state.place, i, "pinned" if on else "off"))
                 h.addWidget(box, 1)
             grip.moved.connect(lambda y, i=pid: self._drag(i, y))
-            grip.stepped.connect(lambda d, i=pid: self._do(state.move_part, i, max(0, state.parts["order"].index(i) + d)))
+            grip.stepped.connect(
+                lambda d, i=pid: self._do(state.move_part, i, max(0, state.parts["order"].index(i) + d))
+            )
             grip.held.connect(lambda on, w=row: w.setAutoFillBackground(on))
             row.setBackgroundRole(QPalette.ColorRole.Mid)
             self.rows[pid] = row
@@ -113,7 +133,9 @@ class PartsSheet(QWidget):
     def _drag(self, pid, y):
         """The row goes to the place the pointer is over."""
         order, row = self.state.parts["order"], self.rows[pid]
-        to = min(len(order) - 1, max(0, (row.y() + y - self.rows[order[0]].y()) // (row.height() + self.list.spacing())))
+        to = min(
+            len(order) - 1, max(0, (row.y() + y - self.rows[order[0]].y()) // (row.height() + self.list.spacing()))
+        )
         if order[to] != pid:
             self._do(self.state.move_part, pid, to)
             self.list.activate()

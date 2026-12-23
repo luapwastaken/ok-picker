@@ -3,6 +3,7 @@
 Use scoped enum names everywhere (Qt.AlignmentFlag.AlignLeft, not Qt.AlignLeft): PyQt6 needs them
 and PyQt5 accepts them.
 """
+
 try:
     from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal  # noqa: F401
     from PyQt6.QtGui import (  # noqa: F401

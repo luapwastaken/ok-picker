@@ -1,5 +1,6 @@
 """Sizes and positions for the docker, with no Qt: how tall an area is at a docker width, how coarse its grid is,
 where the Wheel's ring and square are, which ticks fit, and what a drag on a track means. The widgets only draw."""
+
 import math
 
 from .arith import clamp, round_to, wrap_hue

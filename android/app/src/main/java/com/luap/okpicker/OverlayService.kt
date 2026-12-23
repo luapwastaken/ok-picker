@@ -9,9 +9,9 @@ import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.content.res.Configuration
 import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -41,15 +41,17 @@ import com.luap.cspremote.CspClient
 import com.luap.cspremote.CspListener
 import com.luap.cspremote.QrConfig
 import com.luap.cspremote.Swatch
-import org.json.JSONObject
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import org.json.JSONObject
 
 // Holds the CSP connection and the two overlay windows: the dock icon and the picker panel,
 // a WebView running the stage 1 bundle. Neither window takes focus, so CSP keeps the pen and the keyboard.
-class OverlayService : Service(), CspListener {
+class OverlayService :
+    Service(),
+    CspListener {
     private lateinit var wm: WindowManager
     private lateinit var store: PairStore
     private val ui by lazy { getSharedPreferences("ui", MODE_PRIVATE) }
@@ -85,6 +87,7 @@ class OverlayService : Service(), CspListener {
     private var outsideAt = 0L
     private var iconDownAt = 0L
     private var destroyed = false
+
     @Volatile private var altHeld = false
 
     // Title-bar drag and edge resize run on raw touch coordinates; the page only says which one started.
@@ -109,7 +112,10 @@ class OverlayService : Service(), CspListener {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "OK Picker", NotificationManager.IMPORTANCE_LOW))
         foreground(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
         buildIcon()
         buildPanel()
         wm.addView(icon, iconLp) // after the panel, so the square shows above a panel dragged onto it
@@ -122,16 +128,36 @@ class OverlayService : Service(), CspListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_SHOW -> if (::panel.isInitialized) { hidden = false; startWatch(); showPanel(true); notifyStatus() }
+            ACTION_SHOW -> if (::panel.isInitialized) {
+                hidden = false
+                startWatch()
+                showPanel(true)
+                notifyStatus()
+            }
+
             ACTION_HIDE -> hideAll()
+
             ACTION_STOP -> stopSelf()
+
             ACTION_PAIRED -> connect()
-            ACTION_PAIR_FAILED -> { pairFailed(intent.getStringExtra(EXTRA_WHY) ?: "no reason given"); connect() }
+
+            ACTION_PAIR_FAILED -> {
+                pairFailed(intent.getStringExtra(EXTRA_WHY) ?: "no reason given")
+                connect()
+            }
+
             ACTION_PASTED -> js("onPaste", JSONObject.quote(intent.getStringExtra(EXTRA_DATA) ?: ""))
+
             ACTION_OPENED -> File(intent.getStringExtra(EXTRA_DATA) ?: "").takeIf { it.isFile }?.let {
-                js("onFile", JSONObject.quote(intent.getStringExtra(EXTRA_NAME) ?: it.name) + ",\"" + Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) + "\"")
+                js(
+                    "onFile",
+                    JSONObject.quote(intent.getStringExtra(EXTRA_NAME) ?: it.name) + ",\"" +
+                        Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) +
+                        "\""
+                )
                 it.delete()
             }
+
             ACTION_PAIR_CAPTURE -> capture(intent.getIntExtra(EXTRA_CODE, 0), intent.getParcelableExtra(EXTRA_DATA, Intent::class.java))
         }
         return START_STICKY
@@ -164,9 +190,14 @@ class OverlayService : Service(), CspListener {
     private fun connect() {
         client?.close()
         client = null
-        if (!store.paired) { onConnection(ConnectionState.Unpaired); return }
-        client = CspClient(store.ips, store.port, store.generation, store.qrPassword, store.savedPassword, this,
-            pollMs = pollMs()).also { it.start() }
+        if (!store.paired) {
+            onConnection(ConnectionState.Unpaired)
+            return
+        }
+        client = CspClient(
+            store.ips, store.port, store.generation, store.qrPassword, store.savedPassword, this,
+            pollMs = pollMs()
+        ).also { it.start() }
     }
 
     override fun onConnection(state: ConnectionState) = main.post {
@@ -175,10 +206,14 @@ class OverlayService : Service(), CspListener {
         status = when (state) {
             // the last pairing's failure stays on screen until a pairing works
             ConnectionState.Unpaired -> JSONObject().put("state", "unpaired").apply { pairNote?.let { put("detail", it) } }
+
             ConnectionState.Connecting -> JSONObject().put("state", "connecting")
+
             ConnectionState.Connected -> JSONObject().put("state", "connected")
+
             is ConnectionState.Refused -> JSONObject().put("state", "unpaired")
                 .put("detail", "CSP refused the login (${state.reason}). Open Connect to smartphone in CSP and Pair again.")
+
             is ConnectionState.Disconnected -> JSONObject().put("state", "disconnected").put("detail", lost(state.reason))
         }
         Log.i(TAG, "connection: $status")
@@ -206,8 +241,16 @@ class OverlayService : Service(), CspListener {
         if (base64.length > MAX_SHARE * 4 / 3 + 8) error("the file is over ${MAX_SHARE / 1024} KB")
         val bytes = Base64.decode(base64, Base64.DEFAULT)
         if (bytes.size > MAX_SHARE) error("the file is over ${MAX_SHARE / 1024} KB")
-        val dir = File(cacheDir, "share").apply { deleteRecursively(); mkdirs() }
-        return File(dir, name.replace(Regex("[^A-Za-z0-9._ -]"), "_").trimStart('.').ifEmpty { "file" }).apply { writeBytes(bytes) }
+        val dir = File(cacheDir, "share").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        return File(
+            dir,
+            name.replace(Regex("[^A-Za-z0-9._ -]"), "_").trimStart('.').ifEmpty {
+                "file"
+            }
+        ).apply { writeBytes(bytes) }
     }
 
     private fun failedFile(what: String, e: Throwable) {
@@ -231,14 +274,21 @@ class OverlayService : Service(), CspListener {
         sendColor()
     }.let {}
 
-    override fun onPasswordRotated(password: String) { store.saveRotated(password) }
+    override fun onPasswordRotated(password: String) {
+        store.saveRotated(password)
+    }
 
-    override fun onServerSpec(version: String) { spec = version }
+    override fun onServerSpec(version: String) {
+        spec = version
+    }
 
     private fun sendColor() {
         val s = color ?: return
-        js("onCspColor", JSONObject().put("r", s.r).put("g", s.g).put("b", s.b).put("index", s.index)
-            .put("transparent", s.transparent).put("canSet", s.canSet).toString())
+        js(
+            "onCspColor",
+            JSONObject().put("r", s.r).put("g", s.g).put("b", s.b).put("index", s.index)
+                .put("transparent", s.transparent).put("canSet", s.canSet).toString()
+        )
         val sub = s.sub.rgb()
         js("onSubColor", JSONObject().put("r", Color.red(sub)).put("g", Color.green(sub)).put("b", Color.blue(sub)).toString())
     }
@@ -261,8 +311,13 @@ class OverlayService : Service(), CspListener {
                     if (hidden) applyVisibility() else showPanel(true)
                     when (result) {
                         is QrCapture.Result.Failed -> pairFailed(result.why)
+
                         is QrCapture.Result.Found -> runCatching { QrConfig.parse(result.url) }
-                            .onSuccess { store.saveQr(it); pairNote = null; event("paired from CSP's QR (port ${it.port})") }
+                            .onSuccess {
+                                store.saveQr(it)
+                                pairNote = null
+                                event("paired from CSP's QR (port ${it.port})")
+                            }
                             .onFailure { pairFailed("CSP's QR code didn't decode (${it.message})") }
                     }
                     connect() // the new pairing, or the old one again, or Unpaired with the reason
@@ -277,7 +332,7 @@ class OverlayService : Service(), CspListener {
         w, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-        PixelFormat.TRANSLUCENT,
+        PixelFormat.TRANSLUCENT
     ).apply { gravity = Gravity.TOP or Gravity.START }
 
     // Window coordinates start below the status bar (the overlay's parent frame), so this rect starts at 0,0.
@@ -289,24 +344,59 @@ class OverlayService : Service(), CspListener {
     @SuppressLint("ClickableViewAccessibility")
     private fun buildIcon() {
         val u = dp
-        val frame = GradientDrawable().apply { setColor(ICON_FRAME); cornerRadius = 4 * u; setStroke(u.roundToInt(), 0xFF252525.toInt()) }
-        val swatch = GradientDrawable().apply { setColor(Color.BLACK); cornerRadius = 3 * u; setStroke(u.roundToInt(), 0xFFDFDFDF.toInt()) }
+        val frame = GradientDrawable().apply {
+            setColor(ICON_FRAME)
+            cornerRadius = 4 * u
+            setStroke(u.roundToInt(), 0xFF252525.toInt())
+        }
+        val swatch = GradientDrawable().apply {
+            setColor(Color.BLACK)
+            cornerRadius = 3 * u
+            setStroke(u.roundToInt(), 0xFFDFDFDF.toInt())
+        }
         icon = View(this).apply {
-            background = LayerDrawable(arrayOf(frame, swatch)).apply { setLayerInset(1, (8 * u).toInt(), (8 * u).toInt(), (8 * u).toInt(), (8 * u).toInt()) }
+            background =
+                LayerDrawable(arrayOf(frame, swatch)).apply {
+                    setLayerInset(
+                        1, (8 * u).toInt(), (8 * u).toInt(), (8 * u).toInt(),
+                        (
+                            8 *
+                                u
+                            ).toInt()
+                    )
+                }
             contentDescription = "OK Picker"
         }
         iconLp = overlay((40 * u).toInt(), (40 * u).toInt())
         placeIcon()
         // Drag it anywhere (an edge-only square felt stuck); dropped close to a side edge it docks there.
         // A tap shows or hides the panel.
-        var sx = 0f; var sy = 0f; var ox = 0; var oy = 0; var moved = false
+        var sx = 0f
+        var sy = 0f
+        var ox = 0
+        var oy = 0
+        var moved = false
         icon.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ox = iconLp.x; oy = iconLp.y; moved = false; iconDownAt = SystemClock.uptimeMillis() }
+                MotionEvent.ACTION_DOWN -> {
+                    sx = e.rawX
+                    sy = e.rawY
+                    ox = iconLp.x
+                    oy = iconLp.y
+                    moved = false
+                    iconDownAt =
+                        SystemClock.uptimeMillis()
+                }
+
                 MotionEvent.ACTION_MOVE -> {
                     if (abs(e.rawX - sx) + abs(e.rawY - sy) > 10 * dp) moved = true
-                    if (moved) { iconLp.x = ox + (e.rawX - sx).toInt(); iconLp.y = oy + (e.rawY - sy).toInt(); wm.updateViewLayout(icon, iconLp) }
+                    if (moved) {
+                        iconLp.x = ox + (e.rawX - sx).toInt()
+                        iconLp.y = oy + (e.rawY - sy).toInt()
+                        wm.updateViewLayout(icon, iconLp)
+                    }
                 }
+
                 MotionEvent.ACTION_UP -> if (moved) {
                     val s = screen
                     val snap = 24 * dp
@@ -315,7 +405,10 @@ class OverlayService : Service(), CspListener {
                         s.right - (iconLp.x + iconLp.width) < snap -> 1f
                         else -> (iconLp.x - s.left).toFloat() / (s.width() - iconLp.width)
                     }
-                    ui.edit().putFloat("iconX", x).putFloat("iconY", (iconLp.y - s.top).toFloat() / (s.height() - iconLp.height)).apply()
+                    ui.edit().putFloat("iconX", x).putFloat(
+                        "iconY",
+                        (iconLp.y - s.top).toFloat() / (s.height() - iconLp.height)
+                    ).apply()
                     placeIcon()
                     placePanel()
                 } else if (outsideAt < iconDownAt - 50) { // else this press already closed it as an outside touch
@@ -357,7 +450,8 @@ class OverlayService : Service(), CspListener {
             if (focused && panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0) {
                 val imm = getSystemService(InputMethodManager::class.java)
                 imm.restartInput(web)
-                @Suppress("DEPRECATION") imm.showSoftInput(web, InputMethodManager.SHOW_FORCED)
+                @Suppress("DEPRECATION")
+                imm.showSoftInput(web, InputMethodManager.SHOW_FORCED)
             } else if (!focused) {
                 dropFocus() // the user went back to CSP: it gets its keys back
             }
@@ -377,26 +471,27 @@ class OverlayService : Service(), CspListener {
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun makeWeb() = WebView(ContextThemeWrapper(this, android.R.style.Theme_Material)).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.textZoom = 100
-            settings.setSupportZoom(false)
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isLongClickable = false
-            isHapticFeedbackEnabled = false
-            setOnLongClickListener { true }
-            setBackgroundColor(0xFF535353.toInt())
-            addJavascriptInterface(Bridge(), "AndroidBridge")
-            webViewClient = object : WebViewClient() {
-                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                    Log.w(TAG, "panel renderer gone (crash: ${detail.didCrash()}), rebuilding")
-                    main.post { if (!destroyed) rebuildWeb() }
-                    return true
-                }
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.textZoom = 100
+        settings.setSupportZoom(false)
+        overScrollMode = View.OVER_SCROLL_NEVER
+        isLongClickable = false
+        isHapticFeedbackEnabled = false
+        setOnLongClickListener { true }
+        setBackgroundColor(0xFF535353.toInt())
+        addJavascriptInterface(Bridge(), "AndroidBridge")
+        webViewClient = object : WebViewClient() {
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.w(TAG, "panel renderer gone (crash: ${detail.didCrash()}), rebuilding")
+                main.post { if (!destroyed) rebuildWeb() }
+                return true
+            }
 
-                override fun onPageFinished(view: WebView, url: String) {
-                    // Text fields need a focusable window for the keyboard; everything else stays non-focusable.
-                    view.evaluateJavascript("""
+            override fun onPageFinished(view: WebView, url: String) {
+                // Text fields need a focusable window for the keyboard; everything else stays non-focusable.
+                view.evaluateJavascript(
+                    """
                         (function () {
                           const field = (t) => t && t.matches && t.matches('input, textarea, [contenteditable="true"]');
                           document.addEventListener('pointerdown', (e) => { if (field(e.target)) AndroidBridge.focus(true); }, true);
@@ -404,20 +499,36 @@ class OverlayService : Service(), CspListener {
                           document.addEventListener('focusout', (e) => { if (field(e.target)) AndroidBridge.focus(false); });
                           document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && field(e.target)) setTimeout(() => e.target.blur(), 0); });
                         })();
-                    """.trimIndent(), null)
-                }
+                    """.trimIndent(),
+                    null
+                )
             }
-            setOnTouchListener { _, e -> drag(e); false }
-            loadUrl("file:///android_asset/index.html")
         }
+        setOnTouchListener { _, e ->
+            drag(e)
+            false
+        }
+        loadUrl("file:///android_asset/index.html")
+    }
 
     // Anchored next to the icon, on the canvas side, unless it was dragged off to float.
     private fun placePanel() {
         val s = screen
         val gap = (4 * dp).toInt()
-        panelLp.width = (if (compact) ui.getInt("compactW", 200) else ui.getInt("panelW", 320)).times(dp).toInt().coerceAtMost(s.width())
+        panelLp.width =
+            (if (compact) ui.getInt("compactW", 200) else ui.getInt("panelW", 320)).times(dp).toInt().coerceAtMost(s.width())
         // Compact follows its contents' height; the full panel keeps the height it was given.
-        val fullH = ceil((if (compact && fitH > 0) fitH else ui.getInt("panelH", 640)) * dp).toInt().coerceAtMost(s.height()) // ceil: a px short shows a scrollbar
+        val fullH = ceil(
+            (
+                if (compact &&
+                    fitH > 0
+                ) {
+                    fitH
+                } else {
+                    ui.getInt("panelH", 640)
+                }
+                ) * dp
+        ).toInt().coerceAtMost(s.height()) // ceil: a px short shows a scrollbar
         panelLp.height = if (minimized) (34 * dp).toInt() else fullH
         if (floating) {
             panelLp.x = ui.getInt("floatX", s.left).coerceIn(s.left, s.right - panelLp.width)
@@ -437,16 +548,38 @@ class OverlayService : Service(), CspListener {
     private fun keepIconClear() {
         if (!floating) return
         val p = android.graphics.Rect(panelLp.x, panelLp.y, panelLp.x + panelLp.width, panelLp.y + panelLp.height)
-        if (!android.graphics.Rect.intersects(p, android.graphics.Rect(iconLp.x, iconLp.y, iconLp.x + iconLp.width, iconLp.y + iconLp.height))) return
+        if (!android.graphics.Rect.intersects(
+                p,
+                android.graphics.Rect(
+                    iconLp.x, iconLp.y, iconLp.x + iconLp.width,
+                    iconLp.y + iconLp.height
+                )
+            )
+        ) {
+            return
+        }
         val s = screen
         val gap = (4 * dp).toInt()
-        iconLp.x = if (p.right + gap + iconLp.width <= s.right) p.right + gap else (p.left - gap - iconLp.width).coerceAtLeast(s.left)
+        iconLp.x =
+            if (p.right + gap + iconLp.width <=
+                s.right
+            ) {
+                p.right + gap
+            } else {
+                (p.left - gap - iconLp.width).coerceAtLeast(s.left)
+            }
         if (icon.isAttachedToWindow) wm.updateViewLayout(icon, iconLp)
     }
 
     private fun sendLayout() {
         // The page puts its resize grips on the side away from the square.
-        val dock = if (floating) "float" else if (panelLeftOfIcon) "right" else "left"
+        val dock = if (floating) {
+            "float"
+        } else if (panelLeftOfIcon) {
+            "right"
+        } else {
+            "left"
+        }
         js("onLayout", JSONObject().put("dock", dock).put("display", mode).put("minimized", minimized).toString())
     }
 
@@ -497,20 +630,35 @@ class OverlayService : Service(), CspListener {
             MotionEvent.ACTION_DOWN -> {
                 touching = true
                 gesture = null
-                downX = e.rawX; downY = e.rawY; grabX = e.x; grabY = e.y
+                downX = e.rawX
+                downY = e.rawY
+                grabX = e.x
+                grabY = e.y
                 startLp = intArrayOf(panelLp.x, panelLp.y, panelLp.width, panelLp.height)
             }
+
             MotionEvent.ACTION_MOVE -> follow(e)
+
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 touching = false
                 if (gesture != null) {
                     if (e.actionMasked == MotionEvent.ACTION_UP) follow(e) // the lift can land past the last move
-                    if (gesture == "move" && floating && overIcon && e.actionMasked == MotionEvent.ACTION_UP) floating = false
+                    if (gesture == "move" && floating && overIcon &&
+                        e.actionMasked == MotionEvent.ACTION_UP
+                    ) {
+                        floating = false
+                    }
                     lightIcon(false)
                     gesture = null
                     ui.edit().putBoolean("floating", floating).putInt("floatX", panelLp.x).putInt("floatY", panelLp.y)
                         .putInt(if (compact) "compactW" else "panelW", (panelLp.width / dp).roundToInt())
-                        .apply { if (!minimized && !compact) putInt("panelH", (panelLp.height / dp).roundToInt()) }.apply()
+                        .apply {
+                            if (!minimized &&
+                                !compact
+                            ) {
+                                putInt("panelH", (panelLp.height / dp).roundToInt())
+                            }
+                        }.apply()
                     placePanel()
                 }
             }
@@ -532,7 +680,10 @@ class OverlayService : Service(), CspListener {
             panelLp.y = (y0 + dy).coerceIn(s.top, s.bottom - (34 * dp).toInt())
             lightIcon(onIcon(x0 + grabX + dx, y0 + grabY + dy))
         } else {
-            if ("left" in g) { panelLp.width = (w0 - dx).coerceAtLeast(minW); panelLp.x = x0 + w0 - panelLp.width }
+            if ("left" in g) {
+                panelLp.width = (w0 - dx).coerceAtLeast(minW)
+                panelLp.x = x0 + w0 - panelLp.width
+            }
             if ("right" in g) panelLp.width = (w0 + dx).coerceAtLeast(minW)
             if ("bottom" in g && !compact) panelLp.height = (h0 + dy).coerceAtLeast(minH) // compact keeps fitH
             if ("top" in g && !compact) { // the bottom stays put; the top may not leave the screen
@@ -547,7 +698,8 @@ class OverlayService : Service(), CspListener {
     // The finger (in window coordinates) on the square, with a little room around it.
     private fun onIcon(x: Float, y: Float): Boolean {
         val m = 8 * dp
-        return x >= iconLp.x - m && x <= iconLp.x + iconLp.width + m && y >= iconLp.y - m && y <= iconLp.y + iconLp.height + m
+        return x >= iconLp.x - m && x <= iconLp.x + iconLp.width + m && y >= iconLp.y - m &&
+            y <= iconLp.y + iconLp.height + m
     }
 
     private fun lightIcon(on: Boolean) {
@@ -566,7 +718,8 @@ class OverlayService : Service(), CspListener {
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         if ((panelLp.flags and f == 0) == on) return
         panelLp.flags = if (on) panelLp.flags and f.inv() else panelLp.flags or f
-        panelLp.softInputMode = if (on) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE else WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+        panelLp.softInputMode =
+            if (on) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE else WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
         wm.updateViewLayout(panel, panelLp)
         if (on) web.requestFocus() // the keyboard follows in the window-focus listener
     }
@@ -585,7 +738,9 @@ class OverlayService : Service(), CspListener {
             sendColor()
         }.let {}
 
-        @JavascriptInterface fun setColor(r: Int, g: Int, b: Int) { client?.setColor(r, g, b) }
+        @JavascriptInterface fun setColor(r: Int, g: Int, b: Int) {
+            client?.setColor(r, g, b)
+        }
 
         @JavascriptInterface fun copy(text: String) = main.post {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("colour", text))
@@ -594,12 +749,18 @@ class OverlayService : Service(), CspListener {
         @JavascriptInterface fun frame(action: String) = main.post {
             when (action) {
                 "close" -> hideAll()
-                "minimize", "restore" -> { minimized = action == "minimize"; placePanel() }
+
+                "minimize", "restore" -> {
+                    minimized = action == "minimize"
+                    placePanel()
+                }
+
                 "compact:on", "compact:off" -> {
                     compact = action == "compact:on"
                     ui.edit().putBoolean("compact", compact).apply()
                     placePanel()
                 }
+
                 else -> if (action.startsWith("fit:")) {
                     fitH = action.removePrefix("fit:").toIntOrNull() ?: 0
                     if (compact) placePanel()
@@ -607,9 +768,22 @@ class OverlayService : Service(), CspListener {
             }
         }.let {}
 
-        @JavascriptInterface fun dragTitle(phase: String, x: Double, y: Double) = main.post { if (phase == "start" && touching) gesture = "move" }.let {}
+        @JavascriptInterface fun dragTitle(phase: String, x: Double, y: Double) = main.post {
+            if (phase == "start" &&
+                touching
+            ) {
+                gesture = "move"
+            }
+        }.let {}
 
-        @JavascriptInterface fun resize(edge: String, phase: String, x: Double, y: Double) = main.post { if (phase == "start" && touching) gesture = edge }.let {}
+        @JavascriptInterface fun resize(edge: String, phase: String, x: Double, y: Double) = main.post {
+            if (phase ==
+                "start" &&
+                touching
+            ) {
+                gesture = edge
+            }
+        }.let {}
 
         // A file from the page (a palette) to the share sheet, via the cache + FileProvider.
         @JavascriptInterface fun share(name: String, mime: String, base64: String) = main.post {
@@ -627,13 +801,16 @@ class OverlayService : Service(), CspListener {
         @JavascriptInterface fun save(name: String, mime: String, base64: String) = main.post {
             runCatching {
                 val file = cacheFile(name, base64)
-                startActivity(Intent(this@OverlayService, SaveActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(SaveActivity.EXTRA_NAME, file.name).putExtra(SaveActivity.EXTRA_MIME, mime).putExtra(SaveActivity.EXTRA_PATH, file.path))
+                startActivity(
+                    Intent(this@OverlayService, SaveActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .putExtra(SaveActivity.EXTRA_NAME, file.name).putExtra(SaveActivity.EXTRA_MIME, mime).putExtra(SaveActivity.EXTRA_PATH, file.path)
+                )
             }.onFailure { failedFile("Not saved", it) }
         }.let {}
 
         /** both come back through FetchActivity, as onFile and onPaste */
         @JavascriptInterface fun open() = fetch("open")
+
         @JavascriptInterface fun paste() = fetch(FetchActivity.PASTE)
 
         private fun fetch(what: String) = main.post {
@@ -658,7 +835,10 @@ class OverlayService : Service(), CspListener {
         @JavascriptInterface fun focus(on: Boolean) = main.post { setFocusable(on) }.let {}
 
         // The panel's eyedropper: CSP's own, by holding Alt while the user taps the canvas.
-        @JavascriptInterface fun eyedropper(on: Boolean) { altHeld = on; client?.holdAlt(on) }
+        @JavascriptInterface fun eyedropper(on: Boolean) {
+            altHeld = on
+            client?.holdAlt(on)
+        }
     }
 
     // ---- notification ----
@@ -666,13 +846,25 @@ class OverlayService : Service(), CspListener {
     private fun foreground(type: Int) = startForeground(1, notification(), type)
 
     private fun notification(): Notification {
-        fun action(label: String, a: String) = Notification.Action.Builder(null, label,
-            PendingIntent.getService(this, a.hashCode(), Intent(this, OverlayService::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)).build()
+        fun action(label: String, a: String) = Notification.Action.Builder(
+            null, label,
+            PendingIntent.getService(this, a.hashCode(), Intent(this, OverlayService::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
+        ).build()
         val state = status.optString("state")
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_edit)
             .setContentTitle("OK Picker")
-            .setContentText(if (!cspFront) "Shows when Clip Studio is in front" else when (state) { "connected" -> "Connected to Clip Studio"; "unpaired" -> "Not paired: tap the icon, then Pair"; else -> state.replaceFirstChar { it.uppercase() } })
+            .setContentText(
+                if (!cspFront) {
+                    "Shows when Clip Studio is in front"
+                } else {
+                    when (state) {
+                        "connected" -> "Connected to Clip Studio"
+                        "unpaired" -> "Not paired: tap the icon, then Pair"
+                        else -> state.replaceFirstChar { it.uppercase() }
+                    }
+                }
+            )
             .setOngoing(true)
             .addAction(if (hidden) action("Show", ACTION_SHOW) else action("Hide", ACTION_HIDE))
             .addAction(action("Quit", ACTION_STOP))
@@ -685,11 +877,14 @@ class OverlayService : Service(), CspListener {
         const val ACTION_SHOW = "com.luap.okpicker.SHOW"
         const val ACTION_HIDE = "com.luap.okpicker.HIDE"
         const val ACTION_STOP = "com.luap.okpicker.STOP"
+
         /** From PairActivity: the screen-capture consent, as [EXTRA_CODE] and [EXTRA_DATA]. */
         const val ACTION_PAIR_CAPTURE = "com.luap.okpicker.PAIR_CAPTURE"
+
         /** From PairActivity: PairStore already holds a QR read from a screenshot. */
         const val ACTION_PAIRED = "com.luap.okpicker.PAIRED"
         const val ACTION_PAIR_FAILED = "com.luap.okpicker.PAIR_FAILED"
+
         /** From FetchActivity: a file picked, as [EXTRA_NAME] and its copy's path in [EXTRA_DATA]; the clipboard's text in [EXTRA_DATA]. */
         const val ACTION_OPENED = "com.luap.okpicker.OPENED"
         const val ACTION_PASTED = "com.luap.okpicker.PASTED"
@@ -698,6 +893,7 @@ class OverlayService : Service(), CspListener {
         const val EXTRA_CODE = "code"
         const val EXTRA_DATA = "data"
         private const val CHANNEL = "ok"
+
         // Idle poll intervals; while CSP's colour moves, cspremote polls every 30 ms anyway.
         private const val POLL_OPEN = 100L
         private const val POLL_HIDDEN = 500L
@@ -717,8 +913,12 @@ private fun Swatch.rgb(): Int {
     val m = x - c / 2
     val k = c * (1 - abs(hp % 2 - 1))
     val (r, g, b) = when (hp.toInt()) {
-        0 -> Triple(c, k, 0f); 1 -> Triple(k, c, 0f); 2 -> Triple(0f, c, k)
-        3 -> Triple(0f, k, c); 4 -> Triple(k, 0f, c); else -> Triple(c, 0f, k)
+        0 -> Triple(c, k, 0f)
+        1 -> Triple(k, c, 0f)
+        2 -> Triple(0f, c, k)
+        3 -> Triple(0f, k, c)
+        4 -> Triple(k, 0f, c)
+        else -> Triple(c, 0f, k)
     }
     return Color.rgb(((r + m) * 255).roundToInt(), ((g + m) * 255).roundToInt(), ((b + m) * 255).roundToInt())
 }

@@ -1,5 +1,6 @@
 """How do I mix this? Which of your paints make a colour (Design Tools' src/shared/paint/recipe.ts): every paint alone, in
 pairs and in threes at whole parts; a pale tint is a little colour in a lot of white, so the white goes up a ladder."""
+
 import itertools
 import math
 from collections import namedtuple

@@ -5,7 +5,11 @@ import path from 'node:path';
 import { root } from './lib.mjs';
 
 const top = path.resolve(root, '..');
-const { stdout } = spawnSync(process.execPath, [path.join(top, 'node_modules/typescript/bin/tsc'), '-p', top, '--pretty', 'false'], { cwd: top, encoding: 'utf8' });
+const { stdout } = spawnSync(
+  process.execPath,
+  [path.join(top, 'node_modules/typescript/bin/tsc'), '-p', top, '--pretty', 'false'],
+  { cwd: top, encoding: 'utf8' },
+);
 const mine = stdout.split('\n').filter((l) => l.startsWith('panel/'));
 console.log(mine.length ? mine.join('\n') : 'types ok');
 process.exitCode = mine.length ? 1 : 0;

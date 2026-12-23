@@ -1,4 +1,5 @@
 """Shared by the v2 tests: the fixtures from Design Tools, and a recursive comparison."""
+
 import base64
 import json
 import math

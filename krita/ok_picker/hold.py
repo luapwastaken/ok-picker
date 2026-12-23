@@ -9,6 +9,7 @@ Two layers:
   * `PickerState`, which owns the colour, the two locks, the remembered target and the "what you typed"
     tuples, and turns a drag, an arrow key or a typed number into the next colour. One call per event.
 """
+
 from collections import namedtuple
 
 from . import areas, planes
@@ -85,6 +86,7 @@ _READ = {"hsb": hsb_of, "hsl": hsl_of}
 
 
 # ---- the picker state ----
+
 
 class PickerState:
     """The colour, the value lock and hue lock, and what the pickers keep between events.
@@ -294,7 +296,11 @@ class PickerState:
         if kind == "rgb":
             r, g, b = rgb_of(self.value)
             along = bool(on) and not dy
-            nxt = areas.rgb_on_line(on.target, r, (b + dx) / 255) if along else (r, clamp(g + dy, 0, 255), clamp(b + dx, 0, 255))
+            nxt = (
+                areas.rgb_on_line(on.target, r, (b + dx) / 255)
+                if along
+                else (r, clamp(g + dy, 0, 255), clamp(b + dx, 0, 255))
+            )
             if not nxt or (nxt[1] == g and nxt[2] == b):
                 return None
             o = from_rgb255(nxt, self.value[2])

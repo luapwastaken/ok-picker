@@ -28,7 +28,10 @@ const cell = (s, row, column) => ({ name: clean(s.name) || toHex(s.oklch), row, 
 
 function write(file, title, input, columns, groups) {
   writeFileSync(path.join(outDir, `${file}.kpl`), writeKpl(title, input));
-  writeFileSync(path.join(outDir, `${file}-expected.json`), JSON.stringify({ palette: title, columns, groups }, null, 2) + '\n');
+  writeFileSync(
+    path.join(outDir, `${file}-expected.json`),
+    JSON.stringify({ palette: title, columns, groups }, null, 2) + '\n',
+  );
   console.log('wrote', file);
 }
 
@@ -60,10 +63,23 @@ function ramp(id, base, hue, steps = 5, point = (_i, t) => [0.9 - 0.6 * t, 0.04 
     swatch('', hexToOklch('#3f6b4f')), // a blank name: the file uses the hex
   ];
   // the writer must keep the ramps in order of first appearance and lay each one out light to dark
-  const input = [loose[0], ...ramps[0].list, loose[1], ...ramps[1].list.toReversed(), ...ramps[2].list.toReversed(), loose[2], loose[3]];
+  const input = [
+    loose[0],
+    ...ramps[0].list,
+    loose[1],
+    ...ramps[1].list.toReversed(),
+    ...ramps[2].list.toReversed(),
+    loose[2],
+    loose[3],
+  ];
   write('sample', 'Krita Sample', input, 5, [
     { name: '', root: true, rows: 1, swatches: loose.map((s, i) => cell(s, 0, i)) },
-    ...ramps.map((r) => ({ name: r.name, root: false, rows: 1, swatches: r.list.toSorted((a, b) => a.step - b.step).map((s, i) => cell(s, 0, i)) })),
+    ...ramps.map((r) => ({
+      name: r.name,
+      root: false,
+      rows: 1,
+      swatches: r.list.toSorted((a, b) => a.step - b.step).map((s, i) => cell(s, 0, i)),
+    })),
   ]);
 }
 

@@ -1,11 +1,27 @@
 """The colour tools under the picker: a row of tabs and the open tool. The maths is in the modules beside this one, what is
 kept is in toolstate.py; a tool here reads the state and shows it, and is only made and refreshed while its tab is open.
 Nothing here touches the document."""
+
 import os
 
 from krita import Krita
 
-from . import adjust, finish, generate, kritaio, layers, lit, palwrite, paintrecipe, ramp, registry, scene, toolstate, variations, zones
+from . import (
+    adjust,
+    finish,
+    generate,
+    kritaio,
+    layers,
+    lit,
+    palwrite,
+    paintrecipe,
+    ramp,
+    registry,
+    scene,
+    toolstate,
+    variations,
+    zones,
+)
 from .checks import VISIONS, nearest_riso, simulate
 from .extract import extract_steps
 from .harmony import KINDS, harmony
@@ -43,7 +59,25 @@ from .qt import (
 )
 from .session import from_rgb16
 from .space import clamp, hex_of, turn_between, wrap
-from .toolkit import Bands, BandButton, Chips, Item, Jobs, Pick, Slide, Switch, Words, bands_icon, button, columns, flow, menu_button, popup, qcolour, small_font
+from .toolkit import (
+    Bands,
+    BandButton,
+    Chips,
+    Item,
+    Jobs,
+    Pick,
+    Slide,
+    Switch,
+    Words,
+    bands_icon,
+    button,
+    columns,
+    flow,
+    menu_button,
+    popup,
+    qcolour,
+    small_font,
+)
 from .value import grey_of, value_of
 from .widgets import NumField, Swatch, _faint, _halo, _ink, _role, draw_ring
 
@@ -252,7 +286,15 @@ class LightRow(QWidget):
     def _presets(self):
         r = self.tool.state.ramp
         now = scene.preset_of(r["light"], r["shadow"])
-        return [Item(x.label, lambda x=x: self.tool.state.set("ramp", light=x.light, shadow=x.shadow), x is now, [x.light, x.shadow]) for x in scene.LIGHTS]
+        return [
+            Item(
+                x.label,
+                lambda x=x: self.tool.state.set("ramp", light=x.light, shadow=x.shadow),
+                x is now,
+                [x.light, x.shadow],
+            )
+            for x in scene.LIGHTS
+        ]
 
     def show_ramp(self, r):
         now = scene.preset_of(r["light"], r["shadow"])
@@ -303,7 +345,13 @@ class Curves(QWidget):
         step, base, r = self.drag
         u = clamp(1 - (event_pos(e).y() - self.PAD) / (self.height() - 2 * self.PAD), 0, 1)
         l, c, h = step.oklch
-        o = (u, c, h) if self.channel == 0 else (l, u * self.C_MAX, h) if self.channel == 1 else (l, c, wrap(base[2] + (u - 0.5) * 2 * self.H_SPAN))
+        o = (
+            (u, c, h)
+            if self.channel == 0
+            else (l, u * self.C_MAX, h)
+            if self.channel == 1
+            else (l, c, wrap(base[2] + (u - 0.5) * 2 * self.H_SPAN))
+        )
         state = self.tool.state
         state.edit_step(r if state.ramp["follow"] else state.ramp, step.step, o)
 
@@ -337,8 +385,16 @@ class RampTool(Tool):
         self.chips = Chips(30, greys=True, menu=self._step_menu)
         self.chips.picked.connect(lambda i: host.take("ramp", host.ramp()["base"], self.steps[i].oklch))
         add(self.chips)
-        self.sections = [self.section("curves", "Curves"), self.section("same", "Same value", "Other bases with the same value")]
-        add(flow([*self.sections, button("Add to palette", lambda: host.keep(toolstate.ramp_row(host.ramp()), "Ramp"))], push=True))
+        self.sections = [
+            self.section("curves", "Curves"),
+            self.section("same", "Same value", "Other bases with the same value"),
+        ]
+        add(
+            flow(
+                [*self.sections, button("Add to palette", lambda: host.keep(toolstate.ramp_row(host.ramp()), "Ramp"))],
+                push=True,
+            )
+        )
         self.channel = Switch([(ch, label) for label, ch in Curves.CHANNELS], self._set_channel)
         self.curves = Curves(self)
         self.reset = button("Reset edited steps", lambda: state.set("ramp", edits={}))
@@ -354,8 +410,19 @@ class RampTool(Tool):
         self.other_box = flow(self.others, cell=92)
         add(self.other_box)
         self.base = Pick("Base", self._base_menu)
-        self.material = Pick("Material", lambda: [Item(m.label, lambda m=m: state.set("ramp", material=m.id), m.id == state.ramp["material"]) for m in ramp.MATERIALS])
-        self.count = Pick("Steps", lambda: [Item(str(n), lambda n=n: state.set("ramp", steps=n), n == state.ramp["steps"]) for n in range(3, 10)])
+        self.material = Pick(
+            "Material",
+            lambda: [
+                Item(m.label, lambda m=m: state.set("ramp", material=m.id), m.id == state.ramp["material"])
+                for m in ramp.MATERIALS
+            ],
+        )
+        self.count = Pick(
+            "Steps",
+            lambda: [
+                Item(str(n), lambda n=n: state.set("ramp", steps=n), n == state.ramp["steps"]) for n in range(3, 10)
+            ],
+        )
         add(columns(self.base, self.material, self.count, stretch=(3, 3, 2)))
         self.light = LightRow(self)
         add(self.light)
@@ -374,7 +441,11 @@ class RampTool(Tool):
         return [
             Item("Use as base", lambda: self.host.rebase(s.oklch, edits={}), enabled=s.step != 0),
             Item("Set to current colour", lambda c=self.host.value(): state.edit_step(r, s.step, c)),
-            Item("Reset step", lambda: state.set("ramp", edits={k: v for k, v in state.ramp["edits"].items() if k != str(s.step)}), enabled=s.edited),
+            Item(
+                "Reset step",
+                lambda: state.set("ramp", edits={k: v for k, v in state.ramp["edits"].items() if k != str(s.step)}),
+                enabled=s.edited,
+            ),
         ]
 
     def _base_menu(self):
@@ -385,15 +456,26 @@ class RampTool(Tool):
             state.set("ramp", **({"follow": False, "base": r["base"]} if follow else {"follow": True, "edits": {}}))
 
         return [
-            Item("Follow current colour", turn, follow), "Pin", *self.host.sources(lambda c: state.set("ramp", follow=False, base=c)), None,
-            Item("Subject", sub=[Item(s.label, lambda s=s: self.host.rebase(s.base, material=s.material, edits={}), colours=[s.base]) for s in scene.SUBJECTS]),
+            Item("Follow current colour", turn, follow),
+            "Pin",
+            *self.host.sources(lambda c: state.set("ramp", follow=False, base=c)),
+            None,
+            Item(
+                "Subject",
+                sub=[
+                    Item(s.label, lambda s=s: self.host.rebase(s.base, material=s.material, edits={}), colours=[s.base])
+                    for s in scene.SUBJECTS
+                ],
+            ),
         ]
 
     def refresh(self):
         r = self.host.ramp()
         self.steps = steps = ramp.steps_of(r)
         names = ["Base" if s.step == 0 else f"Light {-s.step}" if s.step < 0 else f"Shadow {s.step}" for s in steps]
-        self.chips.show_chips([s.oklch for s in steps], self.host.value(), names, next(i for i, s in enumerate(steps) if s.step == 0))
+        self.chips.show_chips(
+            [s.oklch for s in steps], self.host.value(), names, next(i for i, s in enumerate(steps) if s.step == 0)
+        )
         for b in self.sections:
             b.setChecked(b.key == self.opened)
         self.curve_box.setVisible(self.opened == "curves")
@@ -516,7 +598,10 @@ class MixTool(Tool):
 
     def build(self, add):
         state, host = self.state, self.host
-        self.ends = [End("End A", lambda: host.sources(lambda c: self.pin(a=c))), End("End B", lambda: host.sources(lambda c: self.pin(b=c)))]
+        self.ends = [
+            End("End A", lambda: host.sources(lambda c: self.pin(a=c))),
+            End("End B", lambda: host.sources(lambda c: self.pin(b=c))),
+        ]
         self.bar = MixBar(self)
         box = columns(self.ends[0], self.bar, self.ends[1], stretch=(0, 1, 0))
         for e in self.ends:
@@ -525,15 +610,37 @@ class MixTool(Tool):
         self.chips = Chips(30, greys=True)
         self.chips.picked.connect(lambda i: host.pick(self.colours[i]))
         add(self.chips)
-        self.path = Pick("Mode", lambda: [Item(label, lambda p=p: state.set("mix", path=p), p == state.mix["path"]) for p, label in PATHS])
-        self.count = Pick("Steps", lambda: [Item(str(n), lambda n=n: state.set("mix", steps=n), n == state.mix["steps"]) for n in range(3, 13)])
-        more = menu_button("⋯", lambda: [
-            Item("Swap ends", lambda: state.set("mix", a=self.b, b=self.a)),
-            Item("Reset midpoint", lambda: state.set("mix", mid=0.5), enabled=state.mix["mid"] != 0.5),
-        ], "Gradient options")
+        self.path = Pick(
+            "Mode",
+            lambda: [Item(label, lambda p=p: state.set("mix", path=p), p == state.mix["path"]) for p, label in PATHS],
+        )
+        self.count = Pick(
+            "Steps",
+            lambda: [
+                Item(str(n), lambda n=n: state.set("mix", steps=n), n == state.mix["steps"]) for n in range(3, 13)
+            ],
+        )
+        more = menu_button(
+            "⋯",
+            lambda: [
+                Item("Swap ends", lambda: state.set("mix", a=self.b, b=self.a)),
+                Item("Reset midpoint", lambda: state.set("mix", mid=0.5), enabled=state.mix["mid"] != 0.5),
+            ],
+            "Gradient options",
+        )
         add(columns(self.path, self.count, more, stretch=(4, 2, 0)))
         self.paint_button = self.section("paints", "Paint recipe", "Which paints make the current colour")
-        add(flow([self.paint_button, button("Add to palette", lambda: host.keep(toolstate.colour_row(self.colours, "Gradient"), "Gradient"))], push=True))
+        add(
+            flow(
+                [
+                    self.paint_button,
+                    button(
+                        "Add to palette", lambda: host.keep(toolstate.colour_row(self.colours, "Gradient"), "Gradient")
+                    ),
+                ],
+                push=True,
+            )
+        )
         self.paints = QWidget()
         col = QVBoxLayout(self.paints)
         col.setContentsMargins(0, 0, 0, 0)
@@ -556,7 +663,9 @@ class MixTool(Tool):
         col.addWidget(self.none)
         self.tubes = {}
         for x in PIGMENTS:
-            b = button(" " + x.name, lambda i=x.id: state.set("paints", owned=toolstate.flip(state.paints["owned"], i)), True)
+            b = button(
+                " " + x.name, lambda i=x.id: state.set("paints", owned=toolstate.flip(state.paints["owned"], i)), True
+            )
             b.setIcon(bands_icon([x.oklch]))
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             self.tubes[x.id] = b
@@ -608,7 +717,13 @@ class MixTool(Tool):
         self.none.setVisible(not p["owned"])
         owned = [x for x in PIGMENTS if x.id in p["owned"]]
         # worked out once the colour rests: threes take a moment
-        self.host.jobs.run("paints", (hex_of(value), tuple(p["owned"]), p["most"]), lambda: paintrecipe.recipes_steps(value, owned, p["most"]), self._show_recipes, 300)
+        self.host.jobs.run(
+            "paints",
+            (hex_of(value), tuple(p["owned"]), p["most"]),
+            lambda: paintrecipe.recipes_steps(value, owned, p["most"]),
+            self._show_recipes,
+            300,
+        )
 
     def _show_recipes(self, found):
         self.found = found
@@ -634,7 +749,11 @@ class HarmonyTool(Tool):
             width = max(width, label.sizeHint().width())
             chips = Chips(24)
             chips.picked.connect(lambda i, k=kind: self.host.take("harmony", self.base, self.rows[k][1].cells[i]))
-            plus = button("+", lambda k=kind, n=name: self.host.keep(toolstate.colour_row(self.rows[k][1].cells, n), n), tip="Add to palette")
+            plus = button(
+                "+",
+                lambda k=kind, n=name: self.host.keep(toolstate.colour_row(self.rows[k][1].cells, n), n),
+                tip="Add to palette",
+            )
             self.rows[kind] = (label, chips)
             add(columns(label, chips, plus, stretch=(0, 1, 0)))
         for label, _ in self.rows.values():
@@ -675,13 +794,35 @@ class LightTool(Tool):
         self._build_object(add)
         self.row = LightRow(self)
         add(self.row)
-        self.rim = Pick("Rim light", lambda: [Item("Same as light", lambda: state.set("light", rim=None), state.light["rim"] is None), None, *host.sources(lambda c: state.set("light", rim=c))])
-        self.ground = Pick("Ground", lambda: [Item("Warm ground", lambda: state.set("light", ground=zones.GROUND), colours=[zones.GROUND]), None, *host.sources(lambda c: state.set("light", ground=c))])
+        self.rim = Pick(
+            "Rim light",
+            lambda: [
+                Item("Same as light", lambda: state.set("light", rim=None), state.light["rim"] is None),
+                None,
+                *host.sources(lambda c: state.set("light", rim=c)),
+            ],
+        )
+        self.ground = Pick(
+            "Ground",
+            lambda: [
+                Item("Warm ground", lambda: state.set("light", ground=zones.GROUND), colours=[zones.GROUND]),
+                None,
+                *host.sources(lambda c: state.set("light", ground=c)),
+            ],
+        )
         around = columns(self.rim, self.ground, stretch=(1, 1))
         add(around)
         self.lamps = []
         for i, (_, name, lo, hi) in enumerate(zones.LAMPS):
-            s = Slide(name, round(lo * 100), round(hi * 100), "%", lambda v, i=i: state.set("light", strengths=tuple(v / 100 if k == i else x for k, x in enumerate(self.strengths))))
+            s = Slide(
+                name,
+                round(lo * 100),
+                round(hi * 100),
+                "%",
+                lambda v, i=i: state.set(
+                    "light", strengths=tuple(v / 100 if k == i else x for k, x in enumerate(self.strengths))
+                ),
+            )
             self.lamps.append(s)
             add(s)
         self.angle = Slide("Angle", -180, 180, "°", lambda v: state.set("light", azimuth=v))
@@ -706,24 +847,42 @@ class LightTool(Tool):
 
         def finishes():
             now = finish.preset_of(host.ramp()["material"], state.object["surface"])
-            return [Item("Material's own", lambda: use({}), now == "own")] + [Item(name, lambda n=numbers, m=material: use(n, m), now == pid) for pid, name, material, numbers in finish.PRESETS]
+            return [Item("Material's own", lambda: use({}), now == "own")] + [
+                Item(name, lambda n=numbers, m=material: use(n, m), now == pid)
+                for pid, name, material, numbers in finish.PRESETS
+            ]
 
         self.picture = ObjectPicture(host.jobs, lambda c: host.take("ramp", host.ramp()["base"], c))
         self.shape = Switch(lit.SHAPES, lambda v: state.set("object", shape=v))
         self.fold = Switch(lit.FOLDS, lambda v: state.set("object", fold=v))
         self.finish = Pick("Finish", finishes)
-        self.shading = Pick("Shading", lambda: [Item(name, lambda on=on: state.set("object", banded=on), state.object["banded"] is on) for on, name in ((False, "Smooth"), (True, "Banded"))])
+        self.shading = Pick(
+            "Shading",
+            lambda: [
+                Item(name, lambda on=on: state.set("object", banded=on), state.object["banded"] is on)
+                for on, name in ((False, "Smooth"), (True, "Banded"))
+            ],
+        )
         self.surface_button = self.section("surface", "Surface")
         self.surface = QWidget()
         col = QVBoxLayout(self.surface)
         col.setContentsMargins(0, 0, 0, 0)
         col.setSpacing(6)
-        self.numbers = {k: Slide(name, 0, 100, "%", lambda v, k=k: surface(**{k: v / 100})) for k, name in finish.SLIDERS}
+        self.numbers = {
+            k: Slide(name, 0, 100, "%", lambda v, k=k: surface(**{k: v / 100})) for k, name in finish.SLIDERS
+        }
         for w in self.numbers.values():
             col.addWidget(w)
         self.across = button("Grain across", lambda: surface(across=not state.object["surface"].get("across")), True)
         col.addWidget(flow([self.across]))
-        self.of_object = (self.picture, self.shape, self.fold, columns(self.finish, self.shading, stretch=(1, 1)), flow([self.surface_button]), self.surface)
+        self.of_object = (
+            self.picture,
+            self.shape,
+            self.fold,
+            columns(self.finish, self.shading, stretch=(1, 1)),
+            flow([self.surface_button]),
+            self.surface,
+        )
         for w in self.of_object:
             add(w)
 
@@ -731,7 +890,12 @@ class LightTool(Tool):
         self.host.take("ramp", self.host.ramp()["base"], self.found[z])
 
     def _keep(self):
-        self.host.keep(toolstate.colour_row([self.found[z] for z in zones.ZONES], "Light zones", [zones.ZONE_NAMES[z] for z in zones.ZONES]), "Light zones")
+        self.host.keep(
+            toolstate.colour_row(
+                [self.found[z] for z in zones.ZONES], "Light zones", [zones.ZONE_NAMES[z] for z in zones.ZONES]
+            ),
+            "Light zones",
+        )
 
     def refresh(self):
         s, r = self.state.light, self.host.ramp()
@@ -751,7 +915,9 @@ class LightTool(Tool):
             return self._show_object(s, r)
         preset = scene.preset_of(r["light"], r["shadow"])
         self.strengths = s["strengths"] or (preset.strengths if preset else zones.DEFAULT_STRENGTHS)
-        self.found = zones.zones_of(r["base"], r["material"], r["light"], r["shadow"], self.strengths, s["rim"], s["ground"])
+        self.found = zones.zones_of(
+            r["base"], r["material"], r["light"], r["shadow"], self.strengths, s["rim"], s["ground"]
+        )
         self.ball.show_ball(zones.zone_map(s["azimuth"], height, ramp.material(r["material"]).sharp), self.found)
         for z, b in self.dots.items():
             if getattr(b, "colour", None) != self.found[z]:
@@ -766,12 +932,25 @@ class LightTool(Tool):
     def _show_object(self, s, r):
         o = self.state.object
         fin = finish.finish_of(r["material"], o["surface"])
-        self.picture.show_object(o["shape"], o["fold"], o["banded"], fin, s["azimuth"], s["elevation"], [x.oklch for x in ramp.steps_of(r)], r["material"], r["light"])
+        self.picture.show_object(
+            o["shape"],
+            o["fold"],
+            o["banded"],
+            fin,
+            s["azimuth"],
+            s["elevation"],
+            [x.oklch for x in ramp.steps_of(r)],
+            r["material"],
+            r["light"],
+        )
         self.shape.show_value(o["shape"])
         self.fold.setVisible(o["shape"] == "cloth")
         self.fold.show_value(o["fold"])
         now = finish.preset_of(r["material"], o["surface"])
-        self.finish.show_value({"own": "Material's own", "custom": "Custom"}.get(now) or next(name for pid, name, *_ in finish.PRESETS if pid == now))
+        self.finish.show_value(
+            {"own": "Material's own", "custom": "Custom"}.get(now)
+            or next(name for pid, name, *_ in finish.PRESETS if pid == now)
+        )
         self.shading.show_value("Banded" if o["banded"] else "Smooth")
         opened = self.opened == "surface"
         self.surface_button.setChecked(opened)
@@ -839,7 +1018,9 @@ class LayersTool(Tool):
         self.rows, self.flat_buttons = [], []
         self.still = StillPicture(self.host.jobs)
         add(self.still)
-        self.show_ = Switch([("layers", "Layers"), ("ramps", "Ramps"), ("flats", "Flats")], lambda v: state.set("layers", show=v))
+        self.show_ = Switch(
+            [("layers", "Layers"), ("ramps", "Ramps"), ("flats", "Flats")], lambda v: state.set("layers", show=v)
+        )
         add(self.show_)
         self.flat_box = flow([], cell=74)
         add(self.flat_box)
@@ -854,7 +1035,12 @@ class LayersTool(Tool):
         self.warnings = QLabel()
         self.warnings.setWordWrap(True)
         add(self.warnings)
-        self.linear = button("Linear", lambda: state.set("layers", space="srgb" if state.layers["space"] == "linear" else "linear"), True, "Blend in linear RGB")
+        self.linear = button(
+            "Linear",
+            lambda: state.set("layers", space="srgb" if state.layers["space"] == "linear" else "linear"),
+            True,
+            "Blend in linear RGB",
+        )
         self.copy = button("Copy", self._copy, tip="Copy the layers as text")
         add(flow([self.linear, self.copy], push=True))
 
@@ -868,14 +1054,28 @@ class LayersTool(Tool):
         def flip(key):
             return lambda: self.state.set("layers", **{key: toolstate.flip(s[key], fid)})
 
-        popup(b, [b.flat.name, Item("In the drawing", flip("out"), fid not in s["out"]), Item("Background", flip("background"), b.flat.background), Item("Matters most", flip("star"), b.flat.star)])
+        popup(
+            b,
+            [
+                b.flat.name,
+                Item("In the drawing", flip("out"), fid not in s["out"]),
+                Item("Background", flip("background"), b.flat.background),
+                Item("Matters most", flip("star"), b.flat.star),
+            ],
+        )
 
     def refresh(self):
         s, r = self.state.layers, self.host.ramp()
         flats = self.state.flats(r)
         used = [f for f in flats if f.id not in s["out"]]
         # solving takes a moment: it waits until the colours rest
-        self.host.jobs.run("layers", (tuple(used), s["mode"], s["space"]), lambda: layers.solve_steps(used, s["space"], s["mode"]) if used else iter(()), lambda recipe: self._show(used, recipe), 200)
+        self.host.jobs.run(
+            "layers",
+            (tuple(used), s["mode"], s["space"]),
+            lambda: layers.solve_steps(used, s["space"], s["mode"]) if used else iter(()),
+            lambda recipe: self._show(used, recipe),
+            200,
+        )
         self.mode.show_value(s["mode"])
         self.linear.setChecked(s["space"] == "linear")
         while len(self.flat_buttons) < len(flats):
@@ -890,8 +1090,16 @@ class LayersTool(Tool):
                 f = b.flat = flats[i]
                 known = f.id in solved and f.id not in s["out"]
                 shade, lit = layers.shaded(f, self.solved[1], on) if known else (f.hex, f.hex)
-                b.show_rows([[hex_to_oklch(h) for h in (lit, f.hex, shade)]], ("★ " if f.star else "") + f.name, f.id in s["out"])
-        self.rows = layers.rows_of(self.solved[1], self.solved[0], r["light"], r["shadow"], s["rim"], s["mood"], on) if self.solved else []
+                b.show_rows(
+                    [[hex_to_oklch(h) for h in (lit, f.hex, shade)]],
+                    ("★ " if f.star else "") + f.name,
+                    f.id in s["out"],
+                )
+        self.rows = (
+            layers.rows_of(self.solved[1], self.solved[0], r["light"], r["shadow"], s["rim"], s["mood"], on)
+            if self.solved
+            else []
+        )
         self.show_.show_value(s["show"])
         self.still.show_still(s["show"], flats, self.solved, self.rows)
         shown = {x.key: x for x in self.rows}
@@ -901,7 +1109,14 @@ class LayersTool(Tool):
                 w.show_row(shown[k])
         self.none.setVisible(not used)
         where = {"shadow": "in shadow", "light": "in the light"}
-        bad = [f"{f.name}: {'hue drifts' if kind == 'hue' else 'muddy'} {where[zone]}" for f, zone, kind in layers.muddy(*self.solved, on)] if self.solved else []
+        bad = (
+            [
+                f"{f.name}: {'hue drifts' if kind == 'hue' else 'muddy'} {where[zone]}"
+                for f, zone, kind in layers.muddy(*self.solved, on)
+            ]
+            if self.solved
+            else []
+        )
         self.warnings.setText("\n".join(bad))
         self.warnings.setVisible(bool(bad))
         self.copy.setEnabled(any(x.on for x in self.rows))
@@ -958,8 +1173,19 @@ class Surround(QWidget):
 class PaletteTool(Tool):
     def build(self, add):
         self.pick = Pick("Palette", self._choose)
-        self.save = menu_button("Save as", lambda: [Item(label, lambda f=(ext, label, make): self._save(f)) for ext, label, make in palwrite.FORMATS])
-        add(columns(self.pick, button("Open", self._open, tip="Open a palette, text or picture"), self.save, menu_button("⋯", self._more, "Palette options"), stretch=(1,)))
+        self.save = menu_button(
+            "Save as",
+            lambda: [Item(label, lambda f=(ext, label, make): self._save(f)) for ext, label, make in palwrite.FORMATS],
+        )
+        add(
+            columns(
+                self.pick,
+                button("Open", self._open, tip="Open a palette, text or picture"),
+                self.save,
+                menu_button("⋯", self._more, "Palette options"),
+                stretch=(1,),
+            )
+        )
         self.none = QLabel("No colours yet")
         add(self.none)
         self.rows, self.box = [], Surround()
@@ -974,7 +1200,13 @@ class PaletteTool(Tool):
         state = self.state
 
         def pick(label, key, options):
-            return Pick(label, lambda: [Item(name, lambda v=v: state.set("suggest", **{key: v}), v == state.suggest[key]) for v, name in options])
+            return Pick(
+                label,
+                lambda: [
+                    Item(name, lambda v=v: state.set("suggest", **{key: v}), v == state.suggest[key])
+                    for v, name in options
+                ],
+            )
 
         def keep():
             found = self.found.cells
@@ -984,7 +1216,9 @@ class PaletteTool(Tool):
         self.style_ = pick("Style", "style", [(x.id, x.label) for x in generate.STYLES])
         self.hues = pick("Hues from", "from", (("all", "Palette"), ("current", "Current colour")))
         self.count = pick("Colours", "count", [(n, str(n)) for n in range(2, 13)])
-        self.found = Chips(24, menu=lambda i: [Item("Add to palette", lambda c=self.found.cells[i]: state.add_colour(c))])
+        self.found = Chips(
+            24, menu=lambda i: [Item("Add to palette", lambda c=self.found.cells[i]: state.add_colour(c))]
+        )
         self.found.picked.connect(lambda i: self.host.pick(self.found.cells[i]))
         self.seed = NumField(0, 999999, 1, 0)
         self.seed.setToolTip("Seed")
@@ -996,7 +1230,16 @@ class PaletteTool(Tool):
         col.setSpacing(6)
         col.addWidget(columns(self.style_, self.hues, self.count, stretch=(3, 3, 2)))
         col.addWidget(self.found)
-        col.addWidget(flow([button("New", lambda: state.set("suggest", seed=variations.next_seed(state.suggest["seed"]))), self.seed, button("Add all", keep)], push=True))
+        col.addWidget(
+            flow(
+                [
+                    button("New", lambda: state.set("suggest", seed=variations.next_seed(state.suggest["seed"]))),
+                    self.seed,
+                    button("Add all", keep),
+                ],
+                push=True,
+            )
+        )
         add(self.suggest)
 
     def _show_suggest(self):
@@ -1035,10 +1278,28 @@ class PaletteTool(Tool):
         state, hue = self.state, self.host.value()[2]
         like = {k: v for k, v in state.ramp.items() if k != "follow"}
         return [
-            *(Item(p["name"], lambda i=p["id"]: state.set("palettes", at=i), p is state.palette, [c for r in p["rows"] for c in toolstate.colours_of(p, r)][:8] or None) for p in state.palettes["list"]),
+            *(
+                Item(
+                    p["name"],
+                    lambda i=p["id"]: state.set("palettes", at=i),
+                    p is state.palette,
+                    [c for r in p["rows"] for c in toolstate.colours_of(p, r)][:8] or None,
+                )
+                for p in state.palettes["list"]
+            ),
             None,
             Item("New palette", lambda: state.add_palette(toolstate.new_palette(state.free_name()))),
-            Item("New from current colour", sub=[Item(s.label, lambda i=s.id: state.add_palette(toolstate.limited_set(i, hue, like)), colours=s.make(hue)) for s in scene.SETS]),
+            Item(
+                "New from current colour",
+                sub=[
+                    Item(
+                        s.label,
+                        lambda i=s.id: state.add_palette(toolstate.limited_set(i, hue, like)),
+                        colours=s.make(hue),
+                    )
+                    for s in scene.SETS
+                ],
+            ),
         ]
 
     def _more(self):
@@ -1046,9 +1307,28 @@ class PaletteTool(Tool):
         return [
             Item("Rename", lambda: self._rename("Palette name", state.palette["name"], state.rename_palette)),
             Item("Paste colours", self._paste),
-            Item("Surround", sub=[Item(name, lambda v=v: state.set("palview", surround=v), v == state.palview["surround"]) for v, name in (("plain", "Panel"), ("grey", "18% grey"), ("ground", "Palette background"))]),
-            Item("Colours from an image", sub=[Item(str(n), lambda n=n: state.set("palview", colours=n), n == state.palview["colours"]) for n in toolstate.IMAGE_COLOURS]),
-            Item("Light on every ramp", enabled=bool(state.ramps()), sub=[Item(x.label, lambda x=x: state.set_light(x.light, x.shadow), colours=[x.light, x.shadow]) for x in scene.LIGHTS]),
+            Item(
+                "Surround",
+                sub=[
+                    Item(name, lambda v=v: state.set("palview", surround=v), v == state.palview["surround"])
+                    for v, name in (("plain", "Panel"), ("grey", "18% grey"), ("ground", "Palette background"))
+                ],
+            ),
+            Item(
+                "Colours from an image",
+                sub=[
+                    Item(str(n), lambda n=n: state.set("palview", colours=n), n == state.palview["colours"])
+                    for n in toolstate.IMAGE_COLOURS
+                ],
+            ),
+            Item(
+                "Light on every ramp",
+                enabled=bool(state.ramps()),
+                sub=[
+                    Item(x.label, lambda x=x: state.set_light(x.light, x.shadow), colours=[x.light, x.shadow])
+                    for x in scene.LIGHTS
+                ],
+            ),
             None,
             Item("Remove palette", lambda: self._removing(state.palette["name"], state.remove_palette)),
         ]
@@ -1058,7 +1338,10 @@ class PaletteTool(Tool):
         ids = [r["id"] for r in state.palette["rows"]]
         ramp_lines = [
             Item("Edit in Ramp", lambda: (state.set("ramp", **row["ramp"], follow=False), state.open_tool("ramp"))),
-            Item("Replace with current ramp", lambda r=self.host.ramp(): state.change_row(rid, ramp={k: v for k, v in r.items() if k != "follow"})),
+            Item(
+                "Replace with current ramp",
+                lambda r=self.host.ramp(): state.change_row(rid, ramp={k: v for k, v in r.items() if k != "follow"}),
+            ),
             Item("Hero ramp", lambda: state.set_hero(rid, not row.get("hero")), bool(row.get("hero"))),
             None,
         ]
@@ -1074,9 +1357,13 @@ class PaletteTool(Tool):
 
     def chip_menu(self, row, i):
         name = (row.get("names") or {i: ""})[i]
-        return [Item("Set to current colour", lambda c=self.host.value(): self.state.set_colour(row["id"], i, c)),
-                Item("Rename", lambda: self._rename("Colour name", name, lambda n: self.state.name_colour(row["id"], i, n))),
-                Item("Remove", lambda: self._removing("Colour", lambda: self.state.remove_colour(row["id"], i)))]
+        return [
+            Item("Set to current colour", lambda c=self.host.value(): self.state.set_colour(row["id"], i, c)),
+            Item(
+                "Rename", lambda: self._rename("Colour name", name, lambda n: self.state.name_colour(row["id"], i, n))
+            ),
+            Item("Remove", lambda: self._removing("Colour", lambda: self.state.remove_colour(row["id"], i))),
+        ]
 
     def _removing(self, what, fn):
         was = self.state.palettes
@@ -1098,7 +1385,12 @@ class PaletteTool(Tool):
 
     def _open(self):
         kinds = (*toolstate.palread.EXTENSIONS, *toolstate.TEXTS, *toolstate.IMAGES)
-        path, _ = QFileDialog.getOpenFileName(self, "Open", registry.TOOLS.get("folder", ""), f"Palettes, text and pictures ({' '.join('*.' + k for k in kinds)});;All files (*)")
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Open",
+            registry.TOOLS.get("folder", ""),
+            f"Palettes, text and pictures ({' '.join('*.' + k for k in kinds)});;All files (*)",
+        )
         if path:
             registry.TOOLS["folder"] = os.path.dirname(path)
             self.open_path(path)
@@ -1147,7 +1439,9 @@ class PaletteTool(Tool):
             data = getattr(Krita, "getAppDataLocation", None)
             own = os.path.join(data(), "palettes") if data else ""
             folder = own if os.path.isdir(own) else folder
-        path, _ = QFileDialog.getSaveFileName(self, "Save as", os.path.join(folder, name), f"{label.rsplit(' (', 1)[0]} (*.{ext})")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save as", os.path.join(folder, name), f"{label.rsplit(' (', 1)[0]} (*.{ext})"
+        )
         if path:
             if ext != "kpl":
                 registry.TOOLS["folder"] = os.path.dirname(path)
@@ -1244,7 +1538,12 @@ class CheckTool(Tool):
         self.ink.clicked.connect(lambda: host.pick(hex_to_oklch(self.riso[1])))
         self.outside = Words()
         self.wide = columns(self.outside, button("Map into sRGB", self._map), stretch=(1, 0))
-        self.of_print = (self.chips, facts, columns(self.ink, self.ink_name, self.ink_off, stretch=(0, 1, 0)), self.wide)
+        self.of_print = (
+            self.chips,
+            facts,
+            columns(self.ink, self.ink_name, self.ink_off, stretch=(0, 1, 0)),
+            self.wide,
+        )
         for w in self.of_vision + self.of_print:
             add(w)
 
@@ -1328,7 +1627,17 @@ class VaryTool(Tool):
         self.back = button("Back", lambda: self._go(path=state.vary["path"][:-1]))
         self.more = button("More like this", lambda: self._go(path=[*state.vary["path"], self.at + 1]))
         self.use = button("Use", self._use, tip="Add to the palettes")
-        add(flow([button("New", lambda: self._again(seed=variations.next_seed(state.vary["seed"]))), self.more, self.back, self.use], push=True))
+        add(
+            flow(
+                [
+                    button("New", lambda: self._again(seed=variations.next_seed(state.vary["seed"]))),
+                    self.more,
+                    self.back,
+                    self.use,
+                ],
+                push=True,
+            )
+        )
         self.sections = [self.section("subjects", "Subjects"), self.section("locks", "Locks")]
         self.section_box = flow(self.sections)
         add(self.section_box)
@@ -1336,7 +1645,10 @@ class VaryTool(Tool):
         col = QVBoxLayout(self.subjects)
         col.setContentsMargins(0, 0, 0, 0)
         col.setSpacing(4)
-        self.kinds = {k.id: button(k.label, lambda i=k.id: self._again(on=toolstate.flip(state.vary["on"], i)), True) for k in variations.KINDS}
+        self.kinds = {
+            k.id: button(k.label, lambda i=k.id: self._again(on=toolstate.flip(state.vary["on"], i)), True)
+            for k in variations.KINDS
+        }
         col.addWidget(flow(self.kinds.values(), gap=3))
         self.tones = {}
         for k in variations.KINDS:
@@ -1367,12 +1679,24 @@ class VaryTool(Tool):
     def _use(self):
         cell = self.cells[self.at][0]
         r = self.host.ramp()
-        self._add(toolstate.palette_of(self.state.free_name(cell.label), cell, self.state.like(r), [b for _, b in self.state.bases(r)]))
+        self._add(
+            toolstate.palette_of(
+                self.state.free_name(cell.label), cell, self.state.like(r), [b for _, b in self.state.bases(r)]
+            )
+        )
 
     def _make(self):
         s, like = self.state.vary, self.state.like(self.host.ramp())
         bases = variations.subject_bases(variations.picked_ids(s["on"], s["tones"]))
-        self._add(toolstate.new_palette(self.state.free_name("Subjects"), [toolstate.ramp_row(variations.ramp_for(b, (like["light"], like["shadow"]), like), b.name) for b in bases]))
+        self._add(
+            toolstate.new_palette(
+                self.state.free_name("Subjects"),
+                [
+                    toolstate.ramp_row(variations.ramp_for(b, (like["light"], like["shadow"]), like), b.name)
+                    for b in bases
+                ],
+            )
+        )
 
     def refresh(self):
         s, r = self.state.vary, self.host.ramp()
@@ -1392,7 +1716,10 @@ class VaryTool(Tool):
         colours = s["mode"] == "colours"
         self.section_box.setVisible(colours)
         locked = sum(b.locked for b in bases)
-        for b, words in zip(self.sections, (f"Subjects {len(s['on'])}" if s["on"] else "Subjects", f"Locks {locked}" if locked else "Locks")):
+        for b, words in zip(
+            self.sections,
+            (f"Subjects {len(s['on'])}" if s["on"] else "Subjects", f"Locks {locked}" if locked else "Locks"),
+        ):
             b.setText(words)
             b.setChecked(b.key == self.opened)
         self.subjects.setVisible(colours and self.opened == "subjects")
@@ -1405,7 +1732,13 @@ class VaryTool(Tool):
                 self.tones[k.id].show_value(variations.tone_of(k, s["tones"]))
         self.make.setEnabled(bool(s["on"]))
         while len(self.lock_buttons) < len(found):
-            b = button("", lambda n=len(self.lock_buttons): self._again(locked=toolstate.flip(self.state.vary["locked"], self.lock_buttons[n].id)), True)
+            b = button(
+                "",
+                lambda n=len(self.lock_buttons): self._again(
+                    locked=toolstate.flip(self.state.vary["locked"], self.lock_buttons[n].id)
+                ),
+                True,
+            )
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             self.lock_buttons.append(b)
             self.locks.layout().addWidget(b)
@@ -1423,4 +1756,13 @@ class VaryTool(Tool):
         self.refresh()
 
 
-_TOOLS = {"ramp": RampTool, "mix": MixTool, "harmony": HarmonyTool, "light": LightTool, "layers": LayersTool, "palette": PaletteTool, "check": CheckTool, "vary": VaryTool}
+_TOOLS = {
+    "ramp": RampTool,
+    "mix": MixTool,
+    "harmony": HarmonyTool,
+    "light": LightTool,
+    "layers": LayersTool,
+    "palette": PaletteTool,
+    "check": CheckTool,
+    "vary": VaryTool,
+}

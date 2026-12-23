@@ -18,8 +18,13 @@ class PairActivity : DialogActivity() {
         if (b != null) return // recreated while a dialog or picker was up
         val mpm = getSystemService(MediaProjectionManager::class.java)
         // API 34+ can be told to skip the app picker; 33 has only the plain intent
-        val intent = if (Build.VERSION.SDK_INT >= 34) mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
-            else mpm.createScreenCaptureIntent()
+        val intent = if (Build.VERSION.SDK_INT >=
+            34
+        ) {
+            mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else {
+            mpm.createScreenCaptureIntent()
+        }
         startActivityForResult(intent, REQ_CAPTURE)
     }
 
@@ -28,13 +33,18 @@ class PairActivity : DialogActivity() {
         when (req) {
             REQ_CAPTURE ->
                 if (res == RESULT_OK && data != null) {
-                    startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_PAIR_CAPTURE)
-                        .putExtra(OverlayService.EXTRA_CODE, res).putExtra(OverlayService.EXTRA_DATA, data))
+                    startForegroundService(
+                        Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_PAIR_CAPTURE)
+                            .putExtra(OverlayService.EXTRA_CODE, res).putExtra(OverlayService.EXTRA_DATA, data)
+                    )
                     finish()
-                } else AlertDialog.Builder(this).setMessage("Pick a screenshot of CSP's QR instead?")
-                    .setPositiveButton("Pick") { _, _ -> startActivityForResult(Intent(MediaStore.ACTION_PICK_IMAGES), REQ_PICK) }
-                    .setNegativeButton("Cancel") { _, _ -> failed("the screen capture was not allowed, and no screenshot was picked") }
-                    .setOnCancelListener { failed("the screen capture was not allowed, and no screenshot was picked") }.show()
+                } else {
+                    AlertDialog.Builder(this).setMessage("Pick a screenshot of CSP's QR instead?")
+                        .setPositiveButton("Pick") { _, _ -> startActivityForResult(Intent(MediaStore.ACTION_PICK_IMAGES), REQ_PICK) }
+                        .setNegativeButton("Cancel") { _, _ -> failed("the screen capture was not allowed, and no screenshot was picked") }
+                        .setOnCancelListener { failed("the screen capture was not allowed, and no screenshot was picked") }.show()
+                }
+
             REQ_PICK -> {
                 val uri = data?.data
                 if (res != RESULT_OK || uri == null) return failed("no screenshot was picked")
@@ -44,7 +54,11 @@ class PairActivity : DialogActivity() {
                     }
                     when (val r = QrCapture.decode(bmp)) {
                         is QrCapture.Result.Failed -> r.why
-                        is QrCapture.Result.Found -> { PairStore(this).saveQr(QrConfig.parse(r.url)); null }
+
+                        is QrCapture.Result.Found -> {
+                            PairStore(this).saveQr(QrConfig.parse(r.url))
+                            null
+                        }
                     }
                 }.getOrElse { "the screenshot couldn't be read (${it.javaClass.simpleName}: ${it.message})" }
                 if (why != null) return failed(why)

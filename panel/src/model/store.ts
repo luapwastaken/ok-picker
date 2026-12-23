@@ -27,7 +27,11 @@ export function makeStore<T extends object>(key: string, fresh: T, clean?: (save
     get: () => state,
     set(patch) {
       state = { ...state, ...patch };
-      waiting.set(key, () => { try { localStorage.setItem(key, JSON.stringify(state)); } catch {} });
+      waiting.set(key, () => {
+        try {
+          localStorage.setItem(key, JSON.stringify(state));
+        } catch {}
+      });
       clearTimeout(timer);
       timer = setTimeout(flush, 200) as unknown as number;
       subs.forEach((f) => f());

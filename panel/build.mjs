@@ -23,18 +23,28 @@ const plugin = {
       return to ? { path: to } : undefined;
     });
     // Web views before 111 have neither oklch() nor `in srgb` in a gradient: there, hex and the plain gradient
-    const older = (filter, swaps) => b.onLoad({ filter }, (a) => {
-      let code = readFileSync(a.path, 'utf8');
-      for (const [was, now] of swaps) {
-        if (!code.match(was)) throw new Error(`${path.basename(a.path)} has changed in Design Tools: ${was}`);
-        code = code.replace(was, now);
-      }
-      return { contents: `${code}\nfunction NEW_CSS() { return CSS.supports('color', 'oklch(0 0 0)'); }\n`, loader: path.extname(a.path).slice(1), resolveDir: path.dirname(a.path) };
-    });
+    const older = (filter, swaps) =>
+      b.onLoad({ filter }, (a) => {
+        let code = readFileSync(a.path, 'utf8');
+        for (const [was, now] of swaps) {
+          if (!code.match(was)) throw new Error(`${path.basename(a.path)} has changed in Design Tools: ${was}`);
+          code = code.replace(was, now);
+        }
+        return {
+          contents: `${code}\nfunction NEW_CSS() { return CSS.supports('color', 'oklch(0 0 0)'); }\n`,
+          loader: path.extname(a.path).slice(1),
+          resolveDir: path.dirname(a.path),
+        };
+      });
     older(/shared[\\/]color[\\/]index\.ts$/, [[/^  return `oklch\(/m, '  if (!NEW_CSS()) return toHex(o);\n$&']]);
     older(/PickerWheel\.tsx$/, [[/conic-gradient\(in srgb, /g, "conic-gradient(${NEW_CSS() ? 'in srgb, ' : ''}"]]);
-    older(/pickerModels\.ts$/, [[/deg in srgb,/g, "deg${NEW_CSS() ? ' in srgb' : ''},"], [/deg in \$\{space\},/g, "deg${NEW_CSS() ? ` in ${space}` : ''},"]]);
-    older(/Ticks\.tsx$/, [[/`round\((calc\(.*?\)), 1px\)`/, "(CSS.supports('left', 'round(1px, 1px)') ? `round($1, 1px)` : `$1`)"]]);
+    older(/pickerModels\.ts$/, [
+      [/deg in srgb,/g, "deg${NEW_CSS() ? ' in srgb' : ''},"],
+      [/deg in \$\{space\},/g, "deg${NEW_CSS() ? ` in ${space}` : ''},"],
+    ]);
+    older(/Ticks\.tsx$/, [
+      [/`round\((calc\(.*?\)), 1px\)`/, "(CSS.supports('left', 'round(1px, 1px)') ? `round($1, 1px)` : `$1`)"],
+    ]);
     // CopyAs keeps its format in a module variable: its setter is exported here so the panel's menu can set it too
     b.onLoad({ filter: /CopyAs\.tsx$/ }, (a) => ({
       contents: readFileSync(a.path, 'utf8') + '\nexport { remember as setCopyFormat };\n',
@@ -68,19 +78,50 @@ cpSync(path.join(here, 'index.html'), path.join(out, 'index.html'));
 // apply only where there is a real pointer: each :hover rule moves under (hover: hover). The bundle is flat after esbuild
 // (nesting lowered), so a brace walk is enough.
 function hoverOnly(css) {
-  const close = (s, open) => { for (let d = 0, j = open; j < s.length; j++) { if (s[j] === '{') d++; else if (s[j] === '}' && --d === 0) return j; } return s.length - 1; };
-  const split = (sel) => { const r = []; let d = 0, from = 0; for (let j = 0; j < sel.length; j++) { const c = sel[j]; if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; else if (c === ',' && !d) { r.push(sel.slice(from, j)); from = j + 1; } } return [...r, sel.slice(from)]; };
+  const close = (s, open) => {
+    for (let d = 0, j = open; j < s.length; j++) {
+      if (s[j] === '{') d++;
+      else if (s[j] === '}' && --d === 0) return j;
+    }
+    return s.length - 1;
+  };
+  const split = (sel) => {
+    const r = [];
+    let d = 0,
+      from = 0;
+    for (let j = 0; j < sel.length; j++) {
+      const c = sel[j];
+      if (c === '(' || c === '[') d++;
+      else if (c === ')' || c === ']') d--;
+      else if (c === ',' && !d) {
+        r.push(sel.slice(from, j));
+        from = j + 1;
+      }
+    }
+    return [...r, sel.slice(from)];
+  };
   let res = '';
-  for (let i = 0; i < css.length; ) {
+  for (let i = 0; i < css.length;) {
     const brace = css.indexOf('{', i);
     const semi = css.indexOf(';', i);
-    if (css[i] === '@' && semi !== -1 && (brace === -1 || semi < brace)) { res += css.slice(i, semi + 1); i = semi + 1; continue; }
-    if (brace === -1) { res += css.slice(i); break; }
+    if (css[i] === '@' && semi !== -1 && (brace === -1 || semi < brace)) {
+      res += css.slice(i, semi + 1);
+      i = semi + 1;
+      continue;
+    }
+    if (brace === -1) {
+      res += css.slice(i);
+      break;
+    }
     const end = close(css, brace);
-    const head = css.slice(i, brace), body = css.slice(brace + 1, end);
-    if (head.startsWith('@')) res += head + '{' + (/^@(media|supports|layer|container)/.test(head) ? hoverOnly(body) : body) + '}';
+    const head = css.slice(i, brace),
+      body = css.slice(brace + 1, end);
+    if (head.startsWith('@'))
+      res += head + '{' + (/^@(media|supports|layer|container)/.test(head) ? hoverOnly(body) : body) + '}';
     else {
-      const sels = split(head), hover = sels.filter((s) => s.includes(':hover')), rest = sels.filter((s) => !s.includes(':hover'));
+      const sels = split(head),
+        hover = sels.filter((s) => s.includes(':hover')),
+        rest = sels.filter((s) => !s.includes(':hover'));
       if (rest.length) res += rest.join(',') + '{' + body + '}';
       if (hover.length) res += '@media (hover:hover){' + hover.join(',') + '{' + body + '}}';
     }

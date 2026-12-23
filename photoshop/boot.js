@@ -3,11 +3,19 @@
 (() => {
   const host = window.uxpHost;
   let kept = null;
-  Object.defineProperty(window, 'localStorage', { value: {
-    getItem: (k) => kept?.[k] ?? null,
-    setItem(k, v) { kept[k] = String(v); host.postMessage(['keep', k, kept[k]]); },
-    removeItem(k) { delete kept[k]; host.postMessage(['keep', k, null]); },
-  } });
+  Object.defineProperty(window, 'localStorage', {
+    value: {
+      getItem: (k) => kept?.[k] ?? null,
+      setItem(k, v) {
+        kept[k] = String(v);
+        host.postMessage(['keep', k, kept[k]]);
+      },
+      removeItem(k) {
+        delete kept[k];
+        host.postMessage(['keep', k, null]);
+      },
+    },
+  });
   const hello = setInterval(() => host.postMessage(['hello']), 200);
   window.addEventListener('message', function start(e) {
     if (!Array.isArray(e.data) || e.data[0] !== 'kept') return;

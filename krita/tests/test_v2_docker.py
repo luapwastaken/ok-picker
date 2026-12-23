@@ -1,5 +1,6 @@
 """The docker's UI-free parts: layout maths, the art cache, channels, and the session (previous and recent colours, what
 is written to Krita and what is ignored, settings). The widgets themselves are driven inside Krita by tests/krita."""
+
 import sys
 import unittest
 from pathlib import Path
@@ -116,9 +117,18 @@ class ArtCacheTests(unittest.TestCase):
 
     def test_a_drag_with_a_fixed_value_never_redraws(self):
         o = (0.6, 0.1, 30.0)
-        keys = {artcache.plane_key("lc", (l / 100, 0.05 + c / 1000, 30.0), None, 64, 48) for l in range(20, 80, 3) for c in range(0, 200, 7)}
+        keys = {
+            artcache.plane_key("lc", (l / 100, 0.05 + c / 1000, 30.0), None, 64, 48)
+            for l in range(20, 80, 3)
+            for c in range(0, 200, 7)
+        }
         self.assertEqual(len(keys), 1)  # L by C at one hue: only the hue matters
-        ch = {artcache.plane_key("ch", (l / 100, c / 1000, h), 0.5, 64, 48) for l in range(20, 80, 5) for c in (10, 80) for h in (0, 90, 200)}
+        ch = {
+            artcache.plane_key("ch", (l / 100, c / 1000, h), 0.5, 64, 48)
+            for l in range(20, 80, 5)
+            for c in (10, 80)
+            for h in (0, 90, 200)
+        }
         self.assertEqual(len(ch), 1)  # C by H at a held value: nothing about the colour matters
         self.assertNotEqual(artcache.plane_key("ch", o, 0.5, 64, 48), artcache.plane_key("ch", o, 0.6, 64, 48))
         self.assertNotEqual(artcache.plane_key("ch", o, None, 64, 48), artcache.plane_key("ch", o, 0.5, 64, 48))
@@ -283,8 +293,15 @@ class SessionTests(unittest.TestCase):
 
     def test_the_colour_field_reads_any_syntax_and_says_when_it_cannot(self):
         s, io = make()
-        for text, hex6 in (("#ff8000", "#ff8000"), ("f80", "#ff8800"), ("rgb(0 128 255)", "#0080ff"), ("hsl(120 100% 25%)", "#008000"),
-                           ("oklch(0.7 0.1 200)", None), ("tomato", "#ff6347"), ("Ember: #e8643c", "#e8643c")):
+        for text, hex6 in (
+            ("#ff8000", "#ff8000"),
+            ("f80", "#ff8800"),
+            ("rgb(0 128 255)", "#0080ff"),
+            ("hsl(120 100% 25%)", "#008000"),
+            ("oklch(0.7 0.1 200)", None),
+            ("tomato", "#ff6347"),
+            ("Ember: #e8643c", "#e8643c"),
+        ):
             self.assertTrue(s.set_text(text), text)
             if hex6:
                 self.assertEqual(okcolor.to_hex(s.value), hex6, text)
@@ -347,9 +364,16 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(t.recent, ["#abcdef", "#123456"])
 
     def test_settings_that_make_no_sense_are_ignored(self):
-        store = Store({("ok_picker", "style"): "tabs", ("ok_picker", "model"): "lab", ("ok_picker", "plane"): "xy",
-                       ("ok_picker", "copy_format"): "pdf", ("ok_picker", "recent"): "#12,zzzzzz,#ABCDEF,#abcdef,#00ff00",
-                       ("ok_picker", "mode"): "hsl"})  # v1's key
+        store = Store(
+            {
+                ("ok_picker", "style"): "tabs",
+                ("ok_picker", "model"): "lab",
+                ("ok_picker", "plane"): "xy",
+                ("ok_picker", "copy_format"): "pdf",
+                ("ok_picker", "recent"): "#12,zzzzzz,#ABCDEF,#abcdef,#00ff00",
+                ("ok_picker", "mode"): "hsl",
+            }
+        )  # v1's key
         s = session.Session(Io(), store)
         self.assertEqual((s.style, s.model, s.plane, s.copy_format), ("square", "hsb", "lc", "hex"))
         self.assertEqual(s.recent, ["#abcdef", "#00ff00"])

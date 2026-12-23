@@ -1,5 +1,6 @@
 """Colour temperature as a light colour and back (Design Tools' src/shared/color/kelvin.ts): a blackbody's spectrum through
 an analytic fit of the CIE observer, over 6500 K's, so 6500 K is neutral as renderers have it."""
+
 import functools
 import math
 
@@ -36,7 +37,11 @@ def _blackbody(k):
         X += b * x
         Y += b * y
         Z += b * z
-    return ((3.2406 * X - 1.5372 * Y - 0.4986 * Z) / Y, (-0.9689 * X + 1.8758 * Y + 0.0415 * Z) / Y, (0.0557 * X - 0.204 * Y + 1.057 * Z) / Y)
+    return (
+        (3.2406 * X - 1.5372 * Y - 0.4986 * Z) / Y,
+        (-0.9689 * X + 1.8758 * Y + 0.0415 * Z) / Y,
+        (0.0557 * X - 0.204 * Y + 1.057 * Z) / Y,
+    )
 
 
 def kelvin_to_colour(k, l=0.9):

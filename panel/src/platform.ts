@@ -2,7 +2,8 @@
 import { host } from './bridge.ts';
 
 const asked = new URLSearchParams(location.search).get('platform');
-export const platform: 'windows' | 'android' | 'photoshop' = host ?? (asked === 'android' || asked === 'photoshop' ? asked : 'windows');
+export const platform: 'windows' | 'android' | 'photoshop' =
+  host ?? (asked === 'android' || asked === 'photoshop' ? asked : 'windows');
 export const android = platform === 'android';
 export const photoshop = platform === 'photoshop';
 /** what a person does to a button here */

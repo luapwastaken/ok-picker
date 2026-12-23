@@ -6,9 +6,24 @@ import type { Swatch } from 'dt:shared/types.ts';
 import { partPair, spreadCluster, type FixRules } from 'dt:renderer/tools/common/adjust.ts';
 import { makeStore } from './store.ts';
 
-export const VISION: [Cvd, string][] = [['protan', 'Protanopia'], ['deutan', 'Deuteranopia'], ['tritan', 'Tritanopia'], ['achromat', 'Achromatopsia']];
-export type CheckState = { view: 'vision' | 'print'; /** ΔE under which two colours look alike */ flagE: number; /** value steps under which two greys are one */ flagV: number; /** pairs meant to share a value */ ignored: string[] };
-export const checkStore = makeStore<CheckState>('cspPicker.check', { view: 'vision', flagE: 10, flagV: 6, ignored: [] });
+export const VISION: [Cvd, string][] = [
+  ['protan', 'Protanopia'],
+  ['deutan', 'Deuteranopia'],
+  ['tritan', 'Tritanopia'],
+  ['achromat', 'Achromatopsia'],
+];
+export type CheckState = {
+  view: 'vision' | 'print';
+  /** ΔE under which two colours look alike */ flagE: number;
+  /** value steps under which two greys are one */ flagV: number;
+  /** pairs meant to share a value */ ignored: string[];
+};
+export const checkStore = makeStore<CheckState>('cspPicker.check', {
+  view: 'vision',
+  flagE: 10,
+  flagV: 6,
+  ignored: [],
+});
 
 export type Problem = { list: Swatch[]; words: string; fix: Record<string, Oklch> | null; pairs: string[] };
 const pairKey = (a: Swatch, b: Swatch) => [a.id, b.id].sort().join('|');
@@ -27,28 +42,71 @@ function runsOf(pairs: { a: Swatch; b: Swatch }[]): Swatch[][] {
   return runs.map((r) => [...r].sort((a, b) => valueOf(a.oklch) - valueOf(b.oklch)));
 }
 
-export function checksOf(list: Swatch[], s: CheckState): { grey: Problem[]; vision: { kind: Cvd; name: string; problem: Problem | null }[] } {
+export function checksOf(
+  list: Swatch[],
+  s: CheckState,
+): { grey: Problem[]; vision: { kind: Cvd; name: string; problem: Problem | null }[] } {
   // a step kept by hand moves before a base, which takes its ramp with it
   const rules: FixRules = { rank: (w) => (w.step ? 0 : 1), contrast: [] };
   const bases = list.filter((w) => w.group === undefined || w.step === 0);
-  const grey = runsOf(valueCollisions(bases, s.flagV / 100).filter((x) => !s.ignored.includes(pairKey(x.a, x.b)))).map((run): Problem => {
-    const rest = bases.filter((w) => !run.includes(w)).map((w) => valueOf(w.oklch));
-    return { list: run, words: 'Same grey', fix: spreadCluster(run, s.flagV / 100, rest, rules).changes, pairs: run.flatMap((a, i) => run.slice(i + 1).map((b) => pairKey(a, b))) };
-  });
+  const grey = runsOf(valueCollisions(bases, s.flagV / 100).filter((x) => !s.ignored.includes(pairKey(x.a, x.b)))).map(
+    (run): Problem => {
+      const rest = bases.filter((w) => !run.includes(w)).map((w) => valueOf(w.oklch));
+      return {
+        list: run,
+        words: 'Same grey',
+        fix: spreadCluster(run, s.flagV / 100, rest, rules).changes,
+        pairs: run.flatMap((a, i) => run.slice(i + 1).map((b) => pairKey(a, b))),
+      };
+    },
+  );
   for (const id of new Set(list.map((w) => w.group))) {
     const steps = id === undefined ? [] : list.filter((w) => w.group === id);
-    const at = steps.findIndex((w, i) => i > 0 && Math.abs(valueOf(w.oklch) - valueOf(steps[i - 1].oklch)) < s.flagV / 100 && !s.ignored.includes(pairKey(w, steps[i - 1])));
-    if (at > 0) grey.push({ list: [steps[at - 1], steps[at]], words: 'Steps too close', fix: null, pairs: [pairKey(steps[at - 1], steps[at])] });
+    const at = steps.findIndex(
+      (w, i) =>
+        i > 0 &&
+        Math.abs(valueOf(w.oklch) - valueOf(steps[i - 1].oklch)) < s.flagV / 100 &&
+        !s.ignored.includes(pairKey(w, steps[i - 1])),
+    );
+    if (at > 0)
+      grey.push({
+        list: [steps[at - 1], steps[at]],
+        words: 'Steps too close',
+        fix: null,
+        pairs: [pairKey(steps[at - 1], steps[at])],
+      });
   }
-  const found = VISION.map(([kind, name]) => ({ kind, name, c: cvdClosest(list, kind, { flagBelow: s.flagE, skip: (a, b) => !apart(a, b) }) }));
+  const found = VISION.map(([kind, name]) => ({
+    kind,
+    name,
+    c: cvdClosest(list, kind, { flagBelow: s.flagE, skip: (a, b) => !apart(a, b) }),
+  }));
   const same = (x: CvdClosest | null, y: CvdClosest) => !!x?.flag && pairKey(x.a, x.b) === pairKey(y.a, y.b);
   return {
     grey,
     vision: found.map(({ kind, name, c }) => ({
-      kind, name,
+      kind,
+      name,
       // a pair that several kinds of vision merge is parted for all of them at once
-      problem: c?.flag ? { list: [c.a, c.b], words: `Look alike, ΔE ${c.deltaE.toFixed(1)}`, fix: partPair(c.a, c.b, found.filter((x) => same(x.c, c)).map((x) => x.kind), s.flagE, list, rules).changes, pairs: [] } : null,
+      problem: c?.flag
+        ? {
+            list: [c.a, c.b],
+            words: `Look alike, ΔE ${c.deltaE.toFixed(1)}`,
+            fix: partPair(
+              c.a,
+              c.b,
+              found.filter((x) => same(x.c, c)).map((x) => x.kind),
+              s.flagE,
+              list,
+              rules,
+            ).changes,
+            pairs: [],
+          }
+        : null,
     })),
   };
 }
-export const asSeen = (kind: Cvd) => (o: Oklch): Oklch => simulateCvd(o, kind);
+export const asSeen =
+  (kind: Cvd) =>
+  (o: Oklch): Oklch =>
+    simulateCvd(o, kind);

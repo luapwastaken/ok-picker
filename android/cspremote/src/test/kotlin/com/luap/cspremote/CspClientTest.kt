@@ -1,16 +1,16 @@
 package com.luap.cspremote
 
+import java.io.ByteArrayInputStream
+import java.net.ConnectException
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.net.ConnectException
-import java.net.InetSocketAddress
-import java.net.Socket
-import java.util.concurrent.CopyOnWriteArrayList
 
 class CspClientTest {
     private val host = FakeCspHost()
@@ -19,21 +19,40 @@ class CspClientTest {
     private class Rec : CspListener {
         val conn = CopyOnWriteArrayList<ConnectionState>()
         val colors = CopyOnWriteArrayList<ColorState>()
+
         @Volatile var password: String? = null
+
         @Volatile var spec: String? = null
-        override fun onConnection(state: ConnectionState) { conn += state }
-        override fun onColor(state: ColorState) { colors += state }
-        override fun onPasswordRotated(password: String) { this.password = password }
-        override fun onServerSpec(version: String) { spec = version }
+        override fun onConnection(state: ConnectionState) {
+            conn += state
+        }
+        override fun onColor(state: ColorState) {
+            colors += state
+        }
+        override fun onPasswordRotated(password: String) {
+            this.password = password
+        }
+        override fun onServerSpec(version: String) {
+            spec = version
+        }
     }
 
-    @After fun tearDown() { clients.forEach { it.close() }; host.close() }
+    @After fun tearDown() {
+        clients.forEach { it.close() }
+        host.close()
+    }
 
     private fun fresh(rec: Rec, poll: Long = 50, password: String = host.qrPassword) =
-        CspClient(listOf("127.0.0.1"), host.port, host.generation, password, null, rec, poll).also { clients += it; it.start() }
+        CspClient(listOf("127.0.0.1"), host.port, host.generation, password, null, rec, poll).also {
+            clients += it
+            it.start()
+        }
 
     private fun saved(rec: Rec, pw: String, poll: Long = 50) =
-        CspClient(listOf("127.0.0.1"), host.port, host.generation, null, pw, rec, poll).also { clients += it; it.start() }
+        CspClient(listOf("127.0.0.1"), host.port, host.generation, null, pw, rec, poll).also {
+            clients += it
+            it.start()
+        }
 
     private fun await(what: String, ms: Long = 5000, cond: () -> Boolean) {
         val end = System.currentTimeMillis() + ms
@@ -97,7 +116,10 @@ class CspClientTest {
 
     @Test fun unpairedWithoutCredentials() {
         val rec = Rec()
-        CspClient(listOf("127.0.0.1"), host.port, host.generation, null, null, rec).also { clients += it; it.start() }
+        CspClient(listOf("127.0.0.1"), host.port, host.generation, null, null, rec).also {
+            clients += it
+            it.start()
+        }
         assertEquals(listOf<ConnectionState>(ConnectionState.Unpaired), rec.conn.toList())
         assertTrue(host.logins.isEmpty())
     }
@@ -110,7 +132,13 @@ class CspClientTest {
         await("last colour") { host.rgb.toList() == listOf(299 % 256, (299 * 7) % 256, 128) }
         assertTrue("sent ${host.colorsReceived.size}", host.colorsReceived.size <= 300)
         // frames carry no ColorSpaceKind / ColorIndex
-        assertTrue(c.log.entries().filter { it.outgoing && it.command == "SetCurrentColor" }.none { "ColorSpaceKind" in it.detail || "ColorIndex" in it.detail })
+        assertTrue(
+            c.log.entries().filter { it.outgoing && it.command == "SetCurrentColor" }.none {
+                "ColorSpaceKind" in
+                    it.detail ||
+                    "ColorIndex" in it.detail
+            }
+        )
     }
 
     @Test fun stateEmittedOnlyOnChangeWithScale() {
@@ -124,7 +152,14 @@ class CspClientTest {
         val s = rec.colors[0]
         assertEquals(listOf(18, 52, 86, 1), listOf(s.r, s.g, s.b, s.index))
         assertTrue(s.manipulating && s.canSet && !s.transparent)
-        assertEquals(Swatch(false, 180f, 0.25f, 1f), s.main.copy(h = Math.round(s.main.h).toFloat(), x = Math.round(s.main.x * 100) / 100f))
+        assertEquals(
+            Swatch(false, 180f, 0.25f, 1f),
+            s.main.copy(
+                h = Math.round(s.main.h).toFloat(),
+                x =
+                    Math.round(s.main.x * 100) / 100f
+            )
+        )
         assertEquals(Swatch(false, 360f, 1f, 0f), s.sub)
         Thread.sleep(400) // ~8 polls, no change
         assertEquals(1, rec.colors.size)
@@ -166,7 +201,8 @@ class CspClientTest {
             await("refused $reason") { ConnectionState.Refused(reason) in rec.conn }
             Thread.sleep(700) // permanent: no second attempt
             assertEquals(1, h.logins.size)
-            c.close(); h.close()
+            c.close()
+            h.close()
         }
         host.refuse = "ServerUnready" // transient: retried
         val rec = Rec()
@@ -202,7 +238,14 @@ class CspClientTest {
         val rec = Rec()
         fresh(rec)
         await("connected") { ConnectionState.Connected in rec.conn }
-        val refused = try { Socket().use { it.connect(InetSocketAddress("127.0.0.1", host.port), 1000) }; false } catch (e: ConnectException) { true }
+        val refused = try {
+            Socket().use { it.connect(InetSocketAddress("127.0.0.1", host.port), 1000) }
+            false
+        } catch (
+            e: ConnectException
+        ) {
+            true
+        }
         assertTrue("second client should be refused", refused)
     }
 

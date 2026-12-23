@@ -10,6 +10,7 @@ Known gaps against culori: color() profiles other than srgb, srgb-linear and dis
 rec2020, xyz*) read as invalid; `none` channels read as 0; a unit culori cannot tokenise ("10px") reads as invalid
 where culori itself throws.
 """
+
 import json
 import math
 import re
@@ -22,11 +23,17 @@ from .models import hex_to_oklch, keep_hue
 from .okcolor import clamp01, norm_hue
 
 
-
 # ---- culori's tokenizer ----
 
 _FUNCTION, _IDENT, _NUMBER, _PERCENT, _CLOSE, _NONE, _HUE, _ALPHA = (
-    "function", "ident", "number", "percentage", ")", "none", "hue", "alpha",
+    "function",
+    "ident",
+    "number",
+    "percentage",
+    ")",
+    "none",
+    "hue",
+    "alpha",
 )
 _HUE_UNITS = {"deg": 1, "rad": 180 / math.pi, "grad": 9 / 10, "turn": 360}
 _IDENT_START = re.compile(r"[^\x00-\x7F]|[a-zA-Z_]")
@@ -249,7 +256,12 @@ def _parse_hex(color):
     n = int(d, 16)
     k = len(d)
     if k == 3:
-        return {"mode": "rgb", "r": (((n >> 8) & 0xF) | ((n >> 4) & 0xF0)) / 255, "g": (((n >> 4) & 0xF) | (n & 0xF0)) / 255, "b": ((n & 0xF) | ((n << 4) & 0xF0)) / 255}
+        return {
+            "mode": "rgb",
+            "r": (((n >> 8) & 0xF) | ((n >> 4) & 0xF0)) / 255,
+            "g": (((n >> 4) & 0xF) | (n & 0xF0)) / 255,
+            "b": ((n & 0xF) | ((n << 4) & 0xF0)) / 255,
+        }
     if k == 4:
         return {
             "mode": "rgb",
@@ -260,7 +272,13 @@ def _parse_hex(color):
         }
     if k == 6:
         return {"mode": "rgb", "r": ((n >> 16) & 0xFF) / 255, "g": ((n >> 8) & 0xFF) / 255, "b": (n & 0xFF) / 255}
-    return {"mode": "rgb", "r": ((n >> 24) & 0xFF) / 255, "g": ((n >> 16) & 0xFF) / 255, "b": ((n >> 8) & 0xFF) / 255, "alpha": (n & 0xFF) / 255}
+    return {
+        "mode": "rgb",
+        "r": ((n >> 24) & 0xFF) / 255,
+        "g": ((n >> 16) & 0xFF) / 255,
+        "b": ((n >> 8) & 0xFF) / 255,
+        "alpha": (n & 0xFF) / 255,
+    }
 
 
 def _alpha_legacy(m, i):
@@ -290,7 +308,11 @@ def _parse_rgb_legacy(color):
 
 def _parse_named(color):
     n = NAMED.get(color.lower())
-    return None if n is None else {"mode": "rgb", "r": ((n >> 16) & 0xFF) / 255, "g": ((n >> 8) & 0xFF) / 255, "b": (n & 0xFF) / 255}
+    return (
+        None
+        if n is None
+        else {"mode": "rgb", "r": ((n >> 16) & 0xFF) / 255, "g": ((n >> 8) & 0xFF) / 255, "b": (n & 0xFF) / 255}
+    )
 
 
 def _parse_hsl(parsed):
@@ -502,7 +524,9 @@ def to_oklch(color, hue=0.0):
     elif m == "lch":
         c = g("c", 0)
         h = g("h", 0)
-        rgb = _lab_to_rgb(g("l", 0), c * math.cos(h / 180 * math.pi) if c else 0, c * math.sin(h / 180 * math.pi) if c else 0)
+        rgb = _lab_to_rgb(
+            g("l", 0), c * math.cos(h / 180 * math.pi) if c else 0, c * math.sin(h / 180 * math.pi) if c else 0
+        )
     else:  # p3
         rgb = _p3_to_rgb(g("r", 0), g("g", 0), g("b", 0))
     return okcolor.to_oklch(*rgb, hue)
@@ -608,11 +632,19 @@ _BARE_HEX = re.compile(r"^(?:(.*?)\s*[:=]\s*)?((?:0x)?(?:[0-9a-f]{3}|[0-9a-f]{6}
 _KEYWORD = re.compile(r"^(?:(.*?)\s*[:=]\s*)?([a-z]+)$", re.I | re.A)
 _COMMENT = re.compile(rf"/\*.*?\*/|(?:^|[{_WS}])//.*$")
 _N = r"[+-]?(?:\d+\.?\d*|\.\d+)"
-_NUMBERS = re.compile(rf"^(\[)?\s*({_N})(?:\s*,\s*|\s+)({_N})(?:\s*,\s*|\s+)({_N})(?:(?:\s*,\s*|\s+)({_N}))?\s*\]?$", re.A)
+_NUMBERS = re.compile(
+    rf"^(\[)?\s*({_N})(?:\s*,\s*|\s+)({_N})(?:\s*,\s*|\s+)({_N})(?:(?:\s*,\s*|\s+)({_N}))?\s*\]?$", re.A
+)
 _ALPHA_NOTE = "Alpha is ignored"
 _ALPHA = re.compile(r"#(?:[0-9a-f]{4}|[0-9a-f]{8})\b|\b(?:rgba|hsla)\(|/\s*[\d.]+%?\s*\)", re.I | re.A)
 _ARG = re.compile(r"^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%|deg|rad|grad|turn)?$", re.I | re.A)
-_PERCENT_OF = {"rgb": (255, 255, 255), "hsl": ("hue", 100, 100), "oklch": (1, 0.4, "hue"), "oklab": (1, 0.4, 0.4), "lab": (100, 125, 125)}
+_PERCENT_OF = {
+    "rgb": (255, 255, 255),
+    "hsl": ("hue", 100, 100),
+    "oklch": (1, 0.4, "hue"),
+    "oklab": (1, 0.4, 0.4),
+    "lab": (100, 125, 125),
+}
 _TO_DEG = {"": 1, "deg": 1, "rad": 180 / math.pi, "grad": 0.9, "turn": 360}
 
 
@@ -697,7 +729,9 @@ def _from_hex_digits(digits):
 
 def _find_colours(item):
     """The colours written in one item, each with its source text; None when there is none."""
-    found = [(m.start(), m.group(0), _from_function(m.group(1).lower(), m.group(2), m.group(0))) for m in _FN.finditer(item)]
+    found = [
+        (m.start(), m.group(0), _from_function(m.group(1).lower(), m.group(2), m.group(0))) for m in _FN.finditer(item)
+    ]
     found += [(m.start(), m.group(0), _from_hex_digits(m.group(1))) for m in _HASH_HEX.finditer(item)]
     found.sort(key=lambda f: f[0])
     if found:
@@ -712,7 +746,9 @@ def _find_colours(item):
 
 _DERIVED_NOTE = "Skipped the hex twins and the on-primary colour, which are worked out from the colours"
 _DECL = re.compile(r"--([\w-]+)\s*:[^;\n}]*;?", re.A)  # a custom property
-_BLOCK_LINE = re.compile(r"^\s*(?:[:@.#\w-]+(?:\s+\w+)?\s*)?\{\s*$|^\s*\}\s*$", re.M)  # a rule's opening or closing line
+_BLOCK_LINE = re.compile(
+    r"^\s*(?:[:@.#\w-]+(?:\s+\w+)?\s*)?\{\s*$|^\s*\}\s*$", re.M
+)  # a rule's opening or closing line
 _NAMED_DECL = re.compile(r"^\s*--([\w-]+)\s*:\s*([^;]*?)\s*;\s*/\*\s*(.*?)\s*\*/\s*$")
 _ON_PRIMARY = re.compile(r"(?:color-)?on-primary(?:-hex)?")
 
@@ -752,7 +788,13 @@ def _token_value(v):
     if len(c) != 3 or not all(_is_number(x) for x in c):
         return None
     numbers, space = " ".join(js_str(x) for x in c), v.get("colorSpace")
-    return f"{space}({numbers})" if space in ("oklch", "oklab") else f"color({space} {numbers})" if space in ("srgb", "display-p3") else None
+    return (
+        f"{space}({numbers})"
+        if space in ("oklch", "oklab")
+        else f"color({space} {numbers})"
+        if space in ("srgb", "display-p3")
+        else None
+    )
 
 
 def _is_number(x):
@@ -783,7 +825,11 @@ def _json_lines(text):
 
     def full(o):
         ok = o.get("oklch")
-        return f"oklch({' '.join(js_str(x) for x in ok)})" if isinstance(ok, list) and len(ok) == 3 and all(_is_number(x) for x in ok) else None
+        return (
+            f"oklch({' '.join(js_str(x) for x in ok)})"
+            if isinstance(ok, list) and len(ok) == 3 and all(_is_number(x) for x in ok)
+            else None
+        )
 
     def walk(v, key):
         if isinstance(v, list):
@@ -797,7 +843,18 @@ def _json_lines(text):
         mine = ext.get("com.designtools") if isinstance(ext, dict) else None
         mine = mine if isinstance(mine, dict) else {}
         value = v.get("$value")
-        colour = full(v) or full(mine) or first(_token_value(value) if isinstance(value, dict) else None, v.get("hex"), value, v.get("value"), v.get("color"), v.get("colour"))
+        colour = (
+            full(v)
+            or full(mine)
+            or first(
+                _token_value(value) if isinstance(value, dict) else None,
+                v.get("hex"),
+                value,
+                v.get("value"),
+                v.get("color"),
+                v.get("colour"),
+            )
+        )
         if isinstance(colour, str):
             role = mine.get("role")
             add(colour, first(mine.get("name"), v.get("name"), key), role if isinstance(role, str) else key)

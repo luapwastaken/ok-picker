@@ -5,6 +5,7 @@ targets are each ramp's own steps.
 Blending is per channel on 0..1 values, then mixed by opacity: out = B + (f(B, L) - B) * a. The channels are gamma-encoded
 sRGB, or linear light with space "linear". Every layer's result is rounded to 8 bits, as an 8-bit document does. The solver
 is a generator that yields while it works: `solve_recipe` runs it to the end."""
+
 import math
 from collections import namedtuple
 
@@ -49,8 +50,11 @@ def _oklab_linear(lr, lg, lb):
     l = _cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
     m = _cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
     s = _cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
-    return (0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-            0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s)
+    return (
+        0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    )
 
 
 def _srgb_to_oklab(r, g, b):
@@ -62,8 +66,11 @@ def _oklch_to_srgb(L, C, h):
     l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
     m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
     s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-    return (_from_linear(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), _from_linear(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-            _from_linear(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s))
+    return (
+        _from_linear(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+        _from_linear(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+        _from_linear(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+    )
 
 
 def _in_gamut(c):
@@ -99,7 +106,10 @@ def composite8(base, top, mode, pct, space="srgb", cover=1):
 
 # ── solving one layer ───────────────────────────────────────────────────────────────────────────
 
-_TYPICAL, _LEAN = {"multiply": 0.8}, 0.02  # many pairs fit about equally: lean toward 80 % for a shadow, 30 % for a light
+_TYPICAL, _LEAN = (
+    {"multiply": 0.8},
+    0.02,
+)  # many pairs fit about equally: lean toward 80 % for a shadow, 30 % for a light
 _SEARCH = {"multiply": (0.25, 0.3)}  # the least lightness and opacity tried
 _OPACITIES = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1)
 _GRID_L = 10
@@ -148,7 +158,9 @@ def _solve_layer(mode, items, space):
     typical = _TYPICAL.get(mode, 0.3)
     f, linear = _BLEND[mode], space != "srgb"
     wsum = sum(w for _, _, _, w in items)
-    flat = [(tuple(_to_linear(v / 255) if linear else v / 255 for v in base), target, w) for _, base, target, w in items]
+    flat = [
+        (tuple(_to_linear(v / 255) if linear else v / 255 for v in base), target, w) for _, base, target, w in items
+    ]
 
     def cost_of(m, a, most=math.inf):
         """The mean distance plus the lean; gives up once it is sure to pass `most`."""
@@ -268,14 +280,22 @@ def solve_steps(flats, space="srgb", light_mode="add"):
     dirty = [f for f in chars if is_muddy(f, shade_flat(f.hex, [shadow], space), f.shadow)]
     dirty_ids = {f.id for f in dirty}
     picked = sorted(dirty, key=lambda f: -f.star)
-    picked += sorted((f for f in chars if shadow.dist[f.id] > OFF and f.id not in dirty_ids), key=lambda f: -shadow.dist[f.id])
+    picked += sorted(
+        (f for f in chars if shadow.dist[f.id] > OFF and f.id not in dirty_ids), key=lambda f: -shadow.dist[f.id]
+    )
     picked = picked[:2]
     if picked and len(picked) < len(chars):
         ids = [f.id for f in picked]
-        second = [item(f, f.shadow, composite8(hex_rgb(f.hex), first, "multiply", shadow.pct, space)) for f in chars if f.id in ids]
+        second = [
+            item(f, f.shadow, composite8(hex_rgb(f.hex), first, "multiply", shadow.pct, space))
+            for f in chars
+            if f.id in ids
+        ]
         s = yield from _solve_layer("multiply", second, space)
         before = max(shadow.dist[i] for i in ids)
-        if s.worst[1] < before * 0.85 or any(f.id in ids and not is_muddy(f, shade_flat(f.hex, [shadow, s], space), f.shadow) for f in dirty):
+        if s.worst[1] < before * 0.85 or any(
+            f.id in ids and not is_muddy(f, shade_flat(f.hex, [shadow, s], space), f.shadow) for f in dirty
+        ):
             shadow2, clip = s, ids
     light = yield from _solve_layer(light_mode, [item(f, f.light) for f in chars], space)
     return Recipe(space, shadow, shadow2, clip, cast, light)
@@ -356,20 +376,64 @@ def rows_of(r, flats, light, shadow, rim, mood, on):
     names = {f.id: f.name for f in flats}
 
     def solved(key, label, s, shown, note, fit=None, tone=""):
-        return Row(key, label, s.mode, s.hex, s.pct, shown, note, fit or fit_word(s.worst[1], names[s.worst[0]]),
-                   _tone(s.worst[1]) if tone == "" else tone)
+        return Row(
+            key,
+            label,
+            s.mode,
+            s.hex,
+            s.pct,
+            shown,
+            note,
+            fit or fit_word(s.worst[1], names[s.worst[0]]),
+            _tone(s.worst[1]) if tone == "" else tone,
+        )
 
-    out = [Row("rim", "Rim", "add", typed_hex(light), rim, "rim" in on, "over the character", "set by you", None),
-           Row("mood", "Mood", "overlay", typed_hex(shadow), mood, "mood" in on, "over the whole picture", "set by you", None),
-           solved("light", "Light", r.light, "light" in on, "over the character")]
+    out = [
+        Row("rim", "Rim", "add", typed_hex(light), rim, "rim" in on, "over the character", "set by you", None),
+        Row(
+            "mood",
+            "Mood",
+            "overlay",
+            typed_hex(shadow),
+            mood,
+            "mood" in on,
+            "over the whole picture",
+            "set by you",
+            None,
+        ),
+        solved("light", "Light", r.light, "light" in on, "over the character"),
+    ]
     above = ""
     if r.shadow2:
         clip = [names[i] for i in r.clip]
         above = f"; the layer above adjusts {' and '.join(clip)}"
-        fit = f"{fit_word(r.shadow2.worst[1], names[r.shadow2.worst[0]])}, Shadow under it" if "shadow" in on else "needs the Shadow under it"
-        out.append(solved("shadow2", "Shadow 2", r.shadow2, "shadow2" in on and "shadow" in on, f"clipped to: {', '.join(clip)}", fit))
+        fit = (
+            f"{fit_word(r.shadow2.worst[1], names[r.shadow2.worst[0]])}, Shadow under it"
+            if "shadow" in on
+            else "needs the Shadow under it"
+        )
+        out.append(
+            solved(
+                "shadow2",
+                "Shadow 2",
+                r.shadow2,
+                "shadow2" in on and "shadow" in on,
+                f"clipped to: {', '.join(clip)}",
+                fit,
+            )
+        )
     word = fit_word(r.shadow.worst[1], names[r.shadow.worst[0]])
-    out.append(solved("shadow", "Shadow", r.shadow, "shadow" in on, "clipped to the character", word + above, None if r.shadow2 else _tone(r.shadow.worst[1])))
+    out.append(
+        solved(
+            "shadow",
+            "Shadow",
+            r.shadow,
+            "shadow" in on,
+            "clipped to the character",
+            word + above,
+            None if r.shadow2 else _tone(r.shadow.worst[1]),
+        )
+    )
     if r.cast:
         out.append(solved("cast", "Cast shadow", r.cast, "cast" in on, "on the background"))
     return out
@@ -377,4 +441,7 @@ def rows_of(r, flats, light, shadow, rim, mood, on):
 
 def recipe_text(rows, space="srgb"):
     """The layers shown as plain text, top of the stack first."""
-    return "\n".join(["Layers (linear)" if space == "linear" else "Layers"] + [f"{r.name}: {MODE_NAME[r.mode]} {r.hex} at {r.pct}%, {r.note}" for r in rows if r.on])
+    return "\n".join(
+        ["Layers (linear)" if space == "linear" else "Layers"]
+        + [f"{r.name}: {MODE_NAME[r.mode]} {r.hex} at {r.pct}%, {r.note}" for r in rows if r.on]
+    )

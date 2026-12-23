@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "eqeqeq": "warn",
+    "id-length": ["warn", { "min": 2, "exceptions": ["x", "y", "z", "T", "_", "a", "b", "r", "g", "h", "s", "l", "c", "v", "k", "i"] }],
+    "prefer-const": "warn",
+    "prefer-template": "warn",
+    "unicorn/no-lonely-if": "warn",
+    "no-deprecated": "deny",
+    "typescript/explicit-function-return-type": "allow",
+    "eslint/require-await": "allow",
+    "typescript/unbound-method": "allow",
+    "typescript/no-floating-promises": "allow",
+    "typescript/require-array-sort-compare": "allow",
+    "typescript/no-redundant-type-constituents": "allow",
+    "eslint/no-multi-assign": "warn"
+  },
+  "ignorePatterns": ["design-tools/**", "**/dist/**", "krita/tests/fixtures*.json"]
+}

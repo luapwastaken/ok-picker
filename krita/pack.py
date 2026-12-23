@@ -3,6 +3,7 @@
 Krita's importer needs the folder itself as an entry in the zip, which Compress-Archive does not
 write, and the zip must not carry __pycache__.
 """
+
 import zipfile
 from pathlib import Path
 

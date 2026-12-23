@@ -1,4 +1,5 @@
 """Two colours mixed on screen (OKLab, or OKLCH round either way) or as paint, with a midpoint bias. Always inside sRGB."""
+
 import math
 
 from .km import colour_of, mix_curves, paint_of

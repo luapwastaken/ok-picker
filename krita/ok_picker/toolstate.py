@@ -5,6 +5,7 @@ the owner calls `flush` once things rest.
 
 A row is a dict: id, name, and either `ramp` (its settings, so it opens again; `hero` on at most one) or `colours` with
 optional `names`."""
+
 import json
 import math
 import re
@@ -20,12 +21,35 @@ from .space import hex_of
 from .value import hold_value, value_of
 from .zones import DEFAULT_STRENGTHS, GROUND, LAMPS
 
-TOOLS = (("ramp", "Ramp"), ("mix", "Mix"), ("harmony", "Harmony"), ("light", "Light"), ("layers", "Layers"), ("palette", "Palette"), ("check", "Check"), ("vary", "Vary"))
+TOOLS = (
+    ("ramp", "Ramp"),
+    ("mix", "Mix"),
+    ("harmony", "Harmony"),
+    ("light", "Light"),
+    ("layers", "Layers"),
+    ("palette", "Palette"),
+    ("check", "Check"),
+    ("vary", "Vary"),
+)
 TOOL_IDS = tuple(i for i, _ in TOOLS)
-PARTS = (("styles", "Styles"), ("area", "Picker"), ("numbers", "Numbers"), ("sliders", "Sliders"), ("holds", "Hold"), ("hex", "Colour code"), ("current", "Current and previous"), ("tints", "Tints"), ("recent", "Recent"))
+PARTS = (
+    ("styles", "Styles"),
+    ("area", "Picker"),
+    ("numbers", "Numbers"),
+    ("sliders", "Sliders"),
+    ("holds", "Hold"),
+    ("hex", "Colour code"),
+    ("current", "Current and previous"),
+    ("tints", "Tints"),
+    ("recent", "Recent"),
+)
 PART_IDS = tuple(i for i, _ in PARTS + TOOLS)
 # what a layout starts from: the parts shown, and the tools behind tabs
-PRESETS = {"full": (tuple(i for i, _ in PARTS if i != "sliders"), TOOL_IDS), "compact": (("area", "holds", "hex"), TOOL_IDS), "minimal": (("area",), ())}
+PRESETS = {
+    "full": (tuple(i for i, _ in PARTS if i != "sliders"), TOOL_IDS),
+    "compact": (("area", "holds", "hex"), TOOL_IDS),
+    "minimal": (("area",), ()),
+}
 LAYER_KEYS = ("rim", "mood", "light", "shadow2", "shadow", "cast")
 
 
@@ -33,7 +57,9 @@ LAYER_KEYS = ("rim", "mood", "light", "shadow2", "shadow", "cast")
 
 
 def number(v, lo, hi, other):
-    return min(hi, max(lo, v)) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else other
+    return (
+        min(hi, max(lo, v)) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else other
+    )
 
 
 def colour(v, other=None):
@@ -52,10 +78,21 @@ def _strings(v, options=None):
 def clean_ramp(s):
     s = s if isinstance(s, dict) else {}
     r = ramp.make_ramp(
-        colour(s.get("base"), (0.6, 0.12, 40)), colour(s.get("light")), colour(s.get("shadow")), _one_of(s.get("material"), {m.id for m in ramp.MATERIALS}, "cloth"),
-        number(s.get("push"), 0, 2, 0), number(s.get("hueShift"), -1, 1, 0), number(s.get("sat"), -1, 1, 0), round(number(s.get("steps"), 3, 9, 5)))
+        colour(s.get("base"), (0.6, 0.12, 40)),
+        colour(s.get("light")),
+        colour(s.get("shadow")),
+        _one_of(s.get("material"), {m.id for m in ramp.MATERIALS}, "cloth"),
+        number(s.get("push"), 0, 2, 0),
+        number(s.get("hueShift"), -1, 1, 0),
+        number(s.get("sat"), -1, 1, 0),
+        round(number(s.get("steps"), 3, 9, 5)),
+    )
     edits = s.get("edits")
-    r["edits"] = {k: colour(v) for k, v in edits.items() if re.fullmatch(r"-?[1-9]", k) and colour(v)} if isinstance(edits, dict) else {}
+    r["edits"] = (
+        {k: colour(v) for k, v in edits.items() if re.fullmatch(r"-?[1-9]", k) and colour(v)}
+        if isinstance(edits, dict)
+        else {}
+    )
     return r
 
 
@@ -66,7 +103,10 @@ def _clean_row(r):
     made = r.get("ramp")
     if not isinstance(made, dict) and not colours:
         return None
-    out = {"id": r["id"] if isinstance(r.get("id"), str) else new_id(), "name": r["name"] if isinstance(r.get("name"), str) else "Colours"}
+    out = {
+        "id": r["id"] if isinstance(r.get("id"), str) else new_id(),
+        "name": r["name"] if isinstance(r.get("name"), str) else "Colours",
+    }
     if isinstance(made, dict):
         return {**out, "ramp": clean_ramp(made), **({"hero": True} if r.get("hero") else {})}
     names = r.get("names")
@@ -79,7 +119,13 @@ def _clean_palettes(s):
     for p in s["list"] if isinstance(s.get("list"), list) else []:
         if isinstance(p, dict):
             rows = p.get("rows")
-            out.append({"id": str(p.get("id") or new_id()), "name": str(p.get("name") or "Palette"), "rows": [r for r in map(_clean_row, rows if isinstance(rows, list) else []) if r]})
+            out.append(
+                {
+                    "id": str(p.get("id") or new_id()),
+                    "name": str(p.get("name") or "Palette"),
+                    "rows": [r for r in map(_clean_row, rows if isinstance(rows, list) else []) if r],
+                }
+            )
     out = out or [new_palette("Palette 1")]
     return {"list": out, "at": s.get("at") if any(p["id"] == s.get("at") for p in out) else out[0]["id"]}
 
@@ -96,21 +142,36 @@ def _clean_anchors(s):
 def _clean_light(s):
     v = s.get("strengths")
     own = isinstance(v, list) and len(v) == 4
-    return {"strengths": tuple(number(x, lo, hi, d) for x, (_, _, lo, hi), d in zip(v, LAMPS, DEFAULT_STRENGTHS)) if own else None,
-            "rim": colour(s.get("rim")), "ground": colour(s.get("ground"), GROUND), "azimuth": number(s.get("azimuth"), -180, 180, -45), "elevation": number(s.get("elevation"), -90, 90, 45),
-            "view": _one_of(s.get("view"), ("zones", "object"), "zones")}
+    return {
+        "strengths": tuple(number(x, lo, hi, d) for x, (_, _, lo, hi), d in zip(v, LAMPS, DEFAULT_STRENGTHS))
+        if own
+        else None,
+        "rim": colour(s.get("rim")),
+        "ground": colour(s.get("ground"), GROUND),
+        "azimuth": number(s.get("azimuth"), -180, 180, -45),
+        "elevation": number(s.get("elevation"), -90, 90, 45),
+        "view": _one_of(s.get("view"), ("zones", "object"), "zones"),
+    }
 
 
 def _clean_object(s):
     v = s.get("surface")
     own = {k: number(v.get(k), 0, 1, None) for k, _ in finish.SLIDERS} if isinstance(v, dict) else {}
-    return {"shape": _one_of(s.get("shape"), dict(lit.SHAPES), "sphere"), "fold": _one_of(s.get("fold"), dict(lit.FOLDS), "curtain"), "banded": s.get("banded") is True,
-            "surface": {**{k: x for k, x in own.items() if x is not None}, **({"across": True} if own and v.get("across") is True else {})}}
+    return {
+        "shape": _one_of(s.get("shape"), dict(lit.SHAPES), "sphere"),
+        "fold": _one_of(s.get("fold"), dict(lit.FOLDS), "curtain"),
+        "banded": s.get("banded") is True,
+        "surface": {
+            **{k: x for k, x in own.items() if x is not None},
+            **({"across": True} if own and v.get("across") is True else {}),
+        },
+    }
 
 
 def _clean_parts(s):
     """The picker's parts and the tools in order; which are shown (a tool: pinned open), and which tools are behind tabs.
     A layout saved by an older version gets what has been added since: a part last in the order, a tool as a tab."""
+
     def ids(v):
         return list(dict.fromkeys(_strings(v, PART_IDS)))
 
@@ -126,27 +187,69 @@ def _path(v):
 
 
 def _tones(v):
-    return {k.id: v[k.id] for k in variations.KINDS if k.tones and v.get(k.id) in dict(k.tones)} if isinstance(v, dict) else {}
+    return (
+        {k.id: v[k.id] for k in variations.KINDS if k.tones and v.get(k.id) in dict(k.tones)}
+        if isinstance(v, dict)
+        else {}
+    )
 
 
 _PARTS = {
     "tabs": lambda s: {"open": _one_of(s.get("open"), TOOL_IDS, None)},
     "anchors": _clean_anchors,
     "ramp": lambda s: {**clean_ramp(s), "follow": s.get("follow") is not False},
-    "mix": lambda s: {"a": colour(s.get("a")), "b": colour(s.get("b")), "steps": round(number(s.get("steps"), 3, 12, 5)), "path": _one_of(s.get("path"), dict(PATHS), "lab"), "mid": number(s.get("mid"), MID_MIN, MID_MAX, 0.5)},
-    "paints": lambda s: {"owned": _strings(s["owned"], {p.id for p in PIGMENTS}) if isinstance(s.get("owned"), list) else [p.id for p in PIGMENTS], "most": round(number(s.get("most"), 1, 3, 2))},
+    "mix": lambda s: {
+        "a": colour(s.get("a")),
+        "b": colour(s.get("b")),
+        "steps": round(number(s.get("steps"), 3, 12, 5)),
+        "path": _one_of(s.get("path"), dict(PATHS), "lab"),
+        "mid": number(s.get("mid"), MID_MIN, MID_MAX, 0.5),
+    },
+    "paints": lambda s: {
+        "owned": _strings(s["owned"], {p.id for p in PIGMENTS})
+        if isinstance(s.get("owned"), list)
+        else [p.id for p in PIGMENTS],
+        "most": round(number(s.get("most"), 1, 3, 2)),
+    },
     "light": _clean_light,
-    "layers": lambda s: {"mode": _one_of(s.get("mode"), ("screen", "add"), "screen"), "space": _one_of(s.get("space"), ("srgb", "linear"), "srgb"), "out": _strings(s.get("out")), "background": _strings(s.get("background")),
-                         "star": _strings(s.get("star")), "off": _strings(s["off"], LAYER_KEYS) if isinstance(s.get("off"), list) else ["mood"], "rim": round(number(s.get("rim"), 0, 100, 35)), "mood": round(number(s.get("mood"), 0, 100, 15)),
-                         "show": _one_of(s.get("show"), ("layers", "ramps", "flats"), "layers")},
+    "layers": lambda s: {
+        "mode": _one_of(s.get("mode"), ("screen", "add"), "screen"),
+        "space": _one_of(s.get("space"), ("srgb", "linear"), "srgb"),
+        "out": _strings(s.get("out")),
+        "background": _strings(s.get("background")),
+        "star": _strings(s.get("star")),
+        "off": _strings(s["off"], LAYER_KEYS) if isinstance(s.get("off"), list) else ["mood"],
+        "rim": round(number(s.get("rim"), 0, 100, 35)),
+        "mood": round(number(s.get("mood"), 0, 100, 15)),
+        "show": _one_of(s.get("show"), ("layers", "ramps", "flats"), "layers"),
+    },
     "palettes": _clean_palettes,
-    "vary": lambda s: {"mode": _one_of(s.get("mode"), ("colours", "light"), "colours"), "seed": int(number(s.get("seed"), 0, 2**31, 240817)), "path": _path(s.get("path")),
-                       "on": _strings(s.get("on"), {k.id for k in variations.KINDS}), "tones": _tones(s.get("tones")), "locked": _strings(s.get("locked"))},
+    "vary": lambda s: {
+        "mode": _one_of(s.get("mode"), ("colours", "light"), "colours"),
+        "seed": int(number(s.get("seed"), 0, 2**31, 240817)),
+        "path": _path(s.get("path")),
+        "on": _strings(s.get("on"), {k.id for k in variations.KINDS}),
+        "tones": _tones(s.get("tones")),
+        "locked": _strings(s.get("locked")),
+    },
     "parts": _clean_parts,
     "object": _clean_object,
-    "check": lambda s: {"view": _one_of(s.get("view"), ("vision", "print"), "vision"), "flagE": number(s.get("flagE"), 1, 40, 10), "flagV": number(s.get("flagV"), 1, 20, 6), "ignored": _strings(s.get("ignored"))},
-    "suggest": lambda s: {"style": _one_of(s.get("style"), {p.id for p in generate.STYLES}, "quiet"), "from": _one_of(s.get("from"), ("all", "current"), "all"), "count": round(number(s.get("count"), 2, 12, 5)), "seed": int(number(s.get("seed"), 0, 999999, 1))},
-    "palview": lambda s: {"surround": _one_of(s.get("surround"), ("plain", "grey", "ground"), "plain"), "colours": s.get("colours") if s.get("colours") in IMAGE_COLOURS else 8},
+    "check": lambda s: {
+        "view": _one_of(s.get("view"), ("vision", "print"), "vision"),
+        "flagE": number(s.get("flagE"), 1, 40, 10),
+        "flagV": number(s.get("flagV"), 1, 20, 6),
+        "ignored": _strings(s.get("ignored")),
+    },
+    "suggest": lambda s: {
+        "style": _one_of(s.get("style"), {p.id for p in generate.STYLES}, "quiet"),
+        "from": _one_of(s.get("from"), ("all", "current"), "all"),
+        "count": round(number(s.get("count"), 2, 12, 5)),
+        "seed": int(number(s.get("seed"), 0, 999999, 1)),
+    },
+    "palview": lambda s: {
+        "surround": _one_of(s.get("surround"), ("plain", "grey", "ground"), "plain"),
+        "colours": s.get("colours") if s.get("colours") in IMAGE_COLOURS else 8,
+    },
 }
 
 _made = 0
@@ -167,7 +270,12 @@ def ramp_row(r, name=None):
 
 
 def colour_row(colours, name="Colours", names=None):
-    return {"id": new_id(), "name": name, "colours": [tuple(c) for c in colours], **({"names": list(names)} if names and any(names) else {})}
+    return {
+        "id": new_id(),
+        "name": name,
+        "colours": [tuple(c) for c in colours],
+        **({"names": list(names)} if names and any(names) else {}),
+    }
 
 
 def flip(items, x):
@@ -219,7 +327,11 @@ class ToolState:
     def place(self, i, to):
         """Where a part or a tool goes: "off", "tab" (a tool) or "pinned" (a part is shown)."""
         p = self.parts
-        self.set("parts", on=[x for x in p["on"] if x != i] + [i] * (to == "pinned"), tabs=[x for x in p["tabs"] if x != i] + [i] * (to == "tab"))
+        self.set(
+            "parts",
+            on=[x for x in p["on"] if x != i] + [i] * (to == "pinned"),
+            tabs=[x for x in p["tabs"] if x != i] + [i] * (to == "tab"),
+        )
         self._close()
 
     def move_part(self, i, to):
@@ -280,7 +392,11 @@ class ToolState:
 
     def add_palette(self, p):
         """An untouched empty palette makes way for one with colours."""
-        keep = [x for x in self.palettes["list"] if x["rows"] or not p["rows"] or not re.fullmatch(r"Palette \d+", x["name"])]
+        keep = [
+            x
+            for x in self.palettes["list"]
+            if x["rows"] or not p["rows"] or not re.fullmatch(r"Palette \d+", x["name"])
+        ]
         self.set("palettes", list=[*keep, p], at=p["id"])
 
     def free_name(self, stem="Palette"):
@@ -322,7 +438,12 @@ class ToolState:
 
     def set_light(self, light, shadow):
         """The same light on every ramp."""
-        self._put(rows=[{**r, "ramp": {**r["ramp"], "light": tuple(light), "shadow": tuple(shadow)}} if "ramp" in r else r for r in self.palette["rows"]])
+        self._put(
+            rows=[
+                {**r, "ramp": {**r["ramp"], "light": tuple(light), "shadow": tuple(shadow)}} if "ramp" in r else r
+                for r in self.palette["rows"]
+            ]
+        )
 
     def add_colour(self, c):
         """The colour goes on the end of the palette's loose colours, once."""
@@ -330,7 +451,11 @@ class ToolState:
         if row is None:
             self.add_row(colour_row([c]))
         elif hex_of(tuple(c)) not in map(hex_of, row["colours"]):
-            self.change_row(row["id"], colours=[*row["colours"], tuple(c)], **({"names": [*row["names"], ""]} if "names" in row else {}))
+            self.change_row(
+                row["id"],
+                colours=[*row["colours"], tuple(c)],
+                **({"names": [*row["names"], ""]} if "names" in row else {}),
+            )
 
     def set_colour(self, rid, i, c):
         row = next(r for r in self.palette["rows"] if r["id"] == rid)
@@ -380,7 +505,17 @@ class ToolState:
 
         def flat(fid, name, x):
             shadow, light, rim = layers.targets_of(x, ramp.steps_of(x))
-            return layers.Flat(fid, name, hex_of(x["base"]).upper(), x["material"], shadow, light, fid in s["star"], fid in s["background"], rim)
+            return layers.Flat(
+                fid,
+                name,
+                hex_of(x["base"]).upper(),
+                x["material"],
+                shadow,
+                light,
+                fid in s["star"],
+                fid in s["background"],
+                rim,
+            )
 
         kept = [flat(x["id"], x["name"], x["ramp"]) for x in self.ramps()]
         now = flat("ramp", "Ramp", r)
@@ -402,13 +537,18 @@ class ToolState:
         found = swatches_of(self.palette)
         if found:
             return self.palette["name"], found
-        return "Ramp", [palwrite.Swatch(f"Step {s.step}" if s.step else "Base", s.oklch, "ramp", s.step, id=str(s.step)) for s in ramp.steps_of(r)]
+        return "Ramp", [
+            palwrite.Swatch(f"Step {s.step}" if s.step else "Base", s.oklch, "ramp", s.step, id=str(s.step))
+            for s in ramp.steps_of(r)
+        ]
 
     def suggested(self, value):
         """More colours for the palette, in the gaps its own leave."""
         s = self.suggest
         own = [w.oklch for w in swatches_of(self.palette) if w.group is None or w.step == 0]
-        return generate.generate(s["seed"], s["count"], s["style"], (tuple(value),) if s["from"] == "current" or not own else (), own)
+        return generate.generate(
+            s["seed"], s["count"], s["style"], (tuple(value),) if s["from"] == "current" or not own else (), own
+        )
 
 
 def quiet_of(p, row):

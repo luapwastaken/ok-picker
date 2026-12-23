@@ -25,7 +25,13 @@ declare global {
 const webview = (window as { chrome?: { webview?: WebView } }).chrome?.webview;
 const droid = window.AndroidBridge;
 const uxp = window.uxpHost; // looked for before webview: Photoshop's web view on Windows may have both
-export const host: 'windows' | 'android' | 'photoshop' | null = droid ? 'android' : uxp ? 'photoshop' : webview ? 'windows' : null;
+export const host: 'windows' | 'android' | 'photoshop' | null = droid
+  ? 'android'
+  : uxp
+    ? 'photoshop'
+    : webview
+      ? 'windows'
+      : null;
 
 /** calls as Android's host takes them: also in a browser opened with ?platform=android, for the checks */
 const asAndroid = host === 'android' || (!host && new URLSearchParams(location.search).get('platform') === 'android');
@@ -34,7 +40,11 @@ const calls: BridgeCall[] = (window.__bridgeCalls = []);
 const call = (fn: string, ...args: unknown[]): void => {
   if (droid) {
     // the methods are native: called on the object itself, and one an older app lacks is passed over
-    try { if (typeof droid[fn] === 'function') droid[fn]!(...args); } catch (e) { console.warn('bridge', fn, e); }
+    try {
+      if (typeof droid[fn] === 'function') droid[fn]!(...args);
+    } catch (e) {
+      console.warn('bridge', fn, e);
+    }
   } else if (uxp) uxp.postMessage([fn, ...args]);
   else if (webview) webview.postMessage([fn, ...args]);
   else calls.push({ fn, args });
@@ -54,7 +64,11 @@ export const bridge = {
   /** 'minimize:<title bar px>' | 'restore' | 'close' | 'compact:on' | 'compact:off' | 'fit:<px>' | 'look:<theme>' | 'density:<size>' */
   frame: (action: string) => call('frame', action),
   /** moves ('title') or resizes (an edge) the window: Windows takes the pointer's screen position, Android its place in the panel */
-  drag: (what: Edge | 'title', phase: Phase, e: { screenX: number; screenY: number; clientX: number; clientY: number }) => {
+  drag: (
+    what: Edge | 'title',
+    phase: Phase,
+    e: { screenX: number; screenY: number; clientX: number; clientY: number },
+  ) => {
     if (!asAndroid) return call('drag', what, phase, e.screenX, e.screenY);
     if (what === 'title') call('dragTitle', phase, e.clientX, e.clientY);
     else call('resize', what, phase, e.clientX, e.clientY);

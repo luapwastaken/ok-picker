@@ -24,6 +24,7 @@ abstract class DialogActivity : Activity() {
     companion object {
         private var count = 0
         val showing get() = count > 0
+
         /** the service's, while it runs */
         var changed: (() -> Unit)? = null
     }

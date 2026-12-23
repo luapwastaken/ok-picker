@@ -1,75 +1,253 @@
 /* On Android: type and touch geometry over csp-base.css, and the parts of the frame that differ.
    Measured from a Galaxy Tab S8's CSP (2560x1600 @ 340dpi = 2.125x): its rows, buttons and tool icons
    are 34-40 CSS px, its palette title strip about 22 (we use 32 so the menu/close targets are real touch targets). */
-:root[data-platform="android"] {
-  --font-sans: Roboto, "Noto Sans", "Segoe UI", system-ui, sans-serif;
-  --font-mono: Roboto, "Noto Sans", "Segoe UI", system-ui, sans-serif; /* CSP shows numbers in its UI sans */
+:root[data-platform='android'] {
+  --font-sans: Roboto, 'Noto Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: Roboto, 'Noto Sans', 'Segoe UI', system-ui, sans-serif; /* CSP shows numbers in its UI sans */
 
-  --fs-meta: 12.5px; --fs-base: 14px; --fs-ctl: 14px; --fs-row: 14px; --fs-swatch: 14px; --fs-title: 14px;
-  --fs-label: 12.5px; --fs-caps: 12px; --fs-mod-title: 12px; --fs-mod-sub: 12px; --fs-unit: 12px;
-  --fs-value: 14px; --fs-value-lg: 18px; --tracking-caps: .04em;
+  --fs-meta: 12.5px;
+  --fs-base: 14px;
+  --fs-ctl: 14px;
+  --fs-row: 14px;
+  --fs-swatch: 14px;
+  --fs-title: 14px;
+  --fs-label: 12.5px;
+  --fs-caps: 12px;
+  --fs-mod-title: 12px;
+  --fs-mod-sub: 12px;
+  --fs-unit: 12px;
+  --fs-value: 14px;
+  --fs-value-lg: 18px;
+  --tracking-caps: 0.04em;
 
-  --space-1: 2px; --space-2: 4px; --space-3: 6px; --space-4: 8px; --space-5: 10px; --space-6: 12px; --space-7: 14px; --space-8: 18px;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 18px;
 
-  --row: 40px; --ctl: 36px;
-  --r-badge: 2px; --r-ctl: 3px; --r-field: 3px; --r-mod: 0; --r-pop: 4px; --r-pill: 999px;
+  --row: 40px;
+  --ctl: 36px;
+  --r-badge: 2px;
+  --r-ctl: 3px;
+  --r-field: 3px;
+  --r-mod: 0;
+  --r-pop: 4px;
+  --r-pill: 999px;
   --gap: 6px;
-  --btn-lg: 40px; --btn-xs: 32px;
-  --ib: 38px; --ib-sm: 34px; --ib-xs: 28px;
-  --menu-row: 40px; --toast-h: 44px; --titlebar-h: 32px; --statusbar-h: 32px;
+  --btn-lg: 40px;
+  --btn-xs: 32px;
+  --ib: 38px;
+  --ib-sm: 34px;
+  --ib-xs: 28px;
+  --menu-row: 40px;
+  --toast-h: 44px;
+  --titlebar-h: 32px;
+  --statusbar-h: 32px;
 
   --shadow-popover: 0 4px 14px var(--shadow);
   --shadow-dialog: 0 8px 28px var(--shadow);
   --ring-focus: 0 0 0 1.5px var(--signal);
 
-  --ease: cubic-bezier(.2, .8, .2, 1);
-  --t-fast: 90ms; --t-move: 120ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 90ms;
+  --t-move: 120ms;
 }
 /* the density option in the menu */
-:root[data-platform="android"][data-density="large"] {
-  --row: 46px; --ctl: 42px; --btn-lg: 46px; --btn-xs: 38px; --ib: 44px; --ib-sm: 40px; --ib-xs: 34px;
-  --menu-row: 46px; --fs-base: 15px; --fs-ctl: 15px; --fs-row: 15px; --fs-value: 15px;
+:root[data-platform='android'][data-density='large'] {
+  --row: 46px;
+  --ctl: 42px;
+  --btn-lg: 46px;
+  --btn-xs: 38px;
+  --ib: 44px;
+  --ib-sm: 40px;
+  --ib-xs: 34px;
+  --menu-row: 46px;
+  --fs-base: 15px;
+  --fs-ctl: 15px;
+  --fs-row: 15px;
+  --fs-value: 15px;
 }
 /* Small: tighter rows and buttons, the same text */
-:root[data-platform="android"][data-density="small"] {
-  --row: 34px; --ctl: 30px; --btn-lg: 34px; --btn-xs: 28px; --ib: 32px; --ib-sm: 28px; --ib-xs: 24px;
-  --menu-row: 36px; --titlebar-h: 30px; --statusbar-h: 28px;
+:root[data-platform='android'][data-density='small'] {
+  --row: 34px;
+  --ctl: 30px;
+  --btn-lg: 34px;
+  --btn-xs: 28px;
+  --ib: 32px;
+  --ib-sm: 28px;
+  --ib-xs: 24px;
+  --menu-row: 36px;
+  --titlebar-h: 30px;
+  --statusbar-h: 28px;
 }
 
-:root[data-platform="android"][data-theme="dark"] { --module: #535353; --module-head: #3d3d3d; }
+:root[data-platform='android'][data-theme='dark'] {
+  --module: #535353;
+  --module-head: #3d3d3d;
+}
 
 /* title strip: menu, tab, minimize, close, each a real touch target */
-[data-platform="android"] .tb, [data-platform="android"] .title > .tb:first-child { width: var(--titlebar-h); }
-[data-platform="android"] .tab { gap: 7px; height: calc(var(--titlebar-h) - 4px); padding: 0 14px 0 10px; border: 0; border-radius: 3px 3px 0 0; font-weight: 600; font-size: var(--fs-title); }
-[data-platform="android"] .tb.tg { font-weight: 700; font-size: 13px; }
-@container (max-width: 239px) { [data-platform="android"] .tab span { display: none; } [data-platform="android"] .tab { padding: 0 10px; } }
-[data-platform="android"] .body { padding: 10px 26px 14px; }
-[data-platform="android"] .frame[data-compact] .body { padding: 8px 22px 10px; }
-[data-platform="android"] .tip { padding: 7px 11px; border-radius: 3px; font-size: 13px; }
+[data-platform='android'] .tb,
+[data-platform='android'] .title > .tb:first-child {
+  width: var(--titlebar-h);
+}
+[data-platform='android'] .tab {
+  gap: 7px;
+  height: calc(var(--titlebar-h) - 4px);
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 3px 3px 0 0;
+  font-weight: 600;
+  font-size: var(--fs-title);
+}
+[data-platform='android'] .tb.tg {
+  font-weight: 700;
+  font-size: 13px;
+}
+@container (max-width: 239px) {
+  [data-platform='android'] .tab span {
+    display: none;
+  }
+  [data-platform='android'] .tab {
+    padding: 0 10px;
+  }
+}
+[data-platform='android'] .body {
+  padding: 10px 26px 14px;
+}
+[data-platform='android'] .frame[data-compact] .body {
+  padding: 8px 22px 10px;
+}
+[data-platform='android'] .tip {
+  padding: 7px 11px;
+  border-radius: 3px;
+  font-size: 13px;
+}
 
 /* the status strip is always there: CSP's two colours, and what the connection is doing */
-[data-platform="android"] .status { position: static; display: flex; align-items: center; flex: none; gap: 10px; height: var(--statusbar-h); padding: 0 8px 0 10px; color: var(--ink-2); }
-.boxes { position: relative; flex: none; width: 34px; height: 24px; }
-.boxes i { position: absolute; display: block; border-radius: 50%; box-shadow: 0 0 0 1px var(--edge); }
-.boxes .main { left: 0; top: 0; width: 20px; height: 20px; z-index: 1; }
-.boxes .sub { right: 0; bottom: 0; width: 15px; height: 15px; background-color: var(--well); }
-.boxes i[data-on] { box-shadow: 0 0 0 2px var(--signal); }
-.boxes .main[data-transparent] { background: conic-gradient(var(--tick) 25%, var(--well) 0 50%, var(--tick) 0 75%, var(--well) 0) center / 8px 8px; }
-.boxes[data-state="bad"] i[data-on] { box-shadow: 0 0 0 2px var(--danger); }
-.boxes[data-state="busy"] i[data-on], .boxes[data-state="connecting"] i[data-on] { box-shadow: 0 0 0 2px var(--tick-strong); }
-.st { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.st[data-state="disconnected"], .st[data-state="unpaired"] { color: var(--danger); }
-.st[data-busy] { color: var(--ink); }
+[data-platform='android'] .status {
+  position: static;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  height: var(--statusbar-h);
+  padding: 0 8px 0 10px;
+  color: var(--ink-2);
+}
+.boxes {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 24px;
+}
+.boxes i {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--edge);
+}
+.boxes .main {
+  left: 0;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  z-index: 1;
+}
+.boxes .sub {
+  right: 0;
+  bottom: 0;
+  width: 15px;
+  height: 15px;
+  background-color: var(--well);
+}
+.boxes i[data-on] {
+  box-shadow: 0 0 0 2px var(--signal);
+}
+.boxes .main[data-transparent] {
+  background: conic-gradient(var(--tick) 25%, var(--well) 0 50%, var(--tick) 0 75%, var(--well) 0) center / 8px 8px;
+}
+.boxes[data-state='bad'] i[data-on] {
+  box-shadow: 0 0 0 2px var(--danger);
+}
+.boxes[data-state='busy'] i[data-on],
+.boxes[data-state='connecting'] i[data-on] {
+  box-shadow: 0 0 0 2px var(--tick-strong);
+}
+.st {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st[data-state='disconnected'],
+.st[data-state='unpaired'] {
+  color: var(--danger);
+}
+.st[data-busy] {
+  color: var(--ink);
+}
 /* an error is read in full: it wraps, and the strip grows to hold it */
-[data-platform="android"] .status:has(.st[data-state="unpaired"]), [data-platform="android"] .status:has(.st[data-state="disconnected"]) { height: auto; min-height: var(--statusbar-h); padding-block: 6px; }
-.st[data-state="disconnected"], .st[data-state="unpaired"] { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; user-select: text; }
+[data-platform='android'] .status:has(.st[data-state='unpaired']),
+[data-platform='android'] .status:has(.st[data-state='disconnected']) {
+  height: auto;
+  min-height: var(--statusbar-h);
+  padding-block: 6px;
+}
+.st[data-state='disconnected'],
+.st[data-state='unpaired'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  user-select: text;
+}
 
 /* resize edges: wide enough for a finger, drawn as three dots */
-[data-platform="android"] .grip { background-repeat: no-repeat; background-size: 5px 5px; }
-[data-platform="android"] .grip:is([data-edge="left"], [data-edge="right"], [data-edge="bottom"]) { background-image: radial-gradient(circle, var(--tick) 1.5px, transparent 2px), radial-gradient(circle, var(--tick) 1.5px, transparent 2px), radial-gradient(circle, var(--tick) 1.5px, transparent 2px); }
-[data-platform="android"] .grip:is([data-edge="left"], [data-edge="right"]) { top: var(--titlebar-h); bottom: 20px; width: 20px; background-position: center calc(50% - 10px), center 50%, center calc(50% + 10px); }
-[data-platform="android"] .grip[data-edge="bottom"] { left: 20px; right: 20px; height: 14px; background-position: calc(50% - 10px) calc(100% - 3px), 50% calc(100% - 3px), calc(50% + 10px) calc(100% - 3px); }
-[data-platform="android"] .grip:is([data-edge="bottomleft"], [data-edge="bottomright"]) { width: 24px; height: 24px; }
-[data-platform="android"] .grip[data-edge="top"] { left: var(--titlebar-h); right: calc(var(--titlebar-h) * 4); height: 7px; }
-[data-platform="android"] .frame[data-min] .grip { bottom: 0; }
-[data-platform="android"] .frame[data-min] .grip:not([data-edge="left"]):not([data-edge="right"]) { display: none; }
+[data-platform='android'] .grip {
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+}
+[data-platform='android'] .grip:is([data-edge='left'], [data-edge='right'], [data-edge='bottom']) {
+  background-image:
+    radial-gradient(circle, var(--tick) 1.5px, transparent 2px),
+    radial-gradient(circle, var(--tick) 1.5px, transparent 2px),
+    radial-gradient(circle, var(--tick) 1.5px, transparent 2px);
+}
+[data-platform='android'] .grip:is([data-edge='left'], [data-edge='right']) {
+  top: var(--titlebar-h);
+  bottom: 20px;
+  width: 20px;
+  background-position:
+    center calc(50% - 10px),
+    center 50%,
+    center calc(50% + 10px);
+}
+[data-platform='android'] .grip[data-edge='bottom'] {
+  left: 20px;
+  right: 20px;
+  height: 14px;
+  background-position:
+    calc(50% - 10px) calc(100% - 3px),
+    50% calc(100% - 3px),
+    calc(50% + 10px) calc(100% - 3px);
+}
+[data-platform='android'] .grip:is([data-edge='bottomleft'], [data-edge='bottomright']) {
+  width: 24px;
+  height: 24px;
+}
+[data-platform='android'] .grip[data-edge='top'] {
+  left: var(--titlebar-h);
+  right: calc(var(--titlebar-h) * 4);
+  height: 7px;
+}
+[data-platform='android'] .frame[data-min] .grip {
+  bottom: 0;
+}
+[data-platform='android'] .frame[data-min] .grip:not([data-edge='left']):not([data-edge='right']) {
+  display: none;
+}

@@ -15,7 +15,10 @@ const CONN = new URL('./conn.json', import.meta.url);
 const conn = JSON.parse(fs.readFileSync(CONN));
 const save = () => fs.writeFileSync(CONN, JSON.stringify(conn, null, 2));
 const args = process.argv.slice(2);
-const opt = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
+const opt = (name) => {
+  const i = args.indexOf(name);
+  return i < 0 ? undefined : args.splice(i, 2)[1];
+};
 const host = opt('--host') ?? conn.ips[0];
 const [step, arg] = args;
 
@@ -23,14 +26,19 @@ const SEP = Buffer.from('\x1e$');
 const AUTH_KEY = [0xb6, 0xd5, 0x92, 0xc4, 0xa7, 0x83, 0xe1];
 const MARKER = '{{(([[reconnection request marker]]))}}\r\n';
 const FAIL = ['VersionMismatch', 'PasswordMismatch', 'ServerUnready'];
-const authHex = (s) => Buffer.from(s).map((b, i) => b ^ AUTH_KEY[i % 7]).toString('hex');
+const authHex = (s) =>
+  Buffer.from(s)
+    .map((b, i) => b ^ AUTH_KEY[i % 7])
+    .toString('hex');
 const now = () => performance.now();
 
 function frame(type, command, serial, detail) {
   const body = detail === undefined ? '' : JSON.stringify(detail);
   return Buffer.concat([
     Buffer.from([type]),
-    Buffer.from(`$tcp_remote_command_protocol_version=1.0\x1e$command=${command}\x1e$serial=${serial}\x1e$detail=${body}\x1e`),
+    Buffer.from(
+      `$tcp_remote_command_protocol_version=1.0\x1e$command=${command}\x1e$serial=${serial}\x1e$detail=${body}\x1e`,
+    ),
     Buffer.from([0]),
   ]);
 }
@@ -48,8 +56,19 @@ function parse(f) {
   if (tail >= 0) detail = detail.subarray(0, tail);
   const raw = detail.toString();
   let json;
-  try { json = raw ? JSON.parse(raw) : undefined; } catch { json = raw; }
-  return { type: f[0], command: parts[1].slice(8), serial: Number(parts[2].slice(7)), raw, detail: json, tail: tail >= 0 };
+  try {
+    json = raw ? JSON.parse(raw) : undefined;
+  } catch {
+    json = raw;
+  }
+  return {
+    type: f[0],
+    command: parts[1].slice(8),
+    serial: Number(parts[2].slice(7)),
+    raw,
+    detail: json,
+    tail: tail >= 0,
+  };
 }
 
 function* frames(buf) {
@@ -69,7 +88,11 @@ function authDetail() {
 
 function authOk(p) {
   const reason = p.detail?.AuthErrorReason ?? '';
-  return { ok: !FAIL.includes(reason) && !(p.raw === '' && p.type === 0x15), reason, spec: p.detail?.RemoteCommandSpecVersionOfServer };
+  return {
+    ok: !FAIL.includes(reason) && !(p.raw === '' && p.type === 0x15),
+    reason,
+    spec: p.detail?.RemoteCommandSpecVersionOfServer,
+  };
 }
 
 function open() {
@@ -77,7 +100,9 @@ function open() {
     const sock = net.connect(conn.port, host);
     const pending = new Map();
     const pushes = [];
-    let serial = 0, buf = Buffer.alloc(0), beat;
+    let serial = 0,
+      buf = Buffer.alloc(0),
+      beat;
     sock.setNoDelay(true);
     sock.once('error', reject);
     sock.on('close', () => clearInterval(beat));
@@ -107,8 +132,14 @@ function open() {
         });
       },
       onPush: (fn) => pushes.push(fn),
-      startHeartbeat: () => { beat = setInterval(() => c.send('TellHeartbeat').catch(() => {}), 1000); },
-      close: () => new Promise((r) => { clearInterval(beat); sock.end(r); }),
+      startHeartbeat: () => {
+        beat = setInterval(() => c.send('TellHeartbeat').catch(() => {}), 1000);
+      },
+      close: () =>
+        new Promise((r) => {
+          clearInterval(beat);
+          sock.end(r);
+        }),
     };
     sock.once('connect', () => resolve(c));
   });
@@ -121,18 +152,28 @@ async function login() {
   const { detail, next } = authDetail();
   const r = await c.send('Authenticate', detail);
   const a = authOk(r);
-  console.log(`login (${next ? 'QR password' : 'reconnect'}): ${a.ok ? 'ok' : 'FAILED'}  reason=${JSON.stringify(a.reason)} spec=${a.spec} type=0x${r.type.toString(16)}`);
+  console.log(
+    `login (${next ? 'QR password' : 'reconnect'}): ${a.ok ? 'ok' : 'FAILED'}  reason=${JSON.stringify(a.reason)} spec=${a.spec} type=0x${r.type.toString(16)}`,
+  );
   console.log('  auth reply:', r.raw);
-  if (!a.ok) { await c.close(); process.exit(1); }
-  if (next) { conn.next = next; save(); }
+  if (!a.ok) {
+    await c.close();
+    process.exit(1);
+  }
+  if (next) {
+    conn.next = next;
+    save();
+  }
   c.startHeartbeat();
   return c;
 }
 
 // CSP reports channels on a 32-bit scale: byte x 0x01010101.
-const rgbOf = (d) => d && [d.CurrentColorRed, d.CurrentColorGreen, d.CurrentColorBlue].map((v) => Math.round(v / 0x01010101));
+const rgbOf = (d) =>
+  d && [d.CurrentColorRed, d.CurrentColorGreen, d.CurrentColorBlue].map((v) => Math.round(v / 0x01010101));
 const readRGB = async (c) => (await c.send('SyncSubViewUIState')).detail;
-const setRGB = (c, [r, g, b]) => c.send('SetCurrentColor', { IsColorTransparent: false, RGBColorR: r, RGBColorG: g, RGBColorB: b });
+const setRGB = (c, [r, g, b]) =>
+  c.send('SetCurrentColor', { IsColorTransparent: false, RGBColorR: r, RGBColorG: g, RGBColorB: b });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const steps = {
@@ -170,14 +211,22 @@ const steps = {
     const c = await login();
     const orig = rgbOf(await readRGB(c));
     console.log('original colour:', orig);
-    const tests = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [18, 52, 86], [255, 255, 255]];
+    const tests = [
+      [255, 0, 0],
+      [0, 255, 0],
+      [0, 0, 255],
+      [18, 52, 86],
+      [255, 255, 255],
+    ];
     for (const rgb of tests) {
       const t = now();
       const r = await setRGB(c, rgb);
       const back = rgbOf(await readRGB(c));
       const circle = (await c.send('SyncColorCircleUIState')).detail;
       const same = back.every((v, i) => v === rgb[i]);
-      console.log(`set ${rgb} -> 0x${r.type.toString(16)} read back ${back} ${same ? 'EXACT' : 'DIFFERS'} (${(now() - t).toFixed(0)} ms)`);
+      console.log(
+        `set ${rgb} -> 0x${r.type.toString(16)} read back ${back} ${same ? 'EXACT' : 'DIFFERS'} (${(now() - t).toFixed(0)} ms)`,
+      );
       console.log('   circle:', JSON.stringify(circle));
       await wait(1500); // time to eyeball CSP's HEX field
     }
@@ -210,7 +259,8 @@ const steps = {
     await c.close();
   },
 
-  async set() { // node probe.mjs set r,g,b  (no restore; for screenshots)
+  async set() {
+    // node probe.mjs set r,g,b  (no restore; for screenshots)
     const c = await login();
     await setRGB(c, arg.split(',').map(Number));
     console.log('now:', rgbOf(await readRGB(c)));
@@ -231,12 +281,17 @@ const steps = {
     }
     const back = rgbOf(await readRGB(c));
     lat.sort((a, b) => a - b);
-    console.log(`300 sets: median ${lat[150].toFixed(1)} ms, p95 ${lat[285].toFixed(1)} ms, max ${lat[299].toFixed(1)} ms, errors ${errors}; last read back ${back} (want ${[299 % 256, (299 * 7) % 256, 128]})`);
+    console.log(
+      `300 sets: median ${lat[150].toFixed(1)} ms, p95 ${lat[285].toFixed(1)} ms, max ${lat[299].toFixed(1)} ms, errors ${errors}; last read back ${back} (want ${[299 % 256, (299 * 7) % 256, 128]})`,
+    );
     await setRGB(c, orig);
     console.log('restored:', rgbOf(await readRGB(c)));
     await c.close();
   },
 };
 
-if (!steps[step]) { console.log('steps:', Object.keys(steps).join(', ')); process.exit(1); }
+if (!steps[step]) {
+  console.log('steps:', Object.keys(steps).join(', '));
+  process.exit(1);
+}
 await steps[step]();

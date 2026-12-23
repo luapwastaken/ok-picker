@@ -11,14 +11,21 @@ const read = (f) => new Uint8Array(readFileSync(path.join(root, f)));
 const text = (f) => readFileSync(path.join(root, f), 'utf8');
 
 const files = {
-  'manifest.json': strToU8(JSON.stringify({ ...JSON.parse(text('photoshop/manifest.json')), version: JSON.parse(text('package.json')).version }, null, 2)),
+  'manifest.json': strToU8(
+    JSON.stringify(
+      { ...JSON.parse(text('photoshop/manifest.json')), version: JSON.parse(text('package.json')).version },
+      null,
+      2,
+    ),
+  ),
   'index.html': read('photoshop/index.html'),
   'main.js': read('photoshop/main.js'),
   'LICENSE.txt': read('LICENSE'),
   'THIRD-PARTY.txt': read('THIRD-PARTY.md'),
 };
 for (const f of readdirSync(path.join(here, 'icons'))) files[`icons/${f}`] = read(`photoshop/icons/${f}`);
-for (const f of readdirSync(path.join(root, 'panel/dist/assets'))) files[`panel/assets/${f}`] = read(`panel/dist/assets/${f}`);
+for (const f of readdirSync(path.join(root, 'panel/dist/assets')))
+  files[`panel/assets/${f}`] = read(`panel/dist/assets/${f}`);
 // boot.js loads the panel itself, once it has the settings
 const page = text('panel/dist/index.html');
 if (!page.includes('src="assets/app.js"')) throw new Error('panel/index.html no longer loads assets/app.js');

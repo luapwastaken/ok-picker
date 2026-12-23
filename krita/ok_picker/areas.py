@@ -30,6 +30,7 @@ def area_kind(model, wheel=False):
 
 # ── RGB ──
 
+
 def rgb_at(r, x, y):
     """The colour at a point of the RGB area at red `r`: blue across (x, 0..1), green up (y, 0..1)."""
     return (r, okcolor.js_round(y * 255), okcolor.js_round(x * 255))
@@ -73,6 +74,7 @@ def rgb_on_line(target, r, x):
 
 # ── HSB and HSL ──
 
+
 def hsl_line(target, h, n=24):
     """The HSL area's iso-value line at hue `h`: (saturation, lightness) in 0-100, from S 0 to S 100."""
     return [((100 * i) / n, hsl_hold(target, h, (100 * i) / n)) for i in range(n + 1)]
@@ -108,6 +110,7 @@ def area_line(kind, target, vals, value, axis=None):
 
 # ── position <-> colour ──
 
+
 def area_point(kind, vals, value, axis=None):
     """Where the colour sits on its area: (u, v), clamped to 0..1."""
     if kind in ("hsb", "hsl"):
@@ -141,6 +144,7 @@ def area_colour(kind, u, v, vals, value, held=False, axis=None):
 
 # ── the area as a grid of colours ──
 
+
 def _hsb_rgb(h, s, v):
     return okcolor.hsv_to_rgb(h, s, v)
 
@@ -156,7 +160,9 @@ def area_grid(kind, ref, w, rows, axis=None):
     planes.lc_art, which also carries the gamut edges). Returns (bytearray, edges) where edges is None
     except for OKLCH."""
     if kind == "oklch":
-        art = planes.lc_art(planes.plane_hue(ref[2]), w, rows, axis if axis is not None else planes.plane_axis(planes.plane_hue(ref[2])))
+        art = planes.lc_art(
+            planes.plane_hue(ref[2]), w, rows, axis if axis is not None else planes.plane_axis(planes.plane_hue(ref[2]))
+        )
         return art.px, art
     px = bytearray(b"\xff") * (w * rows * 4)
     for y in range(rows):
@@ -180,5 +186,7 @@ def hue_bar(n=7):
     out = []
     for i in range(n):
         h = i * 360 / (n - 1)
-        out.append((i / (n - 1), tuple(okcolor.js_round(okcolor.clamp01(c) * 255) for c in okcolor.hsv_to_rgb(h, 1, 1))))
+        out.append(
+            (i / (n - 1), tuple(okcolor.js_round(okcolor.clamp01(c) * 255) for c in okcolor.hsv_to_rgb(h, 1, 1)))
+        )
     return out

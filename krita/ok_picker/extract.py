@@ -1,5 +1,6 @@
 """A palette from a picture: weighted k-means++ in OKLab over the distinct colours of a subsample (Design Tools'
 src/shared/palette/extract.ts). `extract_steps` is a generator that yields while it works."""
+
 import math
 
 from .okcolor import fit_chroma, linear_to_oklab, srgb_to_linear
@@ -91,7 +92,10 @@ def extract_steps(rgba, w, h, k, seed=1):
     total = sum(weights)
     if n > 1:
         # an accent takes the place of the lightest-weighing centre, and keeps the place it is given
-        apart = [math.hypot(p[1], p[2]) > _ACCENT_CHROMA and d > _ACCENT_APART**2 for p, (_, d) in zip(points, (yield from spread(centres)))]
+        apart = [
+            math.hypot(p[1], p[2]) > _ACCENT_CHROMA and d > _ACCENT_APART**2
+            for p, (_, d) in zip(points, (yield from spread(centres)))
+        ]
         far = [i for i, x in enumerate(apart) if x]
         if far:
             top = points[max(far, key=lambda i: math.hypot(points[i][1], points[i][2]))]
@@ -101,7 +105,9 @@ def extract_steps(rgba, w, h, k, seed=1):
                 held = [0] * len(centres)
                 for c, m in zip(owner, weights):
                     held[c] += m
-                centres[held.index(min(held))] = tuple(sum(points[i][d] * weights[i] for i in near) / mass for d in range(3))
+                centres[held.index(min(held))] = tuple(
+                    sum(points[i][d] * weights[i] for i in near) / mass for d in range(3)
+                )
                 owner = [i for i, _ in (yield from spread(centres))]
     mass = [0] * len(centres)
     for c, m in zip(owner, weights):

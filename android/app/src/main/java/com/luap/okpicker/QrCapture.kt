@@ -25,7 +25,10 @@ import com.google.zxing.qrcode.QRCodeReader
 // doesn't work can be told apart: no picture, blank pictures, a QR that won't read, someone else's QR, or no QR.
 object QrCapture {
     private const val PREFIX = "https://companion.clip-studio.com/rc/"
-    private val hints = mapOf(DecodeHintType.TRY_HARDER to true, DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE))
+    private val hints = mapOf(
+        DecodeHintType.TRY_HARDER to true,
+        DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE)
+    )
 
     sealed interface Result {
         data class Found(val url: String) : Result
@@ -72,25 +75,46 @@ object QrCapture {
             if (finished) return
             finished = true
             android.util.Log.i("OkPicker", "qr capture: $frames frames, $blank blank, $unreadable unreadable, ${if (url != null) "decoded" else "no QR"}")
-            if (debug && url == null) last?.let { px -> // what the capture saw, for adb run-as cat cache/qr-last.png
-                runCatching {
-                    val bm = Bitmap.createBitmap(px, 0, lastRow, lastRow, px.size / lastRow, Bitmap.Config.ARGB_8888)
-                    java.io.File(context.cacheDir, "qr-last.png").outputStream().use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            if (debug && url == null) {
+                last?.let { px -> // what the capture saw, for adb run-as cat cache/qr-last.png
+                    runCatching {
+                        val bm = Bitmap.createBitmap(px, 0, lastRow, lastRow, px.size / lastRow, Bitmap.Config.ARGB_8888)
+                        java.io.File(context.cacheDir, "qr-last.png").outputStream().use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    }
                 }
             }
             handler.removeCallbacksAndMessages(null)
             runCatching { display?.release() }
-            runCatching { reader?.setOnImageAvailableListener(null, null); reader?.close() }
+            runCatching {
+                reader?.setOnImageAvailableListener(null, null)
+                reader?.close()
+            }
             runCatching { projection?.stop() }
-            try { done(if (url != null) Result.Found(url) else Result.Failed(why())) } finally { thread.quitSafely() }
+            try {
+                done(if (url != null) Result.Found(url) else Result.Failed(why()))
+            } finally {
+                thread.quitSafely()
+            }
         }
 
         handler.post {
             try {
-                val p: MediaProjection = context.getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data)
-                    ?: run { startError = "Android returned no projection"; return@post finish(null) }
+                val p: MediaProjection =
+                    context.getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data)
+                        ?: run {
+                            startError = "Android returned no projection"
+                            return@post finish(null)
+                        }
                 projection = p
-                p.registerCallback(object : MediaProjection.Callback() { override fun onStop() { stopped = true; finish(null) } }, handler)
+                p.registerCallback(
+                    object : MediaProjection.Callback() {
+                        override fun onStop() {
+                            stopped = true
+                            finish(null)
+                        }
+                    },
+                    handler
+                )
                 val b = context.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
                 val w = b.width()
                 val h = b.height()
@@ -105,11 +129,25 @@ object QrCapture {
                         val buf = pl.buffer.order(java.nio.ByteOrder.nativeOrder()).asIntBuffer()
                         buf.get(raw, 0, minOf(raw.size, buf.remaining()))
                         // bytes are R,G,B,A (0xAABBGGRR as a little-endian int); swap R and B to ARGB
-                        for (i in raw.indices) { val c = raw[i]; raw[i] = (c and 0xFF00FF00.toInt()) or ((c and 0xFF) shl 16) or ((c shr 16) and 0xFF) }
+                        for (i in raw.indices) {
+                            val c = raw[i]
+                            raw[i] =
+                                (c and 0xFF00FF00.toInt()) or ((c and 0xFF) shl 16) or ((c shr 16) and 0xFF)
+                        }
                         frames++
-                        last = raw; lastRow = rowPx
-                        if (isBlank(raw, rowPx, w, h)) { blank++; Seen.Nothing } else decodePixels(raw, rowPx, w, h)
-                    } catch (e: Exception) { Seen.Nothing } finally { img.close() }
+                        last = raw
+                        lastRow = rowPx
+                        if (isBlank(raw, rowPx, w, h)) {
+                            blank++
+                            Seen.Nothing
+                        } else {
+                            decodePixels(raw, rowPx, w, h)
+                        }
+                    } catch (e: Exception) {
+                        Seen.Nothing
+                    } finally {
+                        img.close()
+                    }
                     when (seen) {
                         is Seen.Csp -> finish(seen.url)
                         is Seen.Other -> other = seen.text
@@ -117,8 +155,10 @@ object QrCapture {
                         Seen.Nothing -> {}
                     }
                 }, handler)
-                display = p.createVirtualDisplay("okpicker-qr", w, h, context.resources.displayMetrics.densityDpi,
-                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler)
+                display = p.createVirtualDisplay(
+                    "okpicker-qr", w, h, context.resources.displayMetrics.densityDpi,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler
+                )
                 handler.postDelayed({ finish(null) }, timeoutMs)
             } catch (e: Exception) {
                 startError = "${e.javaClass.simpleName}: ${e.message}"
@@ -142,23 +182,30 @@ object QrCapture {
     private fun isBlank(px: IntArray, rowPx: Int, w: Int, h: Int): Boolean {
         var lo = 255
         var hi = 0
-        for (y in 0 until h step maxOf(1, h / 40)) for (x in 0 until w step maxOf(1, w / 60)) {
-            val c = px[y * rowPx + x]
-            val l = (((c shr 16) and 0xFF) * 3 + ((c shr 8) and 0xFF) * 6 + (c and 0xFF)) / 10
-            if (l < lo) lo = l
-            if (l > hi) hi = l
+        for (y in 0 until h step maxOf(1, h / 40)) {
+            for (x in 0 until w step maxOf(1, w / 60)) {
+                val c = px[y * rowPx + x]
+                val l = (((c shr 16) and 0xFF) * 3 + ((c shr 8) and 0xFF) * 6 + (c and 0xFF)) / 10
+                if (l < lo) lo = l
+                if (l > hi) hi = l
+            }
         }
         return hi - lo < 8
     }
 
-    private fun pixels(bm: Bitmap) = IntArray(bm.width * bm.height).also { bm.getPixels(it, 0, bm.width, 0, 0, bm.width, bm.height) }
+    private fun pixels(bm: Bitmap) = IntArray(bm.width * bm.height).also {
+        bm.getPixels(it, 0, bm.width, 0, 0, bm.width, bm.height)
+    }
 
     /** [px] holds [rowPx] pixels per row, of which the first [w] are visible. */
     private fun decodePixels(px: IntArray, rowPx: Int, w: Int, h: Int): Seen {
         val full = read(RGBLuminanceSource(rowPx, h, px).let { if (rowPx == w) it else it.crop(0, 0, w, h) })
         if (full is Seen.Csp || full is Seen.Other) return full
         // At full size the tablet's 2560x1600 frames fail (ChecksumException: modules fall between pixels); half size reads.
-        val half = Bitmap.createScaledBitmap(Bitmap.createBitmap(px, 0, rowPx, w, h, Bitmap.Config.ARGB_8888), w / 2, h / 2, true)
+        val half = Bitmap.createScaledBitmap(
+            Bitmap.createBitmap(px, 0, rowPx, w, h, Bitmap.Config.ARGB_8888), w / 2,
+            h / 2, true
+        )
         val small = read(RGBLuminanceSource(half.width, half.height, pixels(half)))
         return when {
             small is Seen.Csp || small is Seen.Other -> small

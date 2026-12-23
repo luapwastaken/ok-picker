@@ -1,4 +1,5 @@
 """The OKLCH planes and the Square's areas against Design Tools' plane.ts, area.ts and picker.ts."""
+
 import unittest
 
 import fx
@@ -70,8 +71,14 @@ class PlaneArtTests(unittest.TestCase):
         for s in section("strips"):
             ls = planes.l_strip(s["c"], s["h"], s["w"])
             hs = planes.h_strip(s["l"], s["c"], s["w"])
-            got = (bytes(ls.px) == unb64(s["lpx"]), fx.differ(ls.ends, s["lends"], TOL), ls.floor == s["lfloor"],
-                   bytes(hs.px) == unb64(s["hpx"]), fx.differ(hs.ends, s["hends"], TOL), hs.floor == s["hfloor"])
+            got = (
+                bytes(ls.px) == unb64(s["lpx"]),
+                fx.differ(ls.ends, s["lends"], TOL),
+                ls.floor == s["lfloor"],
+                bytes(hs.px) == unb64(s["hpx"]),
+                fx.differ(hs.ends, s["hends"], TOL),
+                hs.floor == s["hfloor"],
+            )
             if got != (True, None, True, True, None, True):
                 bad.append((s["l"], s["c"], s["h"], got))
         self.assertFalse(bad, bad[:3])
@@ -79,7 +86,12 @@ class PlaneArtTests(unittest.TestCase):
     def test_contours(self):
         m = Misses()
         for c in section("contours"):
-            m.check(("lc", c["t"], c["h"]), [list(p) for p in planes.lc_contour(c["t"], c["h"], 100, 100, c["axis"])], c["lc"], TOL)
+            m.check(
+                ("lc", c["t"], c["h"]),
+                [list(p) for p in planes.lc_contour(c["t"], c["h"], 100, 100, c["axis"])],
+                c["lc"],
+                TOL,
+            )
             m.check(("hl", c["t"], c["c"]), [list(p) for p in planes.hl_contour(c["t"], c["c"], 64, 48)], c["hl"], TOL)
         self.assertEqual(m.n, 0, m.report())
 
@@ -137,7 +149,11 @@ class AreaTests(unittest.TestCase):
             self.assertEqual(diff, 0, (g["kind"], g["ref"], diff))
 
     def test_the_value_line_is_the_value(self):
-        for kind, model, vals in (("hsb", "hsb", (200.0, 50.0, 50.0)), ("hsl", "hsl", (30.0, 50.0, 50.0)), ("rgb", "rgb", (120, 130, 10))):
+        for kind, model, vals in (
+            ("hsb", "hsb", (200.0, 50.0, 50.0)),
+            ("hsl", "hsl", (30.0, 50.0, 50.0)),
+            ("rgb", "rgb", (120, 130, 10)),
+        ):
             o = models.make(model, vals)
             t = value.value_of(o)
             for u, v in areas.area_line(kind, t, vals, o) or []:
@@ -147,7 +163,9 @@ class AreaTests(unittest.TestCase):
                     rgb = okcolor.hsl_to_rgb(vals[0], u, v)
                 else:
                     rgb = (vals[0] / 255, v, u)
-                self.assertAlmostEqual(0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2], t, delta=2e-3, msg=(kind, u, v))
+                self.assertAlmostEqual(
+                    0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2], t, delta=2e-3, msg=(kind, u, v)
+                )
 
     def test_position_and_colour(self):
         self.assertEqual(areas.area_kind("cmyk"), "hsb")
@@ -155,7 +173,9 @@ class AreaTests(unittest.TestCase):
         self.assertEqual(areas.area_kind("rgb", wheel=True), "hsb")
         self.assertEqual(areas.area_point("hsb", (10.0, 30.0, 80.0), (0.5, 0.1, 10.0)), (0.3, 0.8))
         self.assertEqual(areas.area_colour("hsb", 0.304, 0.8, (10.0, 30.0, 80.0), (0.5, 0.1, 10.0)), (10.0, 30.4, 80.0))
-        self.assertEqual(areas.area_colour("hsl", 0.3, 0.8, (10.0, 30.0, 80.0), (0.5, 0.1, 10.0), held=True), (10.0, 30.0, 80.0))
+        self.assertEqual(
+            areas.area_colour("hsl", 0.3, 0.8, (10.0, 30.0, 80.0), (0.5, 0.1, 10.0), held=True), (10.0, 30.0, 80.0)
+        )
         u, v = areas.area_point("oklch", None, (0.6, 0.12, 200.0))
         o = areas.area_colour("oklch", u, v, None, (0.6, 0.12, 200.0))
         self.assertAlmostEqual(o[0], 0.6, delta=1e-3)

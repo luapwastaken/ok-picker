@@ -1,6 +1,7 @@
 """The docker's own widgets: the two-dimensional surface (an area or a plane), the Wheel, a gradient track, a number
 field and the swatches. They only draw and report the pointer; what a move means is the session's. UI colours come from
 the widget's palette; the colours of the art itself are the picker's own pixels."""
+
 import math
 
 from . import arith, layout
@@ -96,7 +97,9 @@ def paint_art(w, p, rect, art, line=None, empty_text=""):
         p.setClipping(False)
     if line:
         p.setClipRect(rect.adjusted(-0.5, -0.5, 0.5, 0.5))
-        pts = QPolygonF([QPointF(rect.left() + u * rect.width(), rect.top() + (1 - v) * rect.height()) for u, v in line])
+        pts = QPolygonF(
+            [QPointF(rect.left() + u * rect.width(), rect.top() + (1 - v) * rect.height()) for u, v in line]
+        )
         for colour, width in ((halo, 3.6), (ink, 1.4)):
             p.setPen(QPen(colour, width))
             p.drawPolyline(pts)
@@ -170,7 +173,10 @@ class Surface(QWidget):
 
     def _uv(self, e):
         r, pos = self.art_rect(), event_pos(e)
-        return (min(1.0, max(0.0, (pos.x() - r.left()) / r.width())), min(1.0, max(0.0, 1 - (pos.y() - r.top()) / r.height())))
+        return (
+            min(1.0, max(0.0, (pos.x() - r.left()) / r.width())),
+            min(1.0, max(0.0, 1 - (pos.y() - r.top()) / r.height())),
+        )
 
     def mousePressEvent(self, e):
         if e.button() != Qt.MouseButton.LeftButton:
@@ -193,7 +199,9 @@ class Surface(QWidget):
                 self.on_end()
 
     def keyPressEvent(self, e):
-        d = {Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Up: (0, 1), Qt.Key.Key_Down: (0, -1)}.get(e.key())
+        d = {Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Up: (0, 1), Qt.Key.Key_Down: (0, -1)}.get(
+            e.key()
+        )
         if d is None or self.on_key is None:
             return super().keyPressEvent(e)
         self.on_key(d[0], d[1], bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier))
@@ -286,7 +294,10 @@ class WheelSurface(QWidget):
         return QRectF(ox + geo["cx"] - s / 2, oy + geo["cy"] - s / 2, s, s)
 
     def _uv(self, rect, pos):
-        return (min(1.0, max(0.0, (pos.x() - rect.left()) / rect.width())), min(1.0, max(0.0, 1 - (pos.y() - rect.top()) / rect.height())))
+        return (
+            min(1.0, max(0.0, (pos.x() - rect.left()) / rect.width())),
+            min(1.0, max(0.0, 1 - (pos.y() - rect.top()) / rect.height())),
+        )
 
     def mousePressEvent(self, e):
         if e.button() != Qt.MouseButton.LeftButton:
@@ -320,7 +331,9 @@ class WheelSurface(QWidget):
                 self.on_end()
 
     def keyPressEvent(self, e):
-        d = {Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Up: (0, 1), Qt.Key.Key_Down: (0, -1)}.get(e.key())
+        d = {Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Up: (0, 1), Qt.Key.Key_Down: (0, -1)}.get(
+            e.key()
+        )
         if d is None or self.on_key is None:
             return super().keyPressEvent(e)
         self.on_key(d[0], d[1], bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier))
@@ -505,7 +518,9 @@ class NumField(QLineEdit):
         self._edited = True
 
     def _commit(self):
-        v, why = arith.read_field(self.text(), self.lo, self.hi, self.step, self.unit or None, self.precision, self.wrap)
+        v, why = arith.read_field(
+            self.text(), self.lo, self.hi, self.step, self.unit or None, self.precision, self.wrap
+        )
         self._edited = False
         if v is None:
             self.setText(self._text(self.value))
@@ -517,7 +532,9 @@ class NumField(QLineEdit):
 
     def _stepped(self, d, big):
         typed = self.text() if self._edited else None
-        v = arith.step_field(self.value, typed, d, self.lo, self.hi, self.step, self.unit or None, self.precision, self.wrap, big)
+        v = arith.step_field(
+            self.value, typed, d, self.lo, self.hi, self.step, self.unit or None, self.precision, self.wrap, big
+        )
         self._edited = False
         self.value = v
         self.setText(self._text(v))

@@ -1,6 +1,7 @@
 """What Check finds in a palette, and the smallest moves that put it right (Design Tools' renderer/tools/common/adjust.ts and
 the panel's model/checks.ts). A fix moves value, the grey a colour becomes: hue stays, and chroma gives way only at the edge
 of sRGB. Swatches are palwrite.Swatch with ids. The generators yield while they work."""
+
 import math
 from collections import namedtuple
 
@@ -36,7 +37,11 @@ def spread_vs(colours, gap, others=(), held=()):
         return min((abs(o - start - k * gap) for o in others for k in range(len(order))), default=math.inf)
 
     best = None
-    for start in (fit(sum(vs[i] - k * gap for k, i in enumerate(order)) / len(order)), fit(vs[order[-1]] - span), fit(vs[order[0]])):
+    for start in (
+        fit(sum(vs[i] - k * gap for k, i in enumerate(order)) / len(order)),
+        fit(vs[order[-1]] - span),
+        fit(vs[order[0]]),
+    ):
         if best is None or clearance(start) > clearance(best) + 1e-6:
             best = start
     out = list(colours)
@@ -93,7 +98,9 @@ def _leap_steps(stay, free, kinds, least, others):
     while gap <= 1:
         for v in sorted((x for x in (sv + gap, sv - gap) if 0 <= x <= 1), key=lambda x: abs(x - now)):
             new = _with_v(free, v)
-            if all(delta_e(simulate(stay, k), simulate(new, k)) >= least for k in kinds) and all(abs(o - v) >= 0.02 for o in others):
+            if all(delta_e(simulate(stay, k), simulate(new, k)) >= least for k in kinds) and all(
+                abs(o - v) >= 0.02 for o in others
+            ):
                 return new
         gap += 0.01
         yield
@@ -168,7 +175,14 @@ def check_steps(swatches, flag_e=10, flag_v=6, ignored=()):
     for run in _runs([(bases[a], bases[b]) for a, b, _ in found]):
         ids = {w.id for w in run}
         rest = [value_of(w.oklch) for w in bases if w.id not in ids]
-        grey.append(Problem(run, "Same grey", spread_cluster(run, least, rest), [pair_key(a, b) for i, a in enumerate(run) for b in run[i + 1 :]]))
+        grey.append(
+            Problem(
+                run,
+                "Same grey",
+                spread_cluster(run, least, rest),
+                [pair_key(a, b) for i, a in enumerate(run) for b in run[i + 1 :]],
+            )
+        )
         yield
     groups = {}
     for w in swatches:
@@ -194,6 +208,8 @@ def check_steps(swatches, flag_e=10, flag_v=6, ignored=()):
             continue
         at = c[:2]
         if at not in parted:  # a pair that several kinds of vision merge is parted for all of them at once
-            parted[at] = yield from part_steps(swatches[at[0]], swatches[at[1]], [k for k, x in close.items() if x and x[:2] == at], flag_e, swatches)
+            parted[at] = yield from part_steps(
+                swatches[at[0]], swatches[at[1]], [k for k, x in close.items() if x and x[:2] == at], flag_e, swatches
+            )
         vision[kind] = Problem([swatches[at[0]], swatches[at[1]]], f"Look alike, ΔE {c[2]:.1f}", parted[at], [])
     return grey, vision

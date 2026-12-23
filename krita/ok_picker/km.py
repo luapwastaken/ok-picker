@@ -1,6 +1,7 @@
 """Kubelka-Munk paint mixing (Design Tools' src/shared/paint/km.ts and pigments.ts). Paint doesn't mix like light: each
 pigment absorbs (K) and scatters (S) differently at every wavelength, and only mixing those spectra makes yellow and blue
 a green. 380-730 nm every 10 nm; no data tables."""
+
 import functools
 import math
 from collections import namedtuple
@@ -112,19 +113,22 @@ def colour_of(paint):
     return colour_of_ks(paint.K, paint.S)
 
 
-PIGMENTS = tuple(Pigment(i, n, hex_to_oklch(h), t, op) for i, n, h, t, op in (
-    ("tiwhite", "Titanium White", "#f4f4ef", 8.4, 1.0),
-    ("cadyellow", "Cadmium Yellow", "#ffb000", 1.7, 0.92),
-    ("hansa", "Hansa Yellow", "#f7d000", 1.9, 0.4),
-    ("yochre", "Yellow Ochre", "#c08a25", 1.3, 0.82),
-    ("cadred", "Cadmium Red", "#e02e1f", 1.8, 0.9),
-    ("alizarin", "Alizarin Crimson", "#8a1c2b", 3.4, 0.2),
-    ("bsienna", "Burnt Sienna", "#7c3a1d", 1.7, 0.55),
-    ("rumber", "Raw Umber", "#4d3d2b", 1.4, 0.58),
-    ("ultra", "Ultramarine Blue", "#26358c", 2.2, 0.3),
-    ("phthaloB", "Phthalo Blue", "#0e3f63", 5.5, 0.25),
-    ("phthaloG", "Phthalo Green", "#0c5a48", 5.0, 0.25),
-    ("viridian", "Viridian", "#2f8163", 1.7, 0.35),
-    ("dioxazine", "Dioxazine Purple", "#34215c", 3.4, 0.28),
-    ("lampblack", "Lamp Black", "#1b1c20", 3.6, 0.66),
-))
+PIGMENTS = tuple(
+    Pigment(i, n, hex_to_oklch(h), t, op)
+    for i, n, h, t, op in (
+        ("tiwhite", "Titanium White", "#f4f4ef", 8.4, 1.0),
+        ("cadyellow", "Cadmium Yellow", "#ffb000", 1.7, 0.92),
+        ("hansa", "Hansa Yellow", "#f7d000", 1.9, 0.4),
+        ("yochre", "Yellow Ochre", "#c08a25", 1.3, 0.82),
+        ("cadred", "Cadmium Red", "#e02e1f", 1.8, 0.9),
+        ("alizarin", "Alizarin Crimson", "#8a1c2b", 3.4, 0.2),
+        ("bsienna", "Burnt Sienna", "#7c3a1d", 1.7, 0.55),
+        ("rumber", "Raw Umber", "#4d3d2b", 1.4, 0.58),
+        ("ultra", "Ultramarine Blue", "#26358c", 2.2, 0.3),
+        ("phthaloB", "Phthalo Blue", "#0e3f63", 5.5, 0.25),
+        ("phthaloG", "Phthalo Green", "#0c5a48", 5.0, 0.25),
+        ("viridian", "Viridian", "#2f8163", 1.7, 0.35),
+        ("dioxazine", "Dioxazine Purple", "#34215c", 3.4, 0.28),
+        ("lampblack", "Lamp Black", "#1b1c20", 3.6, 0.66),
+    )
+)

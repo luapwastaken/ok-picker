@@ -1,4 +1,5 @@
 """Colour core, value and models against Design Tools' own numbers (tests/fixtures.json)."""
+
 import unittest
 
 from fx import Misses, rows
@@ -26,7 +27,13 @@ class CoreTests(unittest.TestCase):
         bad = []
         for l, c, h, srgb, p3, s4, s3, p33 in rows("gamut"):
             o = (l, c, h)
-            got = (okcolor.in_srgb_oklch(o), okcolor.in_p3_oklch(o), okcolor.in_srgb_oklch(o, 1e-4), okcolor.in_srgb_oklch(o, 1e-3), okcolor.in_p3_oklch(o, 1e-3))
+            got = (
+                okcolor.in_srgb_oklch(o),
+                okcolor.in_p3_oklch(o),
+                okcolor.in_srgb_oklch(o, 1e-4),
+                okcolor.in_srgb_oklch(o, 1e-3),
+                okcolor.in_p3_oklch(o, 1e-3),
+            )
             if got != (srgb, p3, s4, s3, p33):
                 bad.append((o, got))
         self.assertFalse(bad, bad[:3])
@@ -126,7 +133,12 @@ class ValueTests(unittest.TestCase):
             return (lo + hi) / 2
 
         for k in (0.0, 0.123456789, 0.5, 0.75, 1 / 3, 0.999999, 1.0):
-            for f in (lambda x, k=k: x - k, lambda x, k=k: (x - k) ** 3, lambda x, k=k: -1 if x < k else 1, lambda x, k=k: max(0, x - k) - 0.001 * (x < k)):
+            for f in (
+                lambda x, k=k: x - k,
+                lambda x, k=k: (x - k) ** 3,
+                lambda x, k=k: -1 if x < k else 1,
+                lambda x, k=k: max(0, x - k) - 0.001 * (x < k),
+            ):
                 for steps in (30, 32):
                     self.assertEqual(fast.bisect_root(f, steps), loop(f, steps), (k, steps))
 

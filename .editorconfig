@@ -1,0 +1,20 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+max_line_length = 120
+
+[*.{kt,kts}]
+indent_size = 4
+ktlint_code_style = android_studio
+# short comments at the end of a line are fine here
+ktlint_standard_value-argument-comment = disabled
+ktlint_standard_value-parameter-comment = disabled
+# they break a chain of calls in the middle of its arguments
+ktlint_standard_argument-list-wrapping = disabled
+ktlint_standard_function-literal = disabled
+
+[*.cs]
+indent_size = 4

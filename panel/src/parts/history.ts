@@ -23,7 +23,9 @@ export function settle(hex: string) {
   const h = hex.toLowerCase();
   if (list[0] === h) return;
   list = [h, ...list.filter((x) => x !== h)].slice(0, MAX);
-  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {}
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list));
+  } catch {}
   subs.forEach((f) => f());
 }
 

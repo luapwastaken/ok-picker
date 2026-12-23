@@ -21,22 +21,35 @@ class FetchActivity : DialogActivity() {
 
     override fun onWindowFocusChanged(on: Boolean) {
         if (!on || !paste || isFinishing) return
-        val text = getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)
+        val text = getSystemService(ClipboardManager::class.java).primaryClip?.takeIf {
+            it.itemCount > 0
+        }?.getItemAt(0)?.coerceToText(this)
         // an Intent holds about 1 MB; no list of colours comes near this
-        startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_PASTED).putExtra(OverlayService.EXTRA_DATA, text?.take(100_000)?.toString() ?: ""))
+        startService(
+            Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_PASTED).putExtra(
+                OverlayService.EXTRA_DATA,
+                text?.take(100_000)?.toString() ?: ""
+            )
+        )
         finish()
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         val uri = data?.data
-        if (res == RESULT_OK && uri != null) runCatching {
-            val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "file"
-            val file = File(cacheDir, "opened")
-            contentResolver.openInputStream(uri)!!.use { from -> file.outputStream().use { from.copyTo(it) } }
-            if (file.length() > MAX) error("the file is over ${MAX / 1024 / 1024} MB")
-            startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_OPENED).putExtra(OverlayService.EXTRA_NAME, name).putExtra(OverlayService.EXTRA_DATA, file.path))
-        }.onFailure { Toast.makeText(this, "Not opened: ${it.message ?: it.javaClass.simpleName}", Toast.LENGTH_LONG).show() }
+        if (res == RESULT_OK && uri != null) {
+            runCatching {
+                val name =
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    }
+                        ?: "file"
+                val file = File(cacheDir, "opened")
+                contentResolver.openInputStream(uri)!!.use { from -> file.outputStream().use { from.copyTo(it) } }
+                if (file.length() > MAX) error("the file is over ${MAX / 1024 / 1024} MB")
+                startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_OPENED).putExtra(OverlayService.EXTRA_NAME, name).putExtra(OverlayService.EXTRA_DATA, file.path))
+            }.onFailure { Toast.makeText(this, "Not opened: ${it.message ?: it.javaClass.simpleName}", Toast.LENGTH_LONG).show() }
+        }
         finish()
     }
 

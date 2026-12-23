@@ -25,7 +25,7 @@ object Report {
             "Pairing and connection (last ${events.size}):",
             events.joinToString("\n").ifEmpty { "none" },
             "",
-            log?.text()?.lines()?.takeLast(400)?.joinToString("\n") ?: "(no connection, so no packets)",
+            log?.text()?.lines()?.takeLast(400)?.joinToString("\n") ?: "(no connection, so no packets)"
         ).joinToString("\n")
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, "OK Picker report").putExtra(Intent.EXTRA_TEXT, text)

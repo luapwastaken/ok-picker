@@ -5,7 +5,10 @@ import jsQR from 'jsqr';
 
 const png = PNG.sync.read(fs.readFileSync(process.argv[2]));
 const qr = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
-if (!qr) { console.error('no QR found'); process.exit(1); }
+if (!qr) {
+  console.error('no QR found');
+  process.exit(1);
+}
 console.log('url:', qr.data);
 
 const s = new URL(qr.data).searchParams.get('s');

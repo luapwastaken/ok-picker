@@ -6,7 +6,12 @@ import { bridge } from './bridge.ts';
 type Rgb = { r: number; g: number; b: number };
 const TIMEOUT = 15000;
 let last: Rgb | null = null;
-let cur: { base: Rgb | null; resolve(v: { sRGBHex: string }): void; reject(e: unknown): void; timer: ReturnType<typeof setTimeout> } | null = null;
+let cur: {
+  base: Rgb | null;
+  resolve(v: { sRGBHex: string }): void;
+  reject(e: unknown): void;
+  timer: ReturnType<typeof setTimeout>;
+} | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
 const hex = (c: Rgb) => '#' + [c.r, c.g, c.b].map((n) => n.toString(16).padStart(2, '0')).join('');

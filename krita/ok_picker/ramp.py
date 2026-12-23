@@ -3,6 +3,7 @@
 
 A ramp is a dict, as it is kept: base, light, shadow (OKLCH), material, push (0..2), hueShift and sat (-1..1), steps
 (3..9) and edits (the steps changed by hand: step number as text -> colour)."""
+
 import math
 from collections import namedtuple
 
@@ -53,8 +54,17 @@ def material(mid):
 
 
 def make_ramp(base, light=None, shadow=None, mat="cloth", push=0, hue_shift=0, sat=0, steps=5):
-    return {"base": tuple(base), "light": tuple(light or DAYLIGHT["light"]), "shadow": tuple(shadow or DAYLIGHT["shadow"]),
-            "material": mat, "push": push, "hueShift": hue_shift, "sat": sat, "steps": steps, "edits": {}}
+    return {
+        "base": tuple(base),
+        "light": tuple(light or DAYLIGHT["light"]),
+        "shadow": tuple(shadow or DAYLIGHT["shadow"]),
+        "material": mat,
+        "push": push,
+        "hueShift": hue_shift,
+        "sat": sat,
+        "steps": steps,
+        "edits": {},
+    }
 
 
 def _pushed(push):
@@ -126,4 +136,7 @@ def generate_ramp(r, quiet=0):
 def steps_of(r, quiet=0):
     """The ramp as it is shown: its steps with the hand-edited ones in their place."""
     edits = r.get("edits") or {}
-    return [Step(n, tuple(edits[str(n)]), True) if str(n) in edits else Step(n, o, False) for n, o in generate_ramp(r, quiet)]
+    return [
+        Step(n, tuple(edits[str(n)]), True) if str(n) in edits else Step(n, o, False)
+        for n, o in generate_ramp(r, quiet)
+    ]

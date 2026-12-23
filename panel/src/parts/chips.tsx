@@ -28,7 +28,14 @@ export function useCols(n: number) {
   return { ref, cols };
 }
 
-type Props = { chips: Chip[]; current?: Oklch; onPick(c: Oklch, i: number): void; onMenu?: (i: number, el: HTMLElement) => void; label: string; /** already split into rows */ plain?: boolean };
+type Props = {
+  chips: Chip[];
+  current?: Oklch;
+  onPick(c: Oklch, i: number): void;
+  onMenu?: (i: number, el: HTMLElement) => void;
+  label: string;
+  /** already split into rows */ plain?: boolean;
+};
 
 export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
   const now = current ? toHex(current) : '';
@@ -36,20 +43,42 @@ export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
   const held = useRef(0);
   const long = useRef(false);
   return (
-    <div className="chips" ref={ref} role="group" aria-label={label} style={plain ? undefined : { ['--n' as string]: cols }}>
+    <div
+      className="chips"
+      ref={ref}
+      role="group"
+      aria-label={label}
+      style={plain ? undefined : { ['--n' as string]: cols }}
+    >
       {chips.map((c, i) => {
         const hex = toHex(c.oklch);
         const name = c.label ? `${c.label}, ${hex}` : hex;
         return (
-          <button key={i} type="button" className="chip" data-on={hex === now || undefined} data-mark={c.mark || undefined} aria-label={name} title={name} style={{ background: cssColor(c.oklch) }}
-            onClick={() => { if (!long.current) onPick(c.oklch, i); }}
+          <button
+            key={i}
+            type="button"
+            className="chip"
+            data-on={hex === now || undefined}
+            data-mark={c.mark || undefined}
+            aria-label={name}
+            title={name}
+            style={{ background: cssColor(c.oklch) }}
+            onClick={() => {
+              if (!long.current) onPick(c.oklch, i);
+            }}
             {...(onMenu && {
-              onContextMenu: (e) => { e.preventDefault(); onMenu(i, e.currentTarget); },
+              onContextMenu: (e) => {
+                e.preventDefault();
+                onMenu(i, e.currentTarget);
+              },
               onPointerDown: (e) => {
                 long.current = false;
                 if (e.pointerType === 'mouse') return;
                 const el = e.currentTarget;
-                held.current = window.setTimeout(() => { long.current = true; onMenu(i, el); }, 500);
+                held.current = window.setTimeout(() => {
+                  long.current = true;
+                  onMenu(i, el);
+                }, 500);
               },
               onPointerUp: () => clearTimeout(held.current),
               onPointerCancel: () => clearTimeout(held.current),

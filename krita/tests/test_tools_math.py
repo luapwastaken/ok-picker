@@ -1,4 +1,5 @@
 """The colour tools' maths against Design Tools' own results (fixtures_tools.json, written by make_fixtures.mjs)."""
+
 import base64
 import json
 import subprocess
@@ -8,7 +9,21 @@ import zlib
 
 import fx
 from ok_picker import (
-    checks, extract, generate, harmony, kelvin, km, layers, mix, names, paintrecipe, ramp, scene, space, variations, zones,
+    checks,
+    extract,
+    generate,
+    harmony,
+    kelvin,
+    km,
+    layers,
+    mix,
+    names,
+    paintrecipe,
+    ramp,
+    scene,
+    space,
+    variations,
+    zones,
 )
 from ok_picker.space import hex_of
 
@@ -36,9 +51,31 @@ def ramp_of(s):
 
 class Maths(Same):
     def test_no_qt(self):
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); "
-                "from ok_picker import " + ", ".join(m.__name__.split(".")[-1] for m in (checks, extract, generate, harmony, kelvin, km, layers, mix, names, paintrecipe, ramp, scene, variations, zones)) + ", adjust, finish, lit, palread, palwrite, parse, still, toolstate; "
-                "assert not [m for m in sys.modules if m.startswith(('PyQt', 'krita'))]")
+        code = (
+            "import sys; sys.path.insert(0, sys.argv[1]); "
+            "from ok_picker import "
+            + ", ".join(
+                m.__name__.split(".")[-1]
+                for m in (
+                    checks,
+                    extract,
+                    generate,
+                    harmony,
+                    kelvin,
+                    km,
+                    layers,
+                    mix,
+                    names,
+                    paintrecipe,
+                    ramp,
+                    scene,
+                    variations,
+                    zones,
+                )
+            )
+            + ", adjust, finish, lit, palread, palwrite, parse, still, toolstate; "
+            "assert not [m for m in sys.modules if m.startswith(('PyQt', 'krita'))]"
+        )
         subprocess.run([sys.executable, "-c", code, str(fx.HERE.parent)], check=True)
 
     def test_random(self):
@@ -68,7 +105,13 @@ class Maths(Same):
         self.every((o, kelvin.colour_to_kelvin(tup(o)), want) for o, want in T["toKelvin"])
 
     def test_scene(self):
-        self.every([("lights", [tuple(x) for x in scene.LIGHTS], T["lights"]), ("subjects", [tuple(x) for x in scene.SUBJECTS], T["subjects"])], 0)
+        self.every(
+            [
+                ("lights", [tuple(x) for x in scene.LIGHTS], T["lights"]),
+                ("subjects", [tuple(x) for x in scene.SUBJECTS], T["subjects"]),
+            ],
+            0,
+        )
         makers = {s.id: s for s in scene.SETS}
         self.every((sid, [makers[sid].label, makers[sid].make(h)], [label, want]) for sid, label, h, want in T["sets"])
         for x in scene.LIGHTS:
@@ -76,7 +119,10 @@ class Maths(Same):
         self.assertIsNone(scene.preset_of((0.5, 0.2, 10), (0.2, 0.1, 10)))
 
     def test_zones(self):
-        self.every((c[:7], zones.zones_of(tup(c[0]), c[1], tup(c[2]), tup(c[3]), c[4], tup(c[5]), tup(c[6])), c[7]) for c in T["zones"])
+        self.every(
+            (c[:7], zones.zones_of(tup(c[0]), c[1], tup(c[2]), tup(c[3]), c[4], tup(c[5]), tup(c[6])), c[7])
+            for c in T["zones"]
+        )
 
     def test_ball(self):
         for a, e, sharp, packed in T["ball"]:
@@ -87,7 +133,13 @@ class Maths(Same):
             off = [i for i, (x, y) in enumerate(zip(got.px, want)) if x != y]
             self.assertLess(len(off), 60, (a, e, sharp))
             for i in off:
-                near = {want[j] for dy in (-2, -1, 0, 1, 2) for dx in (-2, -1, 0, 1, 2) for j in [i + dy * 280 + dx] if 0 <= j < len(want)}
+                near = {
+                    want[j]
+                    for dy in (-2, -1, 0, 1, 2)
+                    for dx in (-2, -1, 0, 1, 2)
+                    for j in [i + dy * 280 + dx]
+                    if 0 <= j < len(want)
+                }
                 self.assertGreater(len(near), 1)
 
     def test_ball_picture(self):
@@ -102,7 +154,10 @@ class Maths(Same):
         def lab(colours):
             return [space.to_oklab(o) for o in colours]
 
-        self.every(((a, b, path, m), lab(mix.mixer(tup(a), tup(b), path, m)(t) for t in (0, 0.13, 0.5, 0.8, 1)), lab(want)) for a, b, path, m, want in T["mix"])
+        self.every(
+            ((a, b, path, m), lab(mix.mixer(tup(a), tup(b), path, m)(t) for t in (0, 0.13, 0.5, 0.8, 1)), lab(want))
+            for a, b, path, m, want in T["mix"]
+        )
 
     def test_paint_recipes(self):
         self.every([("pigments", [tuple(p) for p in km.PIGMENTS], T["pigments"])])
@@ -117,7 +172,9 @@ class Maths(Same):
     def test_layers(self):
         def cases():
             for c in T["layers"]:
-                flats = [layers.Flat(i, n, h, m, tup(s), tup(l), star, back) for i, n, h, m, s, l, star, back in c["flats"]]
+                flats = [
+                    layers.Flat(i, n, h, m, tup(s), tup(l), star, back) for i, n, h, m, s, l, star, back in c["flats"]
+                ]
                 for f, s in zip(flats, c["specs"]):
                     r = ramp_of(s)
                     yield f, layers.targets_of(r, ramp.steps_of(r))[:2], (f.shadow, f.light)
@@ -132,8 +189,14 @@ class Maths(Same):
         self.every(cases())
 
     def test_generate(self):
-        self.every(((seed, n, style), generate.generate(seed, n, style, hues), want) for seed, n, style, hues, want in T["generate"])
-        self.every(((seed, n, style), generate.generate(seed, n, style, hues, [tup(o) for o in taken]), want) for seed, style, taken, n, hues, want in T["suggest"])
+        self.every(
+            ((seed, n, style), generate.generate(seed, n, style, hues), want)
+            for seed, n, style, hues, want in T["generate"]
+        )
+        self.every(
+            ((seed, n, style), generate.generate(seed, n, style, hues, [tup(o) for o in taken]), want)
+            for seed, style, taken, n, hues, want in T["suggest"]
+        )
 
     def test_variations(self):
         def shape(cells):
@@ -143,7 +206,10 @@ class Maths(Same):
             for c in T["vary"]:
                 now = [variations.Base(n, tup(o), m, locked) for n, o, m, locked in c["current"]]
                 light, seed, (p, q) = tuple(map(tup, c["light"])), c["seed"], c["pick"]
-                colours, lights = variations.colour_cells(seed, now, light, c["subjects"]), variations.light_cells(seed, now)
+                colours, lights = (
+                    variations.colour_cells(seed, now, light, c["subjects"]),
+                    variations.light_cells(seed, now),
+                )
                 yield seed, variations.next_seed(seed), c["next"]
                 yield seed, shape(colours), c["colours"]
                 yield seed, shape(lights), c["lights"]
@@ -154,7 +220,14 @@ class Maths(Same):
         self.every((o, variations.ramp_alternatives({"base": tup(o)}), want) for o, want in T["alternatives"])
 
     def test_checks(self):
-        self.every((c, [checks.value_collisions(c), {k: space.finish(checks.closest_steps(c, k)) for k in close}], [same, close]) for c, same, close in T["checks"])
+        self.every(
+            (
+                c,
+                [checks.value_collisions(c), {k: space.finish(checks.closest_steps(c, k)) for k in close}],
+                [same, close],
+            )
+            for c, same, close in T["checks"]
+        )
         self.assertIsNone(space.finish(checks.closest_steps([(0.5, 0.1, 20)], "protan")))
 
     def test_names(self):

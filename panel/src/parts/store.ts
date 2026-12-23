@@ -5,7 +5,17 @@ import type { PickerModel } from 'dt:shared/types.ts';
 import { makeStore } from '../model/store.ts';
 
 export const TOOL_IDS = ['ramp', 'mix', 'harmony', 'light', 'layers', 'palette', 'check', 'vary'] as const;
-export const PART_IDS = ['styles', 'area', 'numbers', 'sliders', 'holds', 'hex', 'recent', 'tints', ...TOOL_IDS] as const;
+export const PART_IDS = [
+  'styles',
+  'area',
+  'numbers',
+  'sliders',
+  'holds',
+  'hex',
+  'recent',
+  'tints',
+  ...TOOL_IDS,
+] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 export type PartId = (typeof PART_IDS)[number];
 export type LayoutId = 'full' | 'compact' | 'docked';
@@ -25,8 +35,16 @@ const MODELS: PickerModel[] = ['hsb', 'rgb', 'hsl', 'oklch', 'cmyk'];
 /** 1.x's names for the tools */
 const WAS: Record<string, PartId> = { harmonies: 'harmony', gradient: 'ramp', kept: 'palette' };
 
-const fresh = (p: Preset): Layout => ({ order: [...PART_IDS], on: [...PRESETS[p].on], tabs: [...PRESETS[p].tabs], open: p === 'full' ? 'ramp' : null });
-const valid = (ids: unknown): PartId[] => (Array.isArray(ids) ? [...new Set(ids.map((x) => WAS[x] ?? x))].filter((x): x is PartId => PART_IDS.includes(x as PartId)) : []);
+const fresh = (p: Preset): Layout => ({
+  order: [...PART_IDS],
+  on: [...PRESETS[p].on],
+  tabs: [...PRESETS[p].tabs],
+  open: p === 'full' ? 'ramp' : null,
+});
+const valid = (ids: unknown): PartId[] =>
+  Array.isArray(ids)
+    ? [...new Set(ids.map((x) => WAS[x] ?? x))].filter((x): x is PartId => PART_IDS.includes(x as PartId))
+    : [];
 function layout(saved: Partial<Layout> | undefined, p: Preset): Layout {
   if (!saved) return fresh(p);
   const order = valid(saved.order);
@@ -38,7 +56,13 @@ function layout(saved: Partial<Layout> | undefined, p: Preset): Layout {
 }
 function clean(s: Partial<State>): State {
   const sets = Array.isArray(s.sliderSets) ? s.sliderSets.filter((m) => MODELS.includes(m)) : [];
-  return { full: layout(s.full, 'full'), compact: layout(s.compact, 'compact'), docked: layout(s.docked, 'compact'), sliderSets: sets.length ? sets : ['oklch'], grey: s.grey === true };
+  return {
+    full: layout(s.full, 'full'),
+    compact: layout(s.compact, 'compact'),
+    docked: layout(s.docked, 'compact'),
+    sliderSets: sets.length ? sets : ['oklch'],
+    grey: s.grey === true,
+  };
 }
 const store = makeStore<State>('cspPicker.parts', clean({}), clean);
 export const useParts = store.use;
@@ -50,7 +74,8 @@ export const togglePart = (l: LayoutId, id: PartId): void => {
   change(l, { on: on.includes(id) ? on.filter((x) => x !== id) : [...on, id] });
 };
 export type Place = 'off' | 'tab' | 'pinned';
-export const placeOf = (l: Layout, id: ToolId): Place => (l.on.includes(id) ? 'pinned' : l.tabs.includes(id) ? 'tab' : 'off');
+export const placeOf = (l: Layout, id: ToolId): Place =>
+  l.on.includes(id) ? 'pinned' : l.tabs.includes(id) ? 'tab' : 'off';
 export const placeTool = (l: LayoutId, id: ToolId, to: Place): void => {
   const x = store.get()[l];
   change(l, {
@@ -71,12 +96,15 @@ export const movePart = (l: LayoutId, id: PartId, to: number): void => {
   order.splice(Math.max(0, Math.min(order.length, to)), 0, id);
   change(l, { order });
 };
-export const applyPreset = (l: LayoutId, p: Preset): void => change(l, { on: [...PRESETS[p].on], tabs: [...PRESETS[p].tabs], open: null });
+export const applyPreset = (l: LayoutId, p: Preset): void =>
+  change(l, { on: [...PRESETS[p].on], tabs: [...PRESETS[p].tabs], open: null });
 export const toggleSliderSet = (m: PickerModel): void => {
   const { sliderSets } = store.get();
   const has = sliderSets.includes(m);
   if (has && sliderSets.length === 1) return; // the part needs one set; switch the part off instead
-  store.set({ sliderSets: has ? sliderSets.filter((x) => x !== m) : MODELS.filter((x) => x === m || sliderSets.includes(x)) });
+  store.set({
+    sliderSets: has ? sliderSets.filter((x) => x !== m) : MODELS.filter((x) => x === m || sliderSets.includes(x)),
+  });
 };
 export const toggleGrey = (): void => store.set({ grey: !store.get().grey });
 /** the parts a layout shows, in order, and its tabs */

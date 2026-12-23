@@ -1,5 +1,6 @@
 """Seeded palettes from a style: value (the grey a colour becomes) is spread first, then each colour is solved at its value
 (Design Tools' src/shared/palette/generate.ts)."""
+
 import math
 from collections import namedtuple
 
@@ -89,7 +90,9 @@ def _spread_values(taken, m, lo, hi, rnd):
     edges = [min(lo, fixed[0]) if fixed else lo, *fixed, max(hi, fixed[-1]) if fixed else hi]
     last = len(edges) - 2
     # a point keeps its distance from a taken value, but may sit right on an end of the range
-    gaps = [[a, b, i == 0, (i != 0) + (i != last), 0] for i, (a, b) in enumerate(zip(edges, edges[1:]))]  # from, to, at the start?, taken ends, points
+    gaps = [
+        [a, b, i == 0, (i != 0) + (i != last), 0] for i, (a, b) in enumerate(zip(edges, edges[1:]))
+    ]  # from, to, at the start?, taken ends, points
 
     def spacing(g, n):
         return (g[1] - g[0]) / (n + g[3] - 1) if n + g[3] > 1 else math.inf

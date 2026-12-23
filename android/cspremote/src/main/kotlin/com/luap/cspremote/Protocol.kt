@@ -58,7 +58,7 @@ class Packet(val type: Int, val command: String, val serial: Long, val detail: S
             // A binary tail may follow the JSON after a 0B byte; it is not used here.
             return Packet(
                 f[0].toInt() and 0xff, parts[1].removePrefix("command="),
-                parts[2].removePrefix("serial=").toLongOrNull() ?: -1, parts[3].removePrefix("detail=").substringBefore('\u000b'),
+                parts[2].removePrefix("serial=").toLongOrNull() ?: -1, parts[3].removePrefix("detail=").substringBefore('\u000b')
             )
         }
     }

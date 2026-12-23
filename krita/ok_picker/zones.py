@@ -3,6 +3,7 @@ lights (Design Tools' src/shared/palette/zones.ts), and the lit ball that shows 
 
 The rule: every shadow zone is darker in value than every lit one. Where the physics would break it, the shadow is solved
 again at a lower value."""
+
 import functools
 import math
 
@@ -12,8 +13,15 @@ from .space import clamp, facing_turn, from_linear, js_round, rgb_of
 from .value import hold_value, value_of
 
 ZONES = ("highlight", "light", "halftone", "core", "reflected", "cast", "rim")
-ZONE_NAMES = {"highlight": "Highlight", "light": "Light", "halftone": "Halftone", "core": "Core shadow",
-              "reflected": "Reflected light", "cast": "Cast shadow", "rim": "Rim"}
+ZONE_NAMES = {
+    "highlight": "Highlight",
+    "light": "Light",
+    "halftone": "Halftone",
+    "core": "Core shadow",
+    "reflected": "Reflected light",
+    "cast": "Cast shadow",
+    "rim": "Rim",
+}
 LIT = ("highlight", "light", "halftone", "rim")
 SHADOWS = ("core", "reflected", "cast")
 
@@ -39,7 +47,12 @@ MIN_EXPOSURE = 0.05
 SETTLE = 0.002
 GROUND = (0.55, 0.07, 60)
 DEFAULT_STRENGTHS = (1, 0.3, 0.25, 0.5)
-LAMPS = (("key", "Key", 0.1, 2), ("fill", "Fill", 0, 1), ("bounce", "Bounce", 0, 1), ("rim", "Rim", 0, 1.5))  # id, label, range
+LAMPS = (
+    ("key", "Key", 0.1, 2),
+    ("fill", "Fill", 0, 1),
+    ("bounce", "Bounce", 0, 1),
+    ("rim", "Rim", 0, 1.5),
+)  # id, label, range
 
 
 def _linear(o):
@@ -82,7 +95,9 @@ def _glow(o, sub, w):
     if sub <= 0:
         return o
     l, c, h = o
-    return fit_chroma((l, c * (1 + GLOW_CHROMA * sub * w), facing_turn(h, WARM, GLOW_TURN * sub * w) if c > HUED else h))
+    return fit_chroma(
+        (l, c * (1 + GLOW_CHROMA * sub * w), facing_turn(h, WARM, GLOW_TURN * sub * w) if c > HUED else h)
+    )
 
 
 def zones_of(local, mat_id, light, shadow, strengths=DEFAULT_STRENGTHS, rim=None, ground=GROUND):

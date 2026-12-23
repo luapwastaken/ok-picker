@@ -4,6 +4,7 @@ azimuth runs clockwise from straight up, elevation from the picture plane to the
 
 It works in three passes, each a generator that yields while it works: `surface_steps` the shape (kept), `light_steps` how
 lit each pixel is, `paint_steps` the ramp's colours on it. A new colour needs only the last."""
+
 import functools
 import math
 from array import array
@@ -94,13 +95,25 @@ def _creases(n, salt, half, width, amp):
         def mix(r, k):
             return r[0] + (r[1] - r[0]) * _hash(i, salt + k)
 
-        out.append((1.3 * (_hash(i, salt + 2) - 0.5), 1.5 * (_hash(i, salt + 3) - 0.5), math.cos(a), math.sin(a), mix(half, 4), mix(width, 5), mix(amp, 6)))
+        out.append(
+            (
+                1.3 * (_hash(i, salt + 2) - 0.5),
+                1.5 * (_hash(i, salt + 3) - 0.5),
+                math.cos(a),
+                math.sin(a),
+                mix(half, 4),
+                mix(width, 5),
+                mix(amp, 6),
+            )
+        )
     return out
 
 
 class _Crumple(_Curtain):
     xmax = 0.66
-    creases = _creases(9, 10, (0.45, 0.85), (0.06, 0.1), (0.06, 0.1)) + _creases(14, 40, (0.18, 0.4), (0.025, 0.045), (0.012, 0.022))
+    creases = _creases(9, 10, (0.45, 0.85), (0.06, 0.1), (0.06, 0.1)) + _creases(
+        14, 40, (0.18, 0.4), (0.025, 0.045), (0.012, 0.022)
+    )
 
     def half(self, y):
         return 0.62 + 0.03 * math.sin(5 * y + 1) + 0.015 * math.sin(13 * y)
@@ -224,10 +237,22 @@ def surface_steps(shape, size, fold="curtain"):
     for p in range(n):
         cover[p] = on[p]
     # the insides are smooth, so only the outline is looked at more finely
-    edge = [p for p in range(n) if (p % size and on[p - 1] != on[p]) or (p % size < size - 1 and on[p + 1] != on[p]) or (p >= size and on[p - size] != on[p]) or (p < n - size and on[p + size] != on[p])]
+    edge = [
+        p
+        for p in range(n)
+        if (p % size and on[p - 1] != on[p])
+        or (p % size < size - 1 and on[p + 1] != on[p])
+        or (p >= size and on[p - size] != on[p])
+        or (p < n - size and on[p + size] != on[p])
+    ]
     for k, p in enumerate(edge):
         j, i = divmod(p, size)
-        hits = [h for b in range(4) for a in range(4) if (h := hit((i + (a + 0.5) / 4) / size * 2 - 1, 1 - (j + (b + 0.5) / 4) / size * 2))]
+        hits = [
+            h
+            for b in range(4)
+            for a in range(4)
+            if (h := hit((i + (a + 0.5) / 4) / size * 2 - 1, 1 - (j + (b + 0.5) / 4) / size * 2))
+        ]
         cover[p] = len(hits) / 16
         if hits:
             s = [sum(v) for v in zip(*hits)]
@@ -249,7 +274,14 @@ def surface_steps(shape, size, fold="curtain"):
                     sf.height[p] = at[p][5]
                 if a >= 0.5:
                     lo, left, right = j, min(left, i), max(right, i)
-        sf.spans.append((0, []) if first is None else (first, [(cover[p], *at[p][:5]) if cover[p] else None for p in range(j * size + first, j * size + last + 1)]))
+        sf.spans.append(
+            (0, [])
+            if first is None
+            else (
+                first,
+                [(cover[p], *at[p][:5]) if cover[p] else None for p in range(j * size + first, j * size + last + 1)],
+            )
+        )
     yield
     sf.thin = 1 - mass / area if area else 0
     if not sf.hang and lo >= 0:  # where it stands: the ground's soft shadow sits under it
@@ -375,7 +407,12 @@ def _lighter(l, fin):
     fres, blur, ground = gloss * (1 - metal), 0.12 + 0.5 * (1 - gloss), 0.28
     # a metal's room: how soft its horizon is, which way its sky leans, and the soft box where the light is
     flat = 1 - smooth(0, 0.5, gloss)
-    mblur, (sx, sy, _), box, box_pow = 0.7 + 0.6 * (1 - gloss), _norm(0.45 * lx / lh, 1 + 0.45 * ly / lh, 0), 0.5 * (0.5 + 0.5 * gloss), 2 + 14 * gloss**2
+    mblur, (sx, sy, _), box, box_pow = (
+        0.7 + 0.6 * (1 - gloss),
+        _norm(0.45 * lx / lh, 1 + 0.45 * ly / lh, 0),
+        0.5 * (0.5 + 0.5 * gloss),
+        2 + 14 * gloss**2,
+    )
     seen = min(1, 1.8 * through)
     behind = 0.12 + 0.88 * smooth(0.1, -0.35, lz)
     scatter = soft * min(1, 2 * through)
@@ -423,7 +460,9 @@ def _lighter(l, fin):
             v += (env - v) * (0.04 + 0.96 * x**5) * fres
         if sheen:
             x = 1 - nz
-            v = v * (1 - 0.4 * sheen * nz * nz) + (1 - v) * sheen * x * x * sqrt(x if x > 0 else 0) * 1.15 * (0.55 + 0.45 * smooth(-0.4, 0.3, ndl))
+            v = v * (1 - 0.4 * sheen * nz * nz) + (1 - v) * sheen * x * x * sqrt(x if x > 0 else 0) * 1.15 * (
+                0.55 + 0.45 * smooth(-0.4, 0.3, ndl)
+            )
 
         # the highlight: round, or stretched into a streak by the grain
         shine, nh = 0, nx * hx + ny * hy + nz * hz
@@ -435,7 +474,9 @@ def _lighter(l, fin):
                 if den > 1e-4:
                     th = (ah - an * nh) / sqrt(den)
                     sn = 1 - th * th
-                    sp += (streak[int(sqrt(1 - (sqrt(sn) if sn > 0 else 0)) * last)] * smooth(0.25, 0.8, nh) - sp) * grain
+                    sp += (
+                        streak[int(sqrt(1 - (sqrt(sn) if sn > 0 else 0)) * last)] * smooth(0.25, 0.8, nh) - sp
+                    ) * grain
             t = ndl / shine_to
             shine = sp * amp * (1 if t > 1 else t * t * (3 - 2 * t)) * reached
             v += (1 - v) * shine
@@ -452,7 +493,14 @@ def _lighter(l, fin):
             glow *= seen * (1 - thick) * behind * reached
             v *= 1 - 0.4 * glow
         if scatter:
-            ws = 0.55 * scatter * smooth(lo - 0.1, lo + 0.2, ndl) * (1 - smooth(hi - 0.1, hi + 0.3, ndl)) * (1 - 0.7 * thick) * reached
+            ws = (
+                0.55
+                * scatter
+                * smooth(lo - 0.1, lo + 0.2, ndl)
+                * (1 - smooth(hi - 0.1, hi + 0.3, ndl))
+                * (1 - 0.7 * thick)
+                * reached
+            )
             if ws > glow:
                 glow, tone = ws, max(tone, v + 0.1)
         if metal:
@@ -544,7 +592,9 @@ def _ramp_lut(steps, banded):
 def _colours(steps, mat, light, metal, banded):
     """(the ramp, the ramp as light coming through it, the highlight's colour)."""
     sub = material(mat).sub
-    warm = sub >= 0.25  # inside skin, a leaf or paper light turns warm; elsewhere it leans a little toward the light's colour
+    warm = (
+        sub >= 0.25
+    )  # inside skin, a leaf or paper light turns warm; elsewhere it leans a little toward the light's colour
     toward = WARM if warm else light[2] if light[1] >= HUED else None
     amount, most = (0.35 + 0.3 * sub, 180) if warm else (0.3, 12)
 
@@ -583,7 +633,11 @@ def paint_steps(lit, steps, mat, light, fin, banded=False):
             k = 254 if glow_tone >= 254 else int(glow_tone)
             f = glow_tone - k
             (r0, g0, b0), (r1, g1, b1) = glows[k], glows[k + 1]
-            r, g, b = r + (r0 + (r1 - r0) * f - r) * glow, g + (g0 + (g1 - g0) * f - g) * glow, b + (b0 + (b1 - b0) * f - b) * glow
+            r, g, b = (
+                r + (r0 + (r1 - r0) * f - r) * glow,
+                g + (g0 + (g1 - g0) * f - g) * glow,
+                b + (b0 + (b1 - b0) * f - b) * glow,
+            )
         if a < 1:
             m = a / alpha
             r, g, b = r * m + dr * (1 - m), g * m + dg * (1 - m), b * m + db * (1 - m)

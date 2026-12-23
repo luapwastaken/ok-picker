@@ -148,8 +148,16 @@ namespace OkPicker
                 for (var i = x + len + 1; i < Math.Min(right, left + 7 * height); i++) id = unchecked(id * 31 + p[i, j]);
             return new Palette
             {
-                Bounds = Rectangle.FromLTRB(left, top, right, bottom), Strip = height, StripColor = strip, BodyColor = p[left, top + height], LineColor = line, Id = id,
-                MarkX = x - left, MarkY = y - top, MarkLength = len, MarkStep = step,
+                Bounds = Rectangle.FromLTRB(left, top, right, bottom),
+                Strip = height,
+                StripColor = strip,
+                BodyColor = p[left, top + height],
+                LineColor = line,
+                Id = id,
+                MarkX = x - left,
+                MarkY = y - top,
+                MarkLength = len,
+                MarkStep = step,
             };
         }
 

@@ -1,6 +1,7 @@
 """Whole palettes made at once from one: other colours under the same light, or the same colours under other lights; close
 relatives of a cell; other bases for a ramp at the same value (the drawing half of Design Tools'
 src/shared/palette/variations.ts). Pure and seeded. A light is a (light, shadow) pair; a base is a `Base`."""
+
 import math
 from collections import namedtuple
 
@@ -36,14 +37,30 @@ def light_key(pair):
 
 def ramp_for(b, light, like):
     """The ramp a base develops into under a light: everything else as in the ramp `like`."""
-    return {**like, "base": tuple(b.base), "material": b.material, "light": tuple(light[0]), "shadow": tuple(light[1]), "edits": {}}
+    return {
+        **like,
+        "base": tuple(b.base),
+        "material": b.material,
+        "light": tuple(light[0]),
+        "shadow": tuple(light[1]),
+        "edits": {},
+    }
 
 
 # ── colours ─────────────────────────────────────────────────────────────────────────────────────
 
 _MATS = ("paper", "cloth", "wood", "foliage", "stone", "fur")
-_GROUPS = (("skin-light", "skin", "skin-deep"), ("hair-blonde", "hair", "hair-black", "hair-red"),
-           ("foliage",), ("sky",), ("cloth",), ("metal",), ("stone",), ("wood",), ("water",))
+_GROUPS = (
+    ("skin-light", "skin", "skin-deep"),
+    ("hair-blonde", "hair", "hair-black", "hair-red"),
+    ("foliage",),
+    ("sky",),
+    ("cloth",),
+    ("metal",),
+    ("stone",),
+    ("wood",),
+    ("water",),
+)
 
 
 def _of(sid):
@@ -102,7 +119,10 @@ def colour_cells(seed, current, light, subjects=(), count=COUNT):
         for i, b in locked:
             free.insert(min(i, len(free)), b)
         # every cell has the scene's slots: the same names and materials
-        return label, [b if b.locked or k >= len(current) else b._replace(name=current[k].name, material=current[k].material) for k, b in enumerate(free)]
+        return label, [
+            b if b.locked or k >= len(current) else b._replace(name=current[k].name, material=current[k].material)
+            for k, b in enumerate(free)
+        ]
 
     seen, cells = set(), []
     for kind in kinds:
@@ -144,7 +164,9 @@ def _five():
     gaps = {(a, b): apart(a, b) for a in range(n) for b in range(a + 1, n)}
     chosen = list(max(gaps, key=gaps.get))
     while len(chosen) < 5:
-        chosen.append(max((i for i in range(n) if i not in chosen), key=lambda i: min(gaps[min(i, j), max(i, j)] for j in chosen)))
+        chosen.append(
+            max((i for i in range(n) if i not in chosen), key=lambda i: min(gaps[min(i, j), max(i, j)] for j in chosen))
+        )
     return [x for i, x in enumerate(LIGHTS) if i in chosen]
 
 
@@ -157,7 +179,9 @@ def light_cells(seed, bases):
     rnd = random(seed)
     frm = _pick(_LEFT_OUT, rnd)
     cells = [Cell("light", x.label, bases, (x.light, x.shadow)) for x in _FIVE]
-    return cells + [Cell("light", f"{frm.label}, nudged", bases, jitter_light((frm.light, frm.shadow), math.floor(rnd() * _ROUND)))]
+    return cells + [
+        Cell("light", f"{frm.label}, nudged", bases, jitter_light((frm.light, frm.shadow), math.floor(rnd() * _ROUND)))
+    ]
 
 
 # ── what is in the picture ──────────────────────────────────────────────────────────────────────
@@ -169,7 +193,15 @@ KINDS = (
 )
 _KIND_OF = {sid: k for k in KINDS for sid in (k.id, *(t for t, _ in k.tones))}
 # the hues a subject may take when it varies; skin and hair vary by tone instead
-_HUES = {"cloth": (0, 360), "foliage": (95, 170), "sky": (205, 262), "stone": (30, 110), "wood": (30, 80), "water": (185, 245), "metal": (235, 290)}
+_HUES = {
+    "cloth": (0, 360),
+    "foliage": (95, 170),
+    "sky": (205, 262),
+    "stone": (30, 110),
+    "wood": (30, 80),
+    "water": (185, 245),
+    "metal": (235, 290),
+}
 
 
 def tone_of(kind, tones):
@@ -207,7 +239,10 @@ def _picture_cells(current, light, subjects, count, master):
     for _ in range(count):
         for _ in range(12):
             rnd = random(math.floor(master() * _ROUND))
-            bases = [current[k] if k < len(current) and current[k].locked else _varied(sid, rnd) for k, sid in enumerate(subjects)]
+            bases = [
+                current[k] if k < len(current) and current[k].locked else _varied(sid, rnd)
+                for k, sid in enumerate(subjects)
+            ]
             if bases_key(bases) not in seen:
                 break
         seen.add(bases_key(bases))
@@ -264,8 +299,12 @@ def ramp_alternatives(ramp, seed=1, count=8):
     _, c, h = ramp["base"]
     v = value_of(ramp["base"])
     start = rnd() * 60
-    cands = [hold_value(v, clamp(max(c, 0.05) * (0.85 + 0.5 * rnd()), 0.04, 0.2), wrap(h + start + k * 60)) for k in range(6)]
-    cands += [hold_value(v, clamp(max(c, 0.03) * (0.8 + 0.45 * rnd()), 0.02, 0.2), wrap(h + d)) for d in (-24, -10, 12, 26)]
+    cands = [
+        hold_value(v, clamp(max(c, 0.05) * (0.85 + 0.5 * rnd()), 0.04, 0.2), wrap(h + start + k * 60)) for k in range(6)
+    ]
+    cands += [
+        hold_value(v, clamp(max(c, 0.03) * (0.8 + 0.45 * rnd()), 0.02, 0.2), wrap(h + d)) for d in (-24, -10, 12, 26)
+    ]
     out = []
     for x in sorted(cands, key=lambda x: math.fmod(x[2] - h + 360, 360)):
         if len(out) < count and delta_e(x, ramp["base"]) >= 3 and all(delta_e(x, y) >= 2 for y in out):

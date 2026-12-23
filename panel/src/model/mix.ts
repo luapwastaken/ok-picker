@@ -19,10 +19,22 @@ export function mixer(a: Oklch, b: Oklch, path: Path, m = 0.5): (t: number) => O
     const u = bias(t, m);
     if (u <= 0) return fitChroma(a);
     if (u >= 1) return fitChroma(b);
-    return fitChroma(colourOf(mixCurves([{ paint: pa, amount: 1 - u }, { paint: pb, amount: u }])));
+    return fitChroma(
+      colourOf(
+        mixCurves([
+          { paint: pa, amount: 1 - u },
+          { paint: pb, amount: u },
+        ]),
+      ),
+    );
   };
 }
-export const stepsAlong = (mix: (t: number) => Oklch, n: number): Oklch[] => Array.from({ length: n }, (_, i) => mix(n === 1 ? 0 : i / (n - 1)));
+export const stepsAlong = (mix: (t: number) => Oklch, n: number): Oklch[] =>
+  Array.from({ length: n }, (_, i) => mix(n === 1 ? 0 : i / (n - 1)));
 
 export const paintsFor = (target: Oklch, owned: string[], most: 1 | 2 | 3, count = 4): Recipe[] =>
-  recipes(target, PIGMENTS.filter((p) => owned.includes(p.id)), { maxPigments: most, count });
+  recipes(
+    target,
+    PIGMENTS.filter((p) => owned.includes(p.id)),
+    { maxPigments: most, count },
+  );

@@ -15,7 +15,12 @@ export function RecentPart(p: PartProps) {
   return (
     <div className="pswatch">
       {p.layout === 'full' && <PartHead>Recent</PartHead>}
-      <Chips label="Recent colours" chips={hist.map((h) => ({ oklch: hexToOklch(h) }))} current={p.value} onPick={p.set} />
+      <Chips
+        label="Recent colours"
+        chips={hist.map((h) => ({ oklch: hexToOklch(h) }))}
+        current={p.value}
+        onPick={p.set}
+      />
     </div>
   );
 }
@@ -29,7 +34,12 @@ export function TintsPart(p: PartProps) {
   return (
     <div className="pswatch">
       {p.layout === 'full' && <PartHead>Tints</PartHead>}
-      <Chips label="Tints" chips={LEVELS.map((l) => ({ oklch: fitChroma([l, chroma, base[2]]) }))} current={p.value} onPick={(c) => p.take('tints', base, c)} />
+      <Chips
+        label="Tints"
+        chips={LEVELS.map((l) => ({ oklch: fitChroma([l, chroma, base[2]]) }))}
+        current={p.value}
+        onPick={(c) => p.take('tints', base, c)}
+      />
     </div>
   );
 }

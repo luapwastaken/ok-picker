@@ -1,5 +1,6 @@
 """What the colour tools share: OKLab geometry, linear light, the seeded generator and a few of JavaScript's number
 rules (Design Tools' palette/space.ts and palette/random.ts). Colours are OKLCH triples (L, C, H)."""
+
 import functools
 import math
 
@@ -101,5 +102,21 @@ def finish(steps):
             return e.value
 
 
-__all__ = ["RAD", "clamp", "wrap", "turn_between", "smooth", "facing_turn", "to_oklab", "from_oklab", "from_linear", "linear_hex",
-           "hex_of", "rgb_of", "random", "shuffled", "finish", "js_round"]
+__all__ = [
+    "RAD",
+    "clamp",
+    "wrap",
+    "turn_between",
+    "smooth",
+    "facing_turn",
+    "to_oklab",
+    "from_oklab",
+    "from_linear",
+    "linear_hex",
+    "hex_of",
+    "rgb_of",
+    "random",
+    "shuffled",
+    "finish",
+    "js_round",
+]

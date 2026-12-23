@@ -1,7 +1,5 @@
 package com.luap.cspremote
 
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.net.ConnectException
@@ -11,6 +9,8 @@ import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.LockSupport
+import org.json.JSONArray
+import org.json.JSONObject
 
 sealed class ConnectionState {
     object Unpaired : ConnectionState()
@@ -26,12 +26,15 @@ sealed class ConnectionState {
 data class Swatch(val hsv: Boolean, val h: Float, val x: Float, val y: Float)
 
 data class ColorState(
-    val r: Int, val g: Int, val b: Int, // the active colour, bytes
+    val r: Int,
+    val g: Int,
+    val b: Int, // the active colour, bytes
     val index: Int, // 0 main, 1 sub, -1 transparent
     val transparent: Boolean,
     val canSet: Boolean, // false mid-stroke and under modal dialogs: colours are held until it frees up
-    val main: Swatch, val sub: Swatch,
-    val manipulating: Boolean,
+    val main: Swatch,
+    val sub: Swatch,
+    val manipulating: Boolean
 )
 
 interface CspListener {
@@ -57,15 +60,20 @@ class CspClient(
     savedPassword: String?,
     private val listener: CspListener,
     pollMs: Long = 250,
-    val log: PacketLog = PacketLog(),
+    val log: PacketLog = PacketLog()
 ) {
     constructor(qr: QrConfig, listener: CspListener) : this(qr.ips, qr.port, qr.generation, qr.password, null, listener)
 
     private val qrPassword = qrPassword
+
     @Volatile private var saved = savedPassword
+
     @Volatile private var poll = pollMs
+
     @Volatile private var running = true
+
     @Volatile private var socket: Socket? = null
+
     @Volatile private var worker: Thread? = null
     private val wanted = AtomicReference<IntArray?>(null)
     private val altWanted = AtomicReference<Boolean?>(null)
@@ -75,7 +83,10 @@ class CspClient(
     fun start() {
         if (worker != null) return
         if (qrPassword == null && saved == null) return listener.safe { onConnection(ConnectionState.Unpaired) }
-        worker = Thread(::run, "cspremote").apply { isDaemon = true; start() }
+        worker = Thread(::run, "cspremote").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     /** One in flight, latest wins. */
@@ -110,7 +121,10 @@ class CspClient(
             try {
                 val s = connect()
                 socket = s
-                if (!running) { s.close(); return } // closed while connect() was blocking
+                if (!running) {
+                    s.close()
+                    return
+                } // closed while connect() was blocking
                 s.use {
                     s.soTimeout = 5000
                     s.tcpNoDelay = true
@@ -127,7 +141,9 @@ class CspClient(
                     }
                 }
             } catch (e: Exception) {
-                if (running) listener.safe { onConnection(ConnectionState.Disconnected(e.message ?: e.javaClass.simpleName)) }
+                if (running) {
+                    listener.safe { onConnection(ConnectionState.Disconnected(e.message ?: e.javaClass.simpleName)) }
+                }
             }
             if (up) backoff = BACKOFF_MIN
             if (running) {
@@ -158,15 +174,20 @@ class CspClient(
     private fun login(io: Io): String? {
         val reconnect = saved != null
         val next = if (reconnect) null else newPassword()
-        val detail = if (reconnect) listOf(generation, authHex(RECONNECT_MARKER), authHex(saved!!))
-        else listOf(generation, authHex(qrPassword!!), authHex(next!!))
+        val detail = if (reconnect) {
+            listOf(generation, authHex(RECONNECT_MARKER), authHex(saved!!))
+        } else {
+            listOf(generation, authHex(qrPassword!!), authHex(next!!))
+        }
         val r = io.request("Authenticate", JSONArray(detail).toString())
         val d = runCatching { JSONObject(r.detail) }.getOrNull()
         // Success is read from AuthErrorReason, not the type byte (docs/PROTOCOL.md).
         val reason = d?.optString("AuthErrorReason").orEmpty()
         if (reason in FAILS) return reason
         if (d == null && r.type == TYPE_ERROR) return "Error"
-        d?.optString("RemoteCommandSpecVersionOfServer")?.takeIf { it.isNotEmpty() }?.let { v -> listener.safe { onServerSpec(v) } }
+        d?.optString("RemoteCommandSpecVersionOfServer")?.takeIf {
+            it.isNotEmpty()
+        }?.let { v -> listener.safe { onServerSpec(v) } }
         if (next != null) {
             if (!running) return "Closed" // a closed client must not overwrite a newer pairing
             saved = next
@@ -183,31 +204,44 @@ class CspClient(
         var changedAt = 0L
         while (running) {
             // CSP refuses setters mid-stroke and under dialogs (canSet false): hold the latest colour until it frees up.
-            if (canSet) wanted.getAndSet(null)?.let { c ->
-                io.request(
-                    "SetCurrentColor",
-                    JSONObject().put("IsColorTransparent", false).put("RGBColorR", c[0]).put("RGBColorG", c[1]).put("RGBColorB", c[2]).toString(),
-                )
+            if (canSet) {
+                wanted.getAndSet(null)?.let { c ->
+                    io.request(
+                        "SetCurrentColor",
+                        JSONObject().put("IsColorTransparent", false).put("RGBColorR", c[0]).put("RGBColorG", c[1]).put("RGBColorB", c[2]).toString()
+                    )
+                }
             }
             altWanted.getAndSet(null)?.let { down ->
                 io.request(
                     "DoModeChange",
                     JSONObject().put("FlagShift", false).put("FlagControl", false).put("FlagAlt", true)
-                        .put("ProxyKeyboardEventKind", if (down) "KeyDown" else "KeyUp").toString(),
+                        .put("ProxyKeyboardEventKind", if (down) "KeyDown" else "KeyUp").toString()
                 )
             }
             val now = ms()
-            if (now >= nextBeat) { io.request("TellHeartbeat", ""); nextBeat = now + 1000 }
+            if (now >= nextBeat) {
+                io.request("TellHeartbeat", "")
+                nextBeat = now + 1000
+            }
             if (now >= nextPoll) {
                 readState(io)?.let { st ->
                     canSet = st.canSet
-                    if (st != last) { last = st; changedAt = now; listener.safe { onColor(st) } }
+                    if (st != last) {
+                        last = st
+                        changedAt = now
+                        listener.safe { onColor(st) }
+                    }
                 }
                 // CSP pushes nothing (docs/PROTOCOL.md), so a drag on CSP's own wheel is only seen by polling:
                 // poll fast while the colour is moving, and at the set interval once it settles.
                 nextPoll = now + if (now - changedAt < BURST_MS) FAST_POLL_MS else poll
             }
-            if ((wanted.get() == null || !canSet) && altWanted.get() == null) LockSupport.parkNanos((minOf(nextBeat, nextPoll) - ms()).coerceAtLeast(1) * 1_000_000)
+            if ((wanted.get() == null || !canSet) &&
+                altWanted.get() == null
+            ) {
+                LockSupport.parkNanos((minOf(nextBeat, nextPoll) - ms()).coerceAtLeast(1) * 1_000_000)
+            }
         }
     }
 
@@ -221,14 +255,18 @@ class CspClient(
         val unit = { k: String -> (c.optLong(k) / SCALE_FULL).toFloat() }
         val hsv = c.optString("ColorSelectionModel") == "HSV"
         val sw = { who: String ->
-            if (hsv) Swatch(true, unit("HSVColor${who}H") * 360f, unit("HSVColor${who}S"), unit("HSVColor${who}V"))
-            else Swatch(false, unit("HLSColor${who}H") * 360f, unit("HLSColor${who}L"), unit("HLSColor${who}S"))
+            if (hsv) {
+                Swatch(true, unit("HSVColor${who}H") * 360f, unit("HSVColor${who}S"), unit("HSVColor${who}V"))
+            } else {
+                Swatch(false, unit("HLSColor${who}H") * 360f, unit("HLSColor${who}L"), unit("HLSColor${who}S"))
+            }
         }
         return ColorState(
             byte("CurrentColorRed"), byte("CurrentColorGreen"), byte("CurrentColorBlue"),
-            c.optInt("CurrentColorIndex"), s.optBoolean("IsCurrentColorTransparent") || c.optBoolean("IsCurrentColorTransparent"),
+            c.optInt("CurrentColorIndex"),
+            s.optBoolean("IsCurrentColorTransparent") || c.optBoolean("IsCurrentColorTransparent"),
             s.optBoolean("CanExecuteSetterCommand", true) && c.optBoolean("CanExecuteSetterCommand", true),
-            sw("Main"), sw("Sub"), c.optBoolean("IsManipulating"),
+            sw("Main"), sw("Sub"), c.optBoolean("IsManipulating")
         )
     }
 
@@ -245,7 +283,13 @@ class CspClient(
             while (true) {
                 val p = Packet.read(inp).also { log.add(false, it) }
                 // CSP waits for an ACK (same command and serial, empty detail) on every command it starts.
-                if (p.type == TYPE_COMMAND) write(Packet(TYPE_OK, p.command, p.serial, "")) else if (p.serial == s) return p
+                if (p.type ==
+                    TYPE_COMMAND
+                ) {
+                    write(Packet(TYPE_OK, p.command, p.serial, ""))
+                } else if (p.serial == s) {
+                    return p
+                }
             }
         }
     }
@@ -257,7 +301,9 @@ class CspClient(
 
     private fun ms() = System.nanoTime() / 1_000_000
 
-    private fun CspListener.safe(f: CspListener.() -> Unit) { runCatching { f() } }
+    private fun CspListener.safe(f: CspListener.() -> Unit) {
+        runCatching { f() }
+    }
 
     private companion object {
         val FAILS = setOf("VersionMismatch", "PasswordMismatch", "ServerUnready")
@@ -267,6 +313,10 @@ class CspClient(
         const val BACKOFF_MAX = 5000L
         const val SCALE_BYTE = 0x01010101.toDouble()
         const val SCALE_FULL = 0xFFFFFFFFL.toDouble()
-        fun newPassword(): String = Base64.getEncoder().withoutPadding().encodeToString(ByteArray(6).also { SecureRandom().nextBytes(it) })
+        fun newPassword(): String = Base64.getEncoder().withoutPadding().encodeToString(
+            ByteArray(6).also {
+                SecureRandom().nextBytes(it)
+            }
+        )
     }
 }

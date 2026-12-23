@@ -1,5 +1,6 @@
 """Palette writers (Design Tools' src/shared/palette/writers.ts). Every format carries the sRGB colour a screen shows. Each
 writer takes a name and `Swatch`es and gives bytes."""
+
 import io
 import json
 import math
@@ -28,7 +29,10 @@ def _sets(title, swatches):
     by = {}
     for s in swatches:
         by.setdefault(s.group, []).append(s)
-    return [(title if g is None else _label(next((s for s in group if s.step == 0), group[0])), group) for g, group in by.items()]
+    return [
+        (title if g is None else _label(next((s for s in group if s.step == 0), group[0])), group)
+        for g, group in by.items()
+    ]
 
 
 def _utf16z(s):
@@ -59,7 +63,10 @@ def ase(name, swatches):
     blocks = []
     for title, group in _sets(name.strip() or "Palette", swatches):
         blocks.append(block(0xC001, text(title)))
-        blocks += [block(1, text(_label(s)) + b"RGB " + struct.pack(">3fH", *(v / 255 for v in okcolor.rgb255(s.oklch)), 2)) for s in group]
+        blocks += [
+            block(1, text(_label(s)) + b"RGB " + struct.pack(">3fH", *(v / 255 for v in okcolor.rgb255(s.oklch)), 2))
+            for s in group
+        ]
         blocks.append(block(0xC002))
     return b"ASEF" + struct.pack(">HHI", 1, 0, len(blocks)) + b"".join(blocks)
 
@@ -74,7 +81,9 @@ def aco(_, swatches):
         z = _utf16z(_label(s))
         return colour(s) + struct.pack(">I", len(z) // 2) + z
 
-    return b"".join(struct.pack(">HH", v, len(swatches)) + b"".join(map(f, swatches)) for v, f in ((1, colour), (2, named)))
+    return b"".join(
+        struct.pack(">HH", v, len(swatches)) + b"".join(map(f, swatches)) for v, f in ((1, colour), (2, named))
+    )
 
 
 # ── text ────────────────────────────────────────────────────────────────────────────────────────
@@ -108,7 +117,10 @@ def swatches_zip(name, swatches):
         h, sat, v = okcolor.rgb_to_hsv(*(x / 255 for x in okcolor.rgb255(s.oklch)))
         return {"hue": (h or 0) / 360, "saturation": sat, "brightness": v, "alpha": 1, "colorSpace": 0}
 
-    palettes = [{"name": f"{title} {i + 1}" if i else title, "swatches": [entry(s) for s in page]} for i, page in enumerate(pages)]
+    palettes = [
+        {"name": f"{title} {i + 1}" if i else title, "swatches": [entry(s) for s in page]}
+        for i, page in enumerate(pages)
+    ]
     return _zip([("Swatches.json", json.dumps(palettes, ensure_ascii=False).encode(), zipfile.ZIP_DEFLATED)])
 
 
@@ -143,8 +155,10 @@ def kpl(name, swatches):
             yield f'{pad} <Position row="{i // width}" column="{i % width}"/>'
             yield f"{pad}</ColorSetEntry>"
 
-    lines = [f'<ColorSet version="2.0" name="{_attr(name.strip() or "Palette")}" comment="" columns="{columns}" rows="{math.ceil(len(loose) / _ROW)}">',
-             *entries(loose, _ROW, " ")]
+    lines = [
+        f'<ColorSet version="2.0" name="{_attr(name.strip() or "Palette")}" comment="" columns="{columns}" rows="{math.ceil(len(loose) / _ROW)}">',
+        *entries(loose, _ROW, " "),
+    ]
     taken = set()
     for title, group in ramps:
         base = unique = _xml_text(title) or "Ramp"
@@ -156,8 +170,13 @@ def kpl(name, swatches):
         lines += entries(sorted(group, key=lambda s: s.step), columns, "  ")
         lines.append(" </Group>")
     xml = "\n".join([*lines, "</ColorSet>", ""])
-    return _zip([("mimetype", b"application/x-krita-palette", zipfile.ZIP_STORED), ("colorset.xml", xml.encode(), zipfile.ZIP_DEFLATED),
-                 ("profiles.xml", b"<Profiles/>\n", zipfile.ZIP_DEFLATED)])
+    return _zip(
+        [
+            ("mimetype", b"application/x-krita-palette", zipfile.ZIP_STORED),
+            ("colorset.xml", xml.encode(), zipfile.ZIP_DEFLATED),
+            ("profiles.xml", b"<Profiles/>\n", zipfile.ZIP_DEFLATED),
+        ]
+    )
 
 
 # extension, label, writer

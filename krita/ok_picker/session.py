@@ -4,6 +4,7 @@ the settings kept between sessions, and what is written to Krita and what is ign
 The docker owns the widgets and the Krita view. It gives this an `io` with `write(rgb16)` (False if Krita refused it)
 and calls `refresh` itself after each edit. A drag is `begin()`, edits, `end()`; a one-shot edit is a `with s.gesture():`.
 """
+
 import contextlib
 import functools
 
@@ -197,7 +198,9 @@ class Session:
             if not okcolor.in_srgb_oklch(s.value, 1e-4):
                 out.append(OUTSIDE_SRGB)
         elif not okcolor.in_srgb_oklch(s.value, 1e-4):
-            out.append("Outside sRGB" + (": in P3" if okcolor.in_p3_oklch(s.value, 1e-4) else " and P3") + ", shown clipped")
+            out.append(
+                "Outside sRGB" + (": in P3" if okcolor.in_p3_oklch(s.value, 1e-4) else " and P3") + ", shown clipped"
+            )
         if s.value_lock and s.on() is None:
             out.append(NOTHING_TO_HOLD)
         return out
@@ -251,7 +254,17 @@ class Session:
         what = spec["name"] if on and pid == "ch" else "%s at %s" % (spec["name"], planes.fixed_text(pid, o))
         caption = what + (", holding " + " and ".join(holding) if holding else "")
         key = artcache.plane_key(pid, o, target, 0, 0)
-        return PlaneInfo(pid, key, min(1.0, max(0.0, u)), min(1.0, max(0.0, v)), line, carrier, caption, axis, planes.EMPTY_TEXT.get(pid, ""))
+        return PlaneInfo(
+            pid,
+            key,
+            min(1.0, max(0.0, u)),
+            min(1.0, max(0.0, v)),
+            line,
+            carrier,
+            caption,
+            axis,
+            planes.EMPTY_TEXT.get(pid, ""),
+        )
 
     def channels(self, model=None):
         return channels.channels(self.state, model or self.model)

@@ -2,8 +2,16 @@ package com.luap.cspremote
 
 /** Ring buffer of packets for the app's Send report. Outgoing Authenticate details (passwords) are redacted. */
 class PacketLog(private val capacity: Int = 2000) {
-    data class Entry(val time: Long, val outgoing: Boolean, val type: Int, val command: String, val serial: Long, val detail: String) {
-        override fun toString() = "$time ${if (outgoing) "->" else "<-"} 0x${type.toString(16)} $command #$serial $detail"
+    data class Entry(
+        val time: Long,
+        val outgoing: Boolean,
+        val type: Int,
+        val command: String,
+        val serial: Long,
+        val detail: String
+    ) {
+        override fun toString() =
+            "$time ${if (outgoing) "->" else "<-"} 0x${type.toString(16)} $command #$serial $detail"
     }
 
     private val items = ArrayDeque<Entry>()

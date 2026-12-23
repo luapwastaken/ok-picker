@@ -3,7 +3,8 @@ import { fitChroma, fromOklab, toOklab, wrapHue } from 'dt:shared/palette/space.
 import type { Oklch } from 'dt:shared/color/index.ts';
 
 export type Path = 'lab' | 'short' | 'long';
-export const MID_MIN = 0.15, MID_MAX = 0.85;
+export const MID_MIN = 0.15,
+  MID_MAX = 0.85;
 
 /** below this chroma a hue is invisible, so the other end's hue steers (as gradient.ts in Design Tools) */
 const GREY = 1e-3;

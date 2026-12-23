@@ -1,5 +1,6 @@
 """What a ramp or a palette is started from: the scene's lights, the subjects and the limited sets (Design Tools'
 illustration/scene.ts). All taste: starting points, none of them a rule."""
+
 from collections import namedtuple
 
 from .okcolor import fit_chroma
@@ -56,8 +57,20 @@ def _on(*cs):
 
 
 SETS = (
-    LimitedSet("triad", "Atmospheric triad", True, lambda h: _on((0.84, 0.07, h), (0.6, 0.06, h + 150), (0.34, 0.06, h + 235))),
+    LimitedSet(
+        "triad", "Atmospheric triad", True, lambda h: _on((0.84, 0.07, h), (0.6, 0.06, h + 150), (0.34, 0.06, h + 235))
+    ),
     LimitedSet("pair", "Complementary pair", True, lambda h: _on((0.76, 0.12, h), (0.44, 0.1, h + 180))),
-    LimitedSet("analogous", "Analogous", True, lambda h: _on((0.82, 0.09, h - 36), (0.67, 0.12, h - 12), (0.52, 0.12, h + 12), (0.38, 0.09, h + 36))),
-    LimitedSet("earth", "Earth four", False, lambda h: _on((0.78, 0.1, 90), (0.6, 0.13, 50), (0.42, 0.07, 60), (0.28, 0.03, 250))),
+    LimitedSet(
+        "analogous",
+        "Analogous",
+        True,
+        lambda h: _on((0.82, 0.09, h - 36), (0.67, 0.12, h - 12), (0.52, 0.12, h + 12), (0.38, 0.09, h + 36)),
+    ),
+    LimitedSet(
+        "earth",
+        "Earth four",
+        False,
+        lambda h: _on((0.78, 0.1, 90), (0.6, 0.13, 50), (0.42, 0.07, 60), (0.28, 0.03, 250)),
+    ),
 )

@@ -1,4 +1,5 @@
 """Palette files in and out, and pasted text, against Design Tools' own (fixtures_tools.json)."""
+
 import base64
 import io
 import json
@@ -8,7 +9,6 @@ import zipfile
 import fx
 from ok_picker import palread, palwrite, parse
 from test_tools_math import T, Same, tup
-
 
 
 def unzip(data):
@@ -30,7 +30,9 @@ class Palettes(Same):
                     elif ext == "swatches":
                         self.assertIsNone(fx.differ(json.loads(unzip(data)["Swatches.json"]), case["swatches_zip"]))
                     elif ext == "hex":
-                        self.assertEqual(data.decode().split(), [palwrite.okcolor.to_hex(s.oklch)[1:] for s in swatches])
+                        self.assertEqual(
+                            data.decode().split(), [palwrite.okcolor.to_hex(s.oklch)[1:] for s in swatches]
+                        )
                     else:
                         self.assertEqual(data.decode(), case[ext])
 
@@ -52,7 +54,10 @@ class Palettes(Same):
         self.every(cases())
 
     def test_junk_never_raises_anything_else(self):
-        good = {ext: base64.b64decode(next(d for e, d, n, _ in T["readers"] if e == ext and n)) for ext in palread.EXTENSIONS}
+        good = {
+            ext: base64.b64decode(next(d for e, d, n, _ in T["readers"] if e == ext and n))
+            for ext in palread.EXTENSIONS
+        }
         for ext, data in good.items():
             for cut in range(0, len(data), max(1, len(data) // 60)):
                 for bad in (data[:cut], data[:cut] + b"\xff\x00\xff" + data[cut + 3 :]):

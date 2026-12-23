@@ -1,6 +1,7 @@
 """Palette readers (Design Tools' src/shared/color/palette-readers.ts): Adobe .ase, Photoshop .aco, GIMP .gpl, Krita .kpl,
 Procreate .swatches and .hex lists. Each gives (name, [(swatch name, OKLCH)]); where a file has several groups, a swatch is
 named "Group / Name". A ValueError says in words what is wrong with a file."""
+
 import io
 import json
 import math
@@ -73,7 +74,12 @@ def _ase(data, fallback):
     if len(data) < 12 or c.take(4) != b"ASEF":
         raise ValueError("This isn't an Adobe swatch exchange (.ase) file.")
     c.take(4)
-    models = {b"RGB ": ("3f", _rgb), b"CMYK": ("4f", _cmyk), b"LAB ": ("3f", lambda l, a, b: _lab(l * 100, a, b)), b"Gray": ("f", lambda g: _rgb(g, g, g))}
+    models = {
+        b"RGB ": ("3f", _rgb),
+        b"CMYK": ("4f", _cmyk),
+        b"LAB ": ("3f", lambda l, a, b: _lab(l * 100, a, b)),
+        b"Gray": ("f", lambda g: _rgb(g, g, g)),
+    }
     rows, group = [], ""
     try:
         for _ in range(c.unpack("I")[0]):
@@ -241,7 +247,9 @@ def _procreate(data, fallback):
             v = [_number(w.get(k)) for k in ("hue", "saturation", "brightness")]
             if all(math.isfinite(x) for x in v):
                 r, g, b = _hsv(_unit(v[0]) * 360, _unit(v[1]), _unit(v[2]))
-                out.append(("", to_oklch({"mode": "p3" if w.get("colorSpace") == 1 else "rgb", "r": r, "g": g, "b": b})))
+                out.append(
+                    ("", to_oklch({"mode": "p3" if w.get("colorSpace") == 1 else "rgb", "r": r, "g": g, "b": b}))
+                )
     return title.strip() if isinstance(title, str) and title.strip() else fallback, out
 
 

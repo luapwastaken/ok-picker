@@ -1,4 +1,5 @@
 """The nearest name for a colour, by CIEDE2000 (Design Tools' src/shared/palette/names.ts)."""
+
 import functools
 
 from .models import hex_to_oklch

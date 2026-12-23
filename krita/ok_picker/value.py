@@ -4,6 +4,7 @@ A port of Design Tools' src/shared/color/value.ts. One measure for the value loc
 Rec. 709 luma of the gamma-encoded sRGB the screen shows, 0..1 (not OKLCH L: at one L a saturated magenta
 and yellow sit up to a quarter of the scale apart in grey).
 """
+
 import math
 
 from . import fast, okcolor

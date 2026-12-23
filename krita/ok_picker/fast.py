@@ -4,6 +4,7 @@ A port of Design Tools' src/shared/color/fast.ts, matrices and all (they are rou
 so these answers sit about 1e-8 from okcolor's culori-exact ones; the planes and the value lock use these
 because Design Tools does, and the results then agree to the digit).
 """
+
 import functools
 import math
 

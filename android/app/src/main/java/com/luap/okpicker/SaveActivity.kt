@@ -11,8 +11,11 @@ class SaveActivity : DialogActivity() {
         super.onCreate(b)
         if (b != null) return // recreated while the dialog was up
         val name = intent.getStringExtra(EXTRA_NAME) ?: return finish()
-        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType(intent.getStringExtra(EXTRA_MIME) ?: "application/octet-stream").putExtra(Intent.EXTRA_TITLE, name), REQ)
+        startActivityForResult(
+            Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(intent.getStringExtra(EXTRA_MIME) ?: "application/octet-stream").putExtra(Intent.EXTRA_TITLE, name),
+            REQ
+        )
     }
 
     @Deprecated("Deprecated in Java")
@@ -20,11 +23,15 @@ class SaveActivity : DialogActivity() {
         val src = File(intent.getStringExtra(EXTRA_PATH) ?: "")
         val uri = data?.data
         val said = when {
-            res != RESULT_OK || uri == null -> null // cancelled: nothing to say
+            res != RESULT_OK || uri == null -> null
+
+            // cancelled: nothing to say
             !src.isFile -> "Not saved: the file was gone from the cache. Tap Save again."
+
             else -> runCatching {
                 contentResolver.openOutputStream(uri, "wt")!!.use { out -> src.inputStream().use { it.copyTo(out) } }
-                "Saved ${src.name}." + if (src.extension == "aco") " In CSP: Color Set palette, Import color set." else ""
+                "Saved ${src.name}." +
+                    if (src.extension == "aco") " In CSP: Color Set palette, Import color set." else ""
             }.getOrElse { "Not saved (${it.javaClass.simpleName}: ${it.message})" }
         }
         said?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }

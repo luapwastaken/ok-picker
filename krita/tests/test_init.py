@@ -12,7 +12,11 @@ class ImportGuardTests(unittest.TestCase):
     be quietly skipped, but a krita module that is there and broken must not be."""
 
     def setUp(self):
-        self._saved = {k: sys.modules.pop(k) for k in list(sys.modules) if k == "ok_picker" or k.startswith("ok_picker.") or k == "krita"}
+        self._saved = {
+            k: sys.modules.pop(k)
+            for k in list(sys.modules)
+            if k == "ok_picker" or k.startswith("ok_picker.") or k == "krita"
+        }
 
     def tearDown(self):
         for k in [k for k in sys.modules if k == "ok_picker" or k.startswith("ok_picker.") or k == "krita"]:

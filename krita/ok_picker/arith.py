@@ -3,6 +3,7 @@ helpers around a field: rounding, clamping, hue wrap.
 
 Ports of Design Tools' src/renderer/ui/expr.ts, the helpers in scrub.ts and the commit rules of NumberField.tsx.
 """
+
 import math
 import re
 
@@ -96,6 +97,7 @@ def parse_number(text, unit=None):
 
 
 # ── scrub.ts ──
+
 
 def clamp(v, lo, hi):
     return min(max(v, lo), hi)

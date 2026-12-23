@@ -24,13 +24,22 @@ export type Step = { step: number; oklch: Oklch; edited: boolean };
 /** `follow`: the base is the current colour */
 export type RampState = RampDef & { follow: boolean };
 
-const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
-export const isColour = (v: unknown): v is Oklch => Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+const num = (v: unknown, lo: number, hi: number, d: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+export const isColour = (v: unknown): v is Oklch =>
+  Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number' && Number.isFinite(x));
 
 export const FRESH: RampState = {
-  base: [0.6, 0.12, 40], follow: true,
-  light: [...DAYLIGHT.light], shadow: [...DAYLIGHT.shadow],
-  material: 'cloth', push: 0, hueShift: 0, sat: 0, steps: 5, edits: {},
+  base: [0.6, 0.12, 40],
+  follow: true,
+  light: [...DAYLIGHT.light],
+  shadow: [...DAYLIGHT.shadow],
+  material: 'cloth',
+  push: 0,
+  hueShift: 0,
+  sat: 0,
+  steps: 5,
+  edits: {},
 };
 
 /** any saved ramp made safe, field by field */
@@ -41,27 +50,43 @@ export function cleanRamp(s: Partial<RampDef> | null | undefined): RampDef {
     light: isColour(s?.light) ? s.light : FRESH.light,
     shadow: isColour(s?.shadow) ? s.shadow : FRESH.shadow,
     material: MATERIALS.some((m) => m.id === s?.material) ? s!.material! : 'cloth',
-    push: num(s?.push, 0, 2, 0), hueShift: num(s?.hueShift, -1, 1, 0), sat: num(s?.sat, -1, 1, 0),
+    push: num(s?.push, 0, 2, 0),
+    hueShift: num(s?.hueShift, -1, 1, 0),
+    sat: num(s?.sat, -1, 1, 0),
     steps: Math.round(num(s?.steps, 3, 9, 5)),
     edits: Object.fromEntries(edits),
   };
 }
 
 export const specOf = (r: RampDef, id = 'ramp', name?: string): RampSpec => ({
-  id, base: r.base, light: r.light, shadow: r.shadow, material: r.material, push: r.push, intensity: intensityAt(r.push),
-  steps: r.steps, hueShift: r.hueShift, chromaCurve: r.sat, hero: false, ...(name && { name }),
+  id,
+  base: r.base,
+  light: r.light,
+  shadow: r.shadow,
+  material: r.material,
+  push: r.push,
+  intensity: intensityAt(r.push),
+  steps: r.steps,
+  hueShift: r.hueShift,
+  chromaCurve: r.sat,
+  hero: false,
+  ...(name && { name }),
 });
 
 /** the ramp's steps, lightest first; `quiet` takes chroma off (the ramps beside a hero ramp) */
 export const stepsOf = (r: RampDef, quiet = 0): Step[] =>
-  generateRamp(specOf(r), quiet).map(({ step, oklch }) => (r.edits[step] ? { step, oklch: r.edits[step], edited: true } : { step, oklch, edited: false }));
+  generateRamp(specOf(r), quiet).map(({ step, oklch }) =>
+    r.edits[step] ? { step, oklch: r.edits[step], edited: true } : { step, oklch, edited: false },
+  );
 
 /** 1.x kept one ramp with the gradient: its settings carry over */
 function old(): Partial<RampState> {
   try {
     const g = JSON.parse(localStorage.getItem('cspPicker.gradient') ?? '{}');
     return { material: g.material, push: g.push, steps: g.rsteps };
-  } catch { return {}; }
+  } catch {
+    return {};
+  }
 }
 const clean = (s: Partial<RampState>): RampState => ({ ...cleanRamp(s), follow: s.follow !== false });
 export const rampStore = makeStore<RampState>('cspPicker.ramp', clean(old()), clean);

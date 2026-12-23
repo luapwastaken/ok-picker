@@ -1,4 +1,5 @@
 """Registers the two actions, with no shortcut: bind keys to them in Settings > Configure Krita > Keyboard Shortcuts."""
+
 from krita import Extension
 
 from . import registry

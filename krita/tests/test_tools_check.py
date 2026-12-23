@@ -1,5 +1,6 @@
 """What Check finds and its fixes, the nearest Riso ink, and what a palette is judged against, against Design Tools' own
 results (fixtures_tools.json)."""
+
 import unittest
 
 import fx  # noqa: F401  (finds the plugin)

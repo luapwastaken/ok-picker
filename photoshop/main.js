@@ -9,7 +9,13 @@ let view = null;
 const tell = (...m) => view && view.postMessage(m);
 
 // ── the settings ──
-const kept = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
+const kept = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)) || {};
+  } catch (e) {
+    return {};
+  }
+})();
 function keep(k, v) {
   if (v === null) delete kept[k];
   else kept[k] = v;
@@ -22,7 +28,12 @@ let last = '';
 /** both colours to the panel, when either has changed since the last time */
 function report(again) {
   let main, sub;
-  try { main = rgb(app.foregroundColor); sub = rgb(app.backgroundColor); } catch (e) { return; } // no colour to read right now: the next look has it
+  try {
+    main = rgb(app.foregroundColor);
+    sub = rgb(app.backgroundColor);
+  } catch (e) {
+    return;
+  } // no colour to read right now: the next look has it
   // a colour still on its way counts as there already, or the panel would jump back to the old one
   const held = !!want.colour;
   if (held) main = { r: want.colour[0], g: want.colour[1], b: want.colour[2] };
@@ -46,7 +57,12 @@ async function run() {
     const now = want;
     want = {};
     const commands = [];
-    if (now.colour) commands.push({ _obj: 'set', _target: [{ _ref: 'color', _property: 'foregroundColor' }], to: { _obj: 'RGBColor', red: now.colour[0], grain: now.colour[1], blue: now.colour[2] } });
+    if (now.colour)
+      commands.push({
+        _obj: 'set',
+        _target: [{ _ref: 'color', _property: 'foregroundColor' }],
+        to: { _obj: 'RGBColor', red: now.colour[0], grain: now.colour[1], blue: now.colour[2] },
+      });
     if (now.tool) commands.push({ _obj: 'select', _target: [{ _ref: now.tool }] });
     try {
       await core.executeAsModal(() => action.batchPlay(commands, {}), { commandName: 'OK Picker' });
@@ -54,9 +70,16 @@ async function run() {
       blocked = false;
     } catch (e) {
       // 9: Photoshop is busy, which ends by itself. Anything else is given up after a few tries
-      if (e.number !== 9 && ++failed > 20) { console.error('OK Picker:', e); blocked = false; continue; }
+      if (e.number !== 9 && ++failed > 20) {
+        console.error('OK Picker:', e);
+        blocked = false;
+        continue;
+      }
       want = Object.assign({}, now, want);
-      if (!blocked) { blocked = true; report(); }
+      if (!blocked) {
+        blocked = true;
+        report();
+      }
       await new Promise((ok) => setTimeout(ok, 150));
     }
   }
@@ -87,7 +110,10 @@ function bytes(base64) {
   for (let i = 0, n = 0, bits = 0, held = 0; i < s.length; i++) {
     held = ((held << 6) | B64.indexOf(s[i])) & 0xffffff;
     bits += 6;
-    if (bits >= 8) { bits -= 8; out[n++] = (held >> bits) & 255; }
+    if (bits >= 8) {
+      bits -= 8;
+      out[n++] = (held >> bits) & 255;
+    }
   }
   return out;
 }
@@ -111,8 +137,15 @@ function skin() {
 const FROM_PANEL = {
   hello: () => tell('kept', kept),
   keep,
-  ready() { tell('onDock', true); skin(); report(true); },
-  setColor(r, g, b) { want.colour = [r, g, b]; run(); },
+  ready() {
+    tell('onDock', true);
+    skin();
+    report(true);
+  },
+  setColor(r, g, b) {
+    want.colour = [r, g, b];
+    run();
+  },
   eyedropper,
   copy: (text) => navigator.clipboard.writeText(text),
   async paste() {
@@ -126,7 +159,11 @@ window.addEventListener('message', async (e) => {
   if (!Array.isArray(e.data)) return;
   const [name, ...args] = e.data;
   if (!Object.prototype.hasOwnProperty.call(FROM_PANEL, name)) return; // what only the other programs' windows do
-  try { await FROM_PANEL[name](...args); } catch (err) { console.error('OK Picker:', name, err); }
+  try {
+    await FROM_PANEL[name](...args);
+  } catch (err) {
+    console.error('OK Picker:', name, err);
+  }
 });
 document.addEventListener('DOMContentLoaded', () => {
   view = document.getElementById('panel');

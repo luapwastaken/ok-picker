@@ -1,5 +1,6 @@
 """The docker with its colour tools, driven through its widgets with a stand-in for Krita. Needs PyQt6 or PyQt5 (skipped
 without one); nothing is shown on the screen."""
+
 import importlib
 import importlib.util
 import os
@@ -129,7 +130,9 @@ def settle(docker, limit=20):
 class ToolsUi(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls._saved = {k: v for k, v in sys.modules.items() if k == "krita" or k == "ok_picker" or k.startswith("ok_picker.")}
+        cls._saved = {
+            k: v for k, v in sys.modules.items() if k == "krita" or k == "ok_picker" or k.startswith("ok_picker.")
+        }
         cls._hook, cls.errors = sys.excepthook, []
         sys.excepthook = lambda *a: cls.errors.append(a)
 
@@ -362,7 +365,9 @@ class ToolsUi(unittest.TestCase):
         harmony = self.tools.made["harmony"]
         self.assertFalse(harmony.isHidden())
         self.assertLess(column.indexOf(harmony), column.indexOf(self.tools))
-        self.assertTrue(d.parts["tints"].isHidden() and self.tools.tabs["vary"].isHidden() and self.tools.tabs["harmony"].isHidden())
+        self.assertTrue(
+            d.parts["tints"].isHidden() and self.tools.tabs["vary"].isHidden() and self.tools.tabs["harmony"].isHidden()
+        )
         self.open("mix")
         self.assertFalse(harmony.isHidden() or self.tools.made["mix"].isHidden())
         # the next start has the same layout; back to a tab, the tool is under the tabs again
@@ -382,7 +387,13 @@ class ToolsUi(unittest.TestCase):
 
     def test_older_settings(self):
         self.docker.deleteLater()
-        self.store = Store({("ok_picker", "style"): "square", ("ok_picker", "tool_tabs"): '{"open":"mix"}', ("ok_picker", "tool_light"): '{"azimuth":30,"elevation":20}'})
+        self.store = Store(
+            {
+                ("ok_picker", "style"): "square",
+                ("ok_picker", "tool_tabs"): '{"open":"mix"}',
+                ("ok_picker", "tool_light"): '{"azimuth":30,"elevation":20}',
+            }
+        )
         self.docker, self.view = make_docker(self.store)
         self.tools, self.state = self.docker.tools, self.docker.tools.state
         settle(self.docker)
@@ -394,7 +405,10 @@ class ToolsUi(unittest.TestCase):
     def drag(self, w, *points):
         """Press at the first point (0..1 of the widget), move through the rest, let go at the last."""
         qt, core = importlib.import_module(QT + ".QtTest").QTest, importlib.import_module(QT + ".QtCore")
-        left, at = core.Qt.MouseButton.LeftButton, [core.QPoint(int(x * w.width()), int(y * w.height())) for x, y in points]
+        left, at = (
+            core.Qt.MouseButton.LeftButton,
+            [core.QPoint(int(x * w.width()), int(y * w.height())) for x, y in points],
+        )
         qt.mousePress(w, left, pos=at[0])
         for p in at[1:]:
             qt.mouseMove(w, p)
@@ -433,6 +447,7 @@ class ToolsUi(unittest.TestCase):
     def test_menus_build(self):
         """Every menu can be made and shown, and each line has something to do."""
         from ok_picker.toolkit import Item, fill
+
         qw = importlib.import_module(QT + ".QtWidgets")
         self.tools.keep(sys.modules["ok_picker.toolstate"].ramp_row(self.tools.ramp()), "Ramp")
         self.state.add_colour(self.docker.session.value)

@@ -3,6 +3,7 @@
 The sRGB formats print what the screen shows (the hex); OKLCH, OKLab and Display P3 keep the colour itself.
 Each number is the shortest that reads back as the same hex, so a copy pasted anywhere lands where it was copied.
 """
+
 from . import okcolor
 from .jsnum import num
 from .parse import parse_css
@@ -66,7 +67,9 @@ def format_colour(o, fmt):
         r, g, b = (min(1.0, max(0.0, v)) for v in okcolor.p3_encoded(o))
         return _shortest(o, lambda dp: f"color(display-p3 {num(r, dp)} {num(g, dp)} {num(b, dp)})", 3)
     if fmt == "linear":
-        return ", ".join(num(okcolor.srgb_to_linear(v / 255), 5) for v in (int(shown[i : i + 2], 16) for i in (1, 3, 5)))
+        return ", ".join(
+            num(okcolor.srgb_to_linear(v / 255), 5) for v in (int(shown[i : i + 2], 16) for i in (1, 3, 5))
+        )
     if fmt == "ae":
         return "[" + ", ".join([num(v / 255, 4) for v in okcolor.rgb255(o)] + ["1"]) + "]"
     raise ValueError(fmt)

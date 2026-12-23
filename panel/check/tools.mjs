@@ -9,27 +9,63 @@ const { srv, base } = await serve();
 const browser = await launch();
 const ok = (m) => console.log('ok  ', m);
 const calls = (page, fn) => page.evaluate((f) => window.__bridgeCalls.filter((c) => c.fn === f).map((c) => c.args), fn);
-const kept = (page, key) => wait(300).then(() => page.evaluate((k) => JSON.parse(localStorage.getItem('cspPicker.' + k)), key));
-const csp = (page, r, g, b) => page.evaluate((r, g, b) => window.cspPicker.onCspColor({ r, g, b, index: 0, canSet: true }), r, g, b).then(() => wait(100));
+const kept = (page, key) =>
+  wait(300).then(() => page.evaluate((k) => JSON.parse(localStorage.getItem('cspPicker.' + k)), key));
+const csp = (page, r, g, b) =>
+  page
+    .evaluate((r, g, b) => window.cspPicker.onCspColor({ r, g, b, index: 0, canSet: true }), r, g, b)
+    .then(() => wait(100));
 const text = (page, sel) => page.$eval(sel, (e) => e.textContent);
 /** types in the number field with this name */
 async function type(page, label, v) {
-  await page.evaluate((l) => { const e = [...document.querySelectorAll('.tool input')].find((x) => x.getAttribute('aria-label') === l || x.labels?.[0]?.textContent === l); e.focus(); e.select(); }, label);
+  await page.evaluate((l) => {
+    const e = [...document.querySelectorAll('.tool input')].find(
+      (x) => x.getAttribute('aria-label') === l || x.labels?.[0]?.textContent === l,
+    );
+    e.focus();
+    e.select();
+  }, label);
   await page.keyboard.type(String(v));
   await page.keyboard.press('Enter');
   await wait(100);
 }
-const done = async (page, what) => { assert.deepEqual(page.errors, [], what + ': no page errors'); await page.close(); };
+const done = async (page, what) => {
+  assert.deepEqual(page.errors, [], what + ': no page errors');
+  await page.close();
+};
 
 // ── every tool is a tab in every layout, and a layout saved by 1.x gets them too ──
 for (const q of ['', 'docked=1', 'compact=1', 'platform=android', 'platform=android&compact=1']) {
   const page = await open(browser, base, { q });
-  assert.deepEqual(await page.$$eval('[role=tab]', (e) => e.map((x) => x.textContent)), ['Ramp', 'Mix', 'Harmony', 'Light', 'Layers', 'Palette', 'Check', 'Vary'], q);
+  assert.deepEqual(
+    await page.$$eval('[role=tab]', (e) => e.map((x) => x.textContent)),
+    ['Ramp', 'Mix', 'Harmony', 'Light', 'Layers', 'Palette', 'Check', 'Vary'],
+    q,
+  );
   await done(page, q);
 }
 {
   const old = { order: ['area', 'hex', 'gradient', 'kept'], on: ['area', 'hex', 'gradient'] };
-  const page = await open(browser, base, { q: 'docked=1', saved: { parts: { docked: old }, kept: { rows: [{ id: 'Ramp1', name: 'Ramp 1', kind: 'Ramp', colours: [[0.8, 0.1, 40], [0.5, 0.1, 40]] }] }, gradient: { mode: 'ramp', material: 'skin', push: 1, rsteps: 7 } } });
+  const page = await open(browser, base, {
+    q: 'docked=1',
+    saved: {
+      parts: { docked: old },
+      kept: {
+        rows: [
+          {
+            id: 'Ramp1',
+            name: 'Ramp 1',
+            kind: 'Ramp',
+            colours: [
+              [0.8, 0.1, 40],
+              [0.5, 0.1, 40],
+            ],
+          },
+        ],
+      },
+      gradient: { mode: 'ramp', material: 'skin', push: 1, rsteps: 7 },
+    },
+  });
   const tabs = await page.$$eval('[role=tab]', (e) => e.map((x) => x.textContent));
   assert.ok(!tabs.includes('Ramp') && tabs.length === 7, 'the pinned ramp has no tab: ' + tabs);
   assert.equal((await chips(page, 'Ramp')).length, 7, 'the ramp keeps its steps');
@@ -56,33 +92,65 @@ ok('eight tabs in every layout; a 1.x layout, its ramp and its kept rows carry o
   assert.notDeepEqual(pushed, first, 'push changes the ramp');
   await type(page, 'Push', 0);
   assert.deepEqual(await chips(page, 'Ramp'), first);
-  for (const [label, v] of [['Hue shift', 80], ['Saturation', -60]]) { await type(page, label, v); assert.notDeepEqual(await chips(page, 'Ramp'), first, label); await type(page, label, 0); }
-  for (const [menu, item, n] of [['Steps: 5', '9', 9], ['Steps: 9', '4', 4], ['Steps: 4', '5', 5]]) { await press(page, menu); await press(page, item); assert.equal((await chips(page, 'Ramp')).length, n); }
-  await press(page, 'Material: Cloth'); await press(page, 'Metal');
+  for (const [label, v] of [
+    ['Hue shift', 80],
+    ['Saturation', -60],
+  ]) {
+    await type(page, label, v);
+    assert.notDeepEqual(await chips(page, 'Ramp'), first, label);
+    await type(page, label, 0);
+  }
+  for (const [menu, item, n] of [
+    ['Steps: 5', '9', 9],
+    ['Steps: 9', '4', 4],
+    ['Steps: 4', '5', 5],
+  ]) {
+    await press(page, menu);
+    await press(page, item);
+    assert.equal((await chips(page, 'Ramp')).length, n);
+  }
+  await press(page, 'Material: Cloth');
+  await press(page, 'Metal');
   const metal = await chips(page, 'Ramp');
   assert.notDeepEqual(metal, first);
-  await press(page, 'Light: Daylight'); await press(page, 'Moonlight');
+  await press(page, 'Light: Daylight');
+  await press(page, 'Moonlight');
   assert.notDeepEqual(await chips(page, 'Ramp'), metal, 'light changes the ramp');
   await type(page, 'Temperature', 2000);
   assert.ok(await page.$('[aria-label="Light: Custom"]'), 'a typed temperature is a light of its own');
   // a curve point dragged: that step alone changes, and the base is pinned
   await press(page, 'Curves');
   const was = await chips(page, 'Ramp');
-  await page.$eval('.curves', (c) => c.scrollIntoView({ block: 'center', behavior: 'instant' })); await wait(300);
-  const at = await page.$eval('.curves circle[data-step="1"]', (c) => { const b = c.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
-  await page.mouse.move(...at); await page.mouse.down(); await page.mouse.move(at[0], at[1] - 25, { steps: 5 }); await page.mouse.up(); await wait(100);
+  await page.$eval('.curves', (c) => c.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await wait(300);
+  const at = await page.$eval('.curves circle[data-step="1"]', (c) => {
+    const b = c.getBoundingClientRect();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  });
+  await page.mouse.move(...at);
+  await page.mouse.down();
+  await page.mouse.move(at[0], at[1] - 25, { steps: 5 });
+  await page.mouse.up();
+  await wait(100);
   const now = await chips(page, 'Ramp');
-  assert.deepEqual(now.map((c, i) => c !== was[i]), [false, false, false, true, false], 'only the dragged step moved');
+  assert.deepEqual(
+    now.map((c, i) => c !== was[i]),
+    [false, false, false, true, false],
+    'only the dragged step moved',
+  );
   assert.ok(await page.$('[aria-label="Base: Pinned"]'));
   await press(page, 'Reset edited steps');
   assert.deepEqual(await chips(page, 'Ramp'), was);
   await csp(page, 10, 200, 90);
   assert.deepEqual(await chips(page, 'Ramp'), was, 'a pinned base stays');
-  await press(page, 'Base: Pinned'); await press(page, 'Follow current colour');
+  await press(page, 'Base: Pinned');
+  await press(page, 'Follow current colour');
   assert.equal((await chips(page, 'Ramp'))[2], '#0ac85a');
-  await press(page, 'Curves'); await press(page, 'Same value');
+  await press(page, 'Curves');
+  await press(page, 'Same value');
   assert.ok((await page.$$('.alt')).length >= 5);
-  await page.click('.alt'); await wait(100);
+  await page.click('.alt');
+  await wait(100);
   assert.notEqual(await sent(page), null);
   assert.equal((await chips(page, 'Ramp'))[2], await sent(page), 'a colour of the same value is the new base');
   await done(page, 'ramp');
@@ -90,17 +158,34 @@ ok('eight tabs in every layout; a 1.x layout, its ramp and its kept rows carry o
 {
   // the ramp follows the colour: its own steps as a new base, and the ramp a palette row takes
   const page = await open(browser, base, { height: 900 });
-  const menu = (sel, i) => page.evaluate((s, i) => document.querySelectorAll(s)[i].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), sel, i).then(() => wait(150));
+  const menu = (sel, i) =>
+    page
+      .evaluate(
+        (s, i) =>
+          document
+            .querySelectorAll(s)
+            [i].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+        sel,
+        i,
+      )
+      .then(() => wait(150));
   const shade = (await chips(page, 'Ramp'))[3];
   await pickChip(page, 'Ramp', 3);
-  await menu('[role=group][aria-label="Ramp"] .chip', 3); await press(page, 'Use as base');
+  await menu('[role=group][aria-label="Ramp"] .chip', 3);
+  await press(page, 'Use as base');
   assert.equal((await chips(page, 'Ramp'))[2], shade, 'a picked step becomes the base');
   await press(page, 'Add to palette');
   await csp(page, 40, 90, 160);
   const ramp = await chips(page, 'Ramp');
   await press(page, 'Palette');
-  await page.click('.krow .kx'); await wait(150); await press(page, 'Replace with current ramp');
-  assert.deepEqual(await page.$$eval('.krow .chip', (l) => l.map((c) => c.getAttribute('aria-label').slice(-7))), ramp, 'the row takes the ramp as shown');
+  await page.click('.krow .kx');
+  await wait(150);
+  await press(page, 'Replace with current ramp');
+  assert.deepEqual(
+    await page.$$eval('.krow .chip', (l) => l.map((c) => c.getAttribute('aria-label').slice(-7))),
+    ramp,
+    'the row takes the ramp as shown',
+  );
   await done(page, 'ramp base');
 }
 ok('Ramp: follow, pin, push, hue shift, saturation, steps, material, light, temperature, curves, same value');
@@ -110,15 +195,28 @@ ok('Ramp: follow, pin, push, hue shift, saturation, steps, material, light, temp
   const page = await open(browser, base, {});
   await press(page, 'Mix');
   const lab = await chips(page, 'Gradient');
-  assert.equal(lab[0], '#c65834'); assert.equal(lab.at(-1), '#ffe8aa');
-  await press(page, 'Mode: OKLab'); await press(page, 'Paint');
+  assert.equal(lab[0], '#c65834');
+  assert.equal(lab.at(-1), '#ffe8aa');
+  await press(page, 'Mode: OKLab');
+  await press(page, 'Paint');
   const paint = await chips(page, 'Gradient');
-  assert.equal(paint[0], lab[0]); assert.equal(paint.at(-1), lab.at(-1)); assert.notEqual(paint[2], lab[2], 'paint mixes its own way');
-  const bar = await page.$eval('.gbar', (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y + b.height / 2, b.width]; });
-  await page.mouse.move(bar[0] + bar[2] * 0.2, bar[1]); await page.mouse.down(); await page.mouse.move(bar[0] + bar[2] * 0.7, bar[1], { steps: 6 }); await page.mouse.up(); await wait(80);
+  assert.equal(paint[0], lab[0]);
+  assert.equal(paint.at(-1), lab.at(-1));
+  assert.notEqual(paint[2], lab[2], 'paint mixes its own way');
+  const bar = await page.$eval('.gbar', (e) => {
+    const b = e.getBoundingClientRect();
+    return [b.x, b.y + b.height / 2, b.width];
+  });
+  await page.mouse.move(bar[0] + bar[2] * 0.2, bar[1]);
+  await page.mouse.down();
+  await page.mouse.move(bar[0] + bar[2] * 0.7, bar[1], { steps: 6 });
+  await page.mouse.up();
+  await wait(80);
   assert.ok((await calls(page, 'setColor')).length >= 4, 'dragging the bar mixes live');
   assert.deepEqual(await chips(page, 'Gradient'), paint, 'and the ends stay');
-  await press(page, 'Paint recipe'); await press(page, '3 paints'); await wait(3500);
+  await press(page, 'Paint recipe');
+  await press(page, '3 paints');
+  await wait(3500);
   assert.ok((await page.$$('.recipe')).length >= 1, 'paint recipes for the colour');
   assert.match(await text(page, '.recipe'), /\d+ [A-Z].*ΔE/);
   await done(page, 'mix');
@@ -146,7 +244,8 @@ ok('Harmony: picks, and stays on its base');
   const core = await zone(3);
   const px = () => page.$eval('.ball', (c) => c.getContext('2d').getImageData(140, 140, 1, 1).data.join());
   assert.notEqual(await px(), '0,0,0,0', 'the ball is painted');
-  await page.evaluate(() => document.querySelectorAll('.zone')[3].click()); await wait(80);
+  await page.evaluate(() => document.querySelectorAll('.zone')[3].click());
+  await wait(80);
   assert.equal(await zone(3), core, 'picking a zone leaves the light where it is');
   await type(page, 'Fill', 90);
   assert.notEqual(await zone(3), core, 'more fill lifts the core shadow');
@@ -160,15 +259,25 @@ ok('Light: seven zones, the ball, strengths');
 {
   const page = await open(browser, base, {});
   const ramp = await chips(page, 'Ramp');
-  await press(page, 'Add to palette'); await press(page, 'Palette'); await press(page, 'Add colour');
+  await press(page, 'Add to palette');
+  await press(page, 'Palette');
+  await press(page, 'Add colour');
   const p = await kept(page, 'palettes');
   assert.equal(p.list[0].rows.length, 2);
   const name = p.list[0].rows[0].name;
   assert.deepEqual(await chips(page, name), ramp);
-  const FORMATS = [['Clip Studio', 'aco'], ['Illustrator', 'ase'], ['Krita', 'kpl'], ['GIMP', 'gpl'], ['Procreate', 'swatches'], ['Hex list', 'hex']];
+  const FORMATS = [
+    ['Clip Studio', 'aco'],
+    ['Illustrator', 'ase'],
+    ['Krita', 'kpl'],
+    ['GIMP', 'gpl'],
+    ['Procreate', 'swatches'],
+    ['Hex list', 'hex'],
+  ];
   const files = {};
   for (const [label, ext] of FORMATS) {
-    await press(page, 'Save as'); await press(page, label);
+    await press(page, 'Save as');
+    await press(page, label);
     const [n, , data] = (await calls(page, 'save')).at(-1);
     assert.equal(n, `Palette 1.${ext}`);
     files[ext] = data;
@@ -187,29 +296,54 @@ ok('Light: seven zones, the ball, strengths');
   }
   await page.evaluate(() => window.cspPicker.onPaste('Ember: #e8643c, rgb(20, 40, 60)\n#abc'));
   await wait(150);
-  assert.ok((await page.$$eval('.krow .chip', (c) => c.map((x) => x.title))).some((t) => t.startsWith('Ember')), 'pasted colours keep their names');
+  assert.ok(
+    (await page.$$eval('.krow .chip', (c) => c.map((x) => x.title))).some((t) => t.startsWith('Ember')),
+    'pasted colours keep their names',
+  );
   // an image, through the host's file message as Android sends it
-  const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.fillStyle = '#d02020'; x.fillRect(0, 0, 20, 40); x.fillStyle = '#2040d0'; x.fillRect(20, 0, 20, 40); return c.toDataURL('image/png').split(',')[1]; });
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 40;
+    const x = c.getContext('2d');
+    x.fillStyle = '#d02020';
+    x.fillRect(0, 0, 20, 40);
+    x.fillStyle = '#2040d0';
+    x.fillRect(20, 0, 20, 40);
+    return c.toDataURL('image/png').split(',')[1];
+  });
   await page.evaluate((b) => window.cspPicker.onFile('picture.png', b), png);
   await wait(500);
   const from = await page.$$eval('.krow .chip', (c) => c.map((x) => x.getAttribute('aria-label').slice(-7)));
   assert.ok(from.length >= 2 && from.some((h) => /^#[cd]/.test(h)), 'colours from an image: ' + from);
   const count = (await kept(page, 'palettes')).list.length;
-  await page.evaluate(() => { window.cspPicker.onFile('broken.ase', btoa('nothing')); window.cspPicker.onPaste('no colours here at all'); });
+  await page.evaluate(() => {
+    window.cspPicker.onFile('broken.ase', btoa('nothing'));
+    window.cspPicker.onPaste('no colours here at all');
+  });
   await wait(200);
   assert.equal((await kept(page, 'palettes')).list.length, count, 'a bad file makes no palette');
-  assert.ok(await page.evaluate(() => document.body.textContent.includes('No colours in the text')), 'and text without colours says so');
+  assert.ok(
+    await page.evaluate(() => document.body.textContent.includes('No colours in the text')),
+    'and text without colours says so',
+  );
   // a ramp opens again as a ramp; removal has an undo
-  await press(page, 'Palette: picture'); await press(page, 'Palette 1');
-  await press(page, `${name} options`); await press(page, 'Edit in Ramp');
+  await press(page, 'Palette: picture');
+  await press(page, 'Palette 1');
+  await press(page, `${name} options`);
+  await press(page, 'Edit in Ramp');
   assert.equal(await text(page, '[role=tab][aria-selected=true]'), 'Ramp');
   assert.deepEqual(await chips(page, 'Ramp'), ramp);
-  await press(page, 'Palette'); await press(page, `${name} options`); await press(page, 'Remove');
+  await press(page, 'Palette');
+  await press(page, `${name} options`);
+  await press(page, 'Remove');
   assert.equal((await page.$$('.krow')).length, 1);
   await press(page, 'Undo');
   assert.equal((await page.$$('.krow')).length, 2);
-  await press(page, 'Palette options'); await press(page, 'Rename');
-  await page.keyboard.type('Forest'); await page.keyboard.press('Enter'); await wait(100);
+  await press(page, 'Palette options');
+  await press(page, 'Rename');
+  await page.keyboard.type('Forest');
+  await page.keyboard.press('Enter');
+  await wait(100);
   assert.ok(await page.$('[aria-label="Palette: Forest"]'));
   assert.deepEqual(page.errors, []);
   // Check and Vary on it
@@ -218,18 +352,30 @@ ok('Light: seven zones, the ball, strengths');
   await press(page, 'Vary');
   assert.equal((await page.$$('.cell')).length, 6);
   const seed = (await page.$$eval('.cell', (c) => c.map((x) => x.innerHTML))).join();
-  await press(page, 'New'); assert.notEqual((await page.$$eval('.cell', (c) => c.map((x) => x.innerHTML))).join(), seed);
-  await press(page, 'More like this'); assert.ok(await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Back')));
+  await press(page, 'New');
+  assert.notEqual((await page.$$eval('.cell', (c) => c.map((x) => x.innerHTML))).join(), seed);
+  await press(page, 'More like this');
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Back')));
   await press(page, 'Use');
   const v = await kept(page, 'palettes');
   assert.equal(v.at, v.list.at(-1).id, 'the variation is the open palette');
-  await press(page, 'Subjects'); await press(page, 'Skin'); await press(page, 'Foliage'); await press(page, 'Make ramps');
+  await press(page, 'Subjects');
+  await press(page, 'Skin');
+  await press(page, 'Foliage');
+  await press(page, 'Make ramps');
   const m = await kept(page, 'palettes');
-  assert.deepEqual(m.list.at(-1).rows.map((r) => r.ramp.material), ['skin', 'foliage']);
+  assert.deepEqual(
+    m.list.at(-1).rows.map((r) => r.ramp.material),
+    ['skin', 'foliage'],
+  );
   // Layers over those two
-  await press(page, 'Layers'); await wait(900);
+  await press(page, 'Layers');
+  await wait(900);
   const rows = await page.$$eval('.layer .lname b', (e) => e.map((x) => x.textContent));
-  assert.ok(['Rim', 'Mood', 'Light', 'Shadow'].every((r) => rows.includes(r)), String(rows));
+  assert.ok(
+    ['Rim', 'Mood', 'Light', 'Shadow'].every((r) => rows.includes(r)),
+    String(rows),
+  );
   await press(page, 'Copy');
   assert.match((await calls(page, 'copy')).at(-1)[0], /Shadow: Multiply #[0-9A-F]{6} at \d+%/);
   await done(page, 'palette');
@@ -243,35 +389,68 @@ ok('Check, Vary and Layers over a palette');
   await press(page, 'Check');
   assert.equal((await page.$$('.pair2')).length, 0, 'the steps of a ramp are close on purpose');
   await press(page, 'Palette');
-  await page.evaluate(() => window.cspPicker.onPaste('#c65834 #4a7a3a #3a6ea5 #8a5a9a')); await wait(150);
+  await page.evaluate(() => window.cspPicker.onPaste('#c65834 #4a7a3a #3a6ea5 #8a5a9a'));
+  await wait(150);
   const got = () => page.$$eval('.krow .chip', (c) => c.map((x) => x.getAttribute('aria-label').slice(-7)));
   const was = await got();
   await press(page, 'Check');
-  const bad = () => page.$$eval('.checkrow', (l) => l.filter((r) => r.querySelector('.pair2')).map((r) => r.querySelector('.hlbl').textContent));
+  const bad = () =>
+    page.$$eval('.checkrow', (l) =>
+      l.filter((r) => r.querySelector('.pair2')).map((r) => r.querySelector('.hlbl').textContent),
+    );
   assert.ok((await bad()).includes('Greyscale'), 'colours of one value are found');
   await press(page, 'Fix Greyscale');
   assert.ok(!(await bad()).includes('Greyscale'), 'and moved apart');
-  for (let i = 0; i < 6 && (await page.$('[aria-label^="Fix "]')); i++) { await page.click('[aria-label^="Fix "]'); await wait(80); }
+  for (let i = 0; i < 6 && (await page.$('[aria-label^="Fix "]')); i++) {
+    await page.click('[aria-label^="Fix "]');
+    await wait(80);
+  }
   assert.deepEqual(await bad(), [], 'every fix holds');
-  await press(page, 'Palette'); assert.notDeepEqual(await got(), was);
-  await page.evaluate(() => window.cspPicker.onPaste('#808080 #7a8180')); await wait(150);
-  await press(page, 'Check'); await press(page, 'Ignore Greyscale');
-  assert.ok(await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Show ignored pairs')));
+  await press(page, 'Palette');
+  assert.notDeepEqual(await got(), was);
+  await page.evaluate(() => window.cspPicker.onPaste('#808080 #7a8180'));
+  await wait(150);
+  await press(page, 'Check');
+  await press(page, 'Ignore Greyscale');
+  assert.ok(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('button')].some((b) => b.textContent === 'Show ignored pairs'),
+    ),
+  );
   await press(page, 'Print');
   assert.equal((await page.$$('.recipe')).length, 1, 'the nearest Riso ink');
-  await page.click('.recipe .chip'); await wait(80);
-  assert.equal((await text(page, '.recipe small')), 'ΔE 0.0', 'the ink taken is the current colour');
+  await page.click('.recipe .chip');
+  await wait(80);
+  assert.equal(await text(page, '.recipe small'), 'ΔE 0.0', 'the ink taken is the current colour');
   // Suggest
-  await press(page, 'Palette'); const n = (await got()).length;
+  await press(page, 'Palette');
+  const n = (await got()).length;
   await press(page, 'Suggest');
-  const some = await chips(page, 'Suggested'); assert.equal(some.length, 5);
-  await press(page, 'New'); assert.notDeepEqual(await chips(page, 'Suggested'), some);
-  await press(page, 'Add all'); assert.equal((await got()).length, n + 5);
+  const some = await chips(page, 'Suggested');
+  assert.equal(some.length, 5);
+  await press(page, 'New');
+  assert.notDeepEqual(await chips(page, 'Suggested'), some);
+  await press(page, 'Add all');
+  assert.equal((await got()).length, n + 5);
   // a swatch's menu
-  const swatch = async (i, ...items) => { await page.evaluate((i) => document.querySelectorAll('.krow .chip')[i].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), i); await wait(150); for (const x of items) await press(page, x); };
-  await swatch(0, 'Rename'); await page.keyboard.type('Moss'); await page.keyboard.press('Enter');
+  const swatch = async (i, ...items) => {
+    await page.evaluate(
+      (i) =>
+        document
+          .querySelectorAll('.krow .chip')
+          [i].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+      i,
+    );
+    await wait(150);
+    for (const x of items) await press(page, x);
+  };
+  await swatch(0, 'Rename');
+  await page.keyboard.type('Moss');
+  await page.keyboard.press('Enter');
   assert.equal((await kept(page, 'palettes')).list[0].rows[0].names[0], 'Moss');
-  await press(page, 'Palette options'); await press(page, 'Surround'); await press(page, '18% grey');
+  await press(page, 'Palette options');
+  await press(page, 'Surround');
+  await press(page, '18% grey');
   assert.ok(await page.$('.krows[data-surround=grey]'));
   await done(page, 'check');
 }
@@ -280,19 +459,48 @@ ok('Check fixes and print; Suggest, a colour’s name, surround');
 // ── the lit object and the still life ──
 {
   const page = await open(browser, base, { height: 1000 });
-  await press(page, 'Light'); await press(page, 'Object');
-  const px = () => page.$eval('canvas.object', (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((a, v, i) => (a * 31 + v * (i % 7)) % 1e9, 7));
+  await press(page, 'Light');
+  await press(page, 'Object');
+  const px = () =>
+    page.$eval('canvas.object', (c) =>
+      c
+        .getContext('2d')
+        .getImageData(0, 0, c.width, c.height)
+        .data.reduce((a, v, i) => (a * 31 + v * (i % 7)) % 1e9, 7),
+    );
   const seenPx = new Set([await px()]);
-  for (const b of ['Cube', 'Cloth', 'Drape', 'Crumple']) { await press(page, b); await wait(300); seenPx.add(await px()); }
-  await press(page, 'Finish: Material’s own'); await press(page, 'Satin'); await wait(300); seenPx.add(await px());
-  await press(page, 'Shading: Smooth'); await press(page, 'Banded'); await wait(300); seenPx.add(await px());
-  await type(page, 'Height', -60); await wait(300); seenPx.add(await px());
+  for (const b of ['Cube', 'Cloth', 'Drape', 'Crumple']) {
+    await press(page, b);
+    await wait(300);
+    seenPx.add(await px());
+  }
+  await press(page, 'Finish: Material’s own');
+  await press(page, 'Satin');
+  await wait(300);
+  seenPx.add(await px());
+  await press(page, 'Shading: Smooth');
+  await press(page, 'Banded');
+  await wait(300);
+  seenPx.add(await px());
+  await type(page, 'Height', -60);
+  await wait(300);
+  seenPx.add(await px());
   assert.equal(seenPx.size, 8, 'every shape, fold, finish and light draws its own picture');
-  await press(page, 'Sphere'); await type(page, 'Height', 45); await wait(200);
-  await page.click('canvas.object'); await wait(80); assert.ok(await sent(page), 'a click takes the colour');
-  await press(page, 'Layers'); await wait(900);
+  await press(page, 'Sphere');
+  await type(page, 'Height', 45);
+  await wait(200);
+  await page.click('canvas.object');
+  await wait(80);
+  assert.ok(await sent(page), 'a click takes the colour');
+  await press(page, 'Layers');
+  await wait(900);
   const still = () => page.$eval('canvas.still', (c) => c.toDataURL());
-  const a = await still(); await press(page, 'Flats'); await wait(100); const b = await still(); await press(page, 'Ramps'); await wait(100);
+  const a = await still();
+  await press(page, 'Flats');
+  await wait(100);
+  const b = await still();
+  await press(page, 'Ramps');
+  await wait(100);
   assert.ok(a !== b && b !== (await still()), 'layers, flats and ramps differ');
   await done(page, 'pictures');
 }
@@ -301,10 +509,28 @@ ok('Light on an object, and the still life under the layers');
 // ── Panel parts: a tool off, as a tab, pinned ──
 {
   const page = await open(browser, base, { q: 'docked=1&sheet=1' });
-  const place = (tool, to) => page.evaluate((t, to) => [...document.querySelector(`.sheet [role=radiogroup][aria-label="${t}"]`).children].find((b) => b.textContent === to).click(), tool, to).then(() => wait(60));
-  await place('Mix', 'Off'); await place('Ramp', 'Pinned');
+  const place = (tool, to) =>
+    page
+      .evaluate(
+        (t, to) =>
+          [...document.querySelector(`.sheet [role=radiogroup][aria-label="${t}"]`).children]
+            .find((b) => b.textContent === to)
+            .click(),
+        tool,
+        to,
+      )
+      .then(() => wait(60));
+  await place('Mix', 'Off');
+  await place('Ramp', 'Pinned');
   await press(page, 'Done');
-  assert.deepEqual(await page.$$eval('[role=tab]', (e) => e.map((x) => x.textContent)), ['Harmony', 'Light', 'Layers', 'Palette', 'Check', 'Vary']);
+  assert.deepEqual(await page.$$eval('[role=tab]', (e) => e.map((x) => x.textContent)), [
+    'Harmony',
+    'Light',
+    'Layers',
+    'Palette',
+    'Check',
+    'Vary',
+  ]);
   assert.equal((await chips(page, 'Ramp')).length, 5);
   assert.ok(await page.$('[aria-label="Match value"]'));
   await done(page, 'sheet');
@@ -312,15 +538,53 @@ ok('Light on an object, and the still life under the layers');
 ok('Panel parts: a tool off, a tab, or pinned');
 
 // nothing runs off the side at the narrowest widths
-for (const [q, width] of [['docked=1', 180], ['compact=1', 200], ['', 220], ['platform=android', 260], ['platform=android&compact=1', 200], ['platform=android&density=large', 280]]) {
+for (const [q, width] of [
+  ['docked=1', 180],
+  ['compact=1', 200],
+  ['', 220],
+  ['platform=android', 260],
+  ['platform=android&compact=1', 200],
+  ['platform=android&density=large', 280],
+]) {
   const page = await open(browser, base, { q, width, height: 900 });
-  const cut = await page.$$eval('[role=tab]', (l) => l.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
-  if (cut.length) { console.log(`tabs too narrow: ${q} ${width}px: ${cut}`); process.exitCode = 1; }
-  for (const [t, sub] of [['Ramp'], ['Mix'], ['Harmony'], ['Light'], ['Light', 'Object'], ['Layers'], ['Palette'], ['Palette', 'Suggest'], ['Check'], ['Check', 'Print'], ['Vary']]) {
-    if ((await page.evaluate(() => document.querySelector('[role=tab][aria-selected=true]')?.textContent)) !== t) await press(page, t);
-    if (sub) { await press(page, sub); await wait(150); }
-    const over = await page.evaluate(() => { const b = document.querySelector('.body'), r = b.getBoundingClientRect(); return [...b.querySelectorAll('.tool *')].filter((e) => e.getBoundingClientRect().right > r.right + 1).map((e) => `${e.className || e.tagName} "${e.textContent.slice(0, 20)}"`).slice(0, 3); });
-    if (over.length) { console.log(`over the side: ${q} ${width}px ${t} ${sub ?? ''}: ${over}`); process.exitCode = 1; }
+  const cut = await page.$$eval('[role=tab]', (l) =>
+    l.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+  );
+  if (cut.length) {
+    console.log(`tabs too narrow: ${q} ${width}px: ${cut}`);
+    process.exitCode = 1;
+  }
+  for (const [t, sub] of [
+    ['Ramp'],
+    ['Mix'],
+    ['Harmony'],
+    ['Light'],
+    ['Light', 'Object'],
+    ['Layers'],
+    ['Palette'],
+    ['Palette', 'Suggest'],
+    ['Check'],
+    ['Check', 'Print'],
+    ['Vary'],
+  ]) {
+    if ((await page.evaluate(() => document.querySelector('[role=tab][aria-selected=true]')?.textContent)) !== t)
+      await press(page, t);
+    if (sub) {
+      await press(page, sub);
+      await wait(150);
+    }
+    const over = await page.evaluate(() => {
+      const b = document.querySelector('.body'),
+        r = b.getBoundingClientRect();
+      return [...b.querySelectorAll('.tool *')]
+        .filter((e) => e.getBoundingClientRect().right > r.right + 1)
+        .map((e) => `${e.className || e.tagName} "${e.textContent.slice(0, 20)}"`)
+        .slice(0, 3);
+    });
+    if (over.length) {
+      console.log(`over the side: ${q} ${width}px ${t} ${sub ?? ''}: ${over}`);
+      process.exitCode = 1;
+    }
   }
   await done(page, q);
 }

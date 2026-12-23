@@ -10,12 +10,34 @@ export function Tabs({ layout, p }: { layout: Layout; p: PartProps }) {
   const Tool = open && PARTS[open].Part;
   return (
     <section className="toolbox">
-      <div className="tabs" role="tablist" aria-label="Tools" style={{ ['--one' as string]: tabs.length, ['--two' as string]: tabs.length > 4 ? Math.ceil(tabs.length / 2) : tabs.length }}>
+      <div
+        className="tabs"
+        role="tablist"
+        aria-label="Tools"
+        style={{
+          ['--one' as string]: tabs.length,
+          ['--two' as string]: tabs.length > 4 ? Math.ceil(tabs.length / 2) : tabs.length,
+        }}
+      >
         {tabs.map((id) => (
-          <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={id === open} aria-controls="tool" onClick={() => pressTab(p.layout, id)}>{PARTS[id].label}</button>
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={id === open}
+            aria-controls="tool"
+            onClick={() => pressTab(p.layout, id)}
+          >
+            {PARTS[id].label}
+          </button>
         ))}
       </div>
-      {Tool && <div role="tabpanel" id="tool" aria-labelledby={`tab-${open}`}><Tool {...p} /></div>}
+      {Tool && (
+        <div role="tabpanel" id="tool" aria-labelledby={`tab-${open}`}>
+          <Tool {...p} />
+        </div>
+      )}
     </section>
   );
 }

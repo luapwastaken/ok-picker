@@ -1,6 +1,7 @@
 """The pieces the colour tools are built from: buttons that open menus, sliders, swatches that wrap, colour strips, a layout
 that flows, and the runner that does slow work in slices. Colours come from the widget's palette; a state is shown by a
 change of background or a ring all round."""
+
 import math
 import time
 
@@ -45,7 +46,9 @@ def qcolour(o):
 
 
 def _policy(w, tall=False):
-    policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred if tall else QSizePolicy.Policy.Fixed)
+    policy = QSizePolicy(
+        QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred if tall else QSizePolicy.Policy.Fixed
+    )
     policy.setHeightForWidth(tall)
     w.setSizePolicy(policy)
 
@@ -79,7 +82,14 @@ class Item:
     """A menu line: its words, what it does, and maybe a check mark, colours beside it, or a submenu."""
 
     def __init__(self, label, fn=None, checked=None, colours=None, enabled=True, sub=None):
-        self.label, self.fn, self.checked, self.colours, self.enabled, self.sub = label, fn, checked, colours, enabled, sub
+        self.label, self.fn, self.checked, self.colours, self.enabled, self.sub = (
+            label,
+            fn,
+            checked,
+            colours,
+            enabled,
+            sub,
+        )
 
 
 def fill(menu, items):
@@ -152,7 +162,9 @@ class Drawn(QToolButton):
         self.style().drawComplexControl(QStyle.ComplexControl.CC_ToolButton, opt, p, self)
         if not self.isEnabled():
             p.setOpacity(0.5)
-        self.draw(p, _role(self, QPalette.ColorRole.HighlightedText if self.isChecked() else QPalette.ColorRole.ButtonText))
+        self.draw(
+            p, _role(self, QPalette.ColorRole.HighlightedText if self.isChecked() else QPalette.ColorRole.ButtonText)
+        )
 
     def words(self, p, rect, text, ink, font=None):
         p.setFont(font or self.font())
@@ -396,7 +408,10 @@ class Chips(QWidget):
         return QRectF(i % cols * (w + CHIP_GAP), i // cols * (self._row() + CHIP_GAP), w, self.high)
 
     def at(self, pos):
-        return next((i for i in range(len(self.cells)) if self.rect_of(i).adjusted(0, 0, CHIP_GAP, CHIP_GAP).contains(pos)), None)
+        return next(
+            (i for i in range(len(self.cells)) if self.rect_of(i).adjusted(0, 0, CHIP_GAP, CHIP_GAP).contains(pos)),
+            None,
+        )
 
     def mousePressEvent(self, e):
         i = self.at(event_pos(e))
@@ -483,7 +498,9 @@ class Flow(QLayout):
 
     def minimumSize(self):
         shown = [i.sizeHint() for i in self.items if not i.isEmpty()]
-        return QSize(self.cell or max((s.width() for s in shown), default=0), max((s.height() for s in shown), default=0))
+        return QSize(
+            self.cell or max((s.width() for s in shown), default=0), max((s.height() for s in shown), default=0)
+        )
 
     def _lines(self, sizes, width):
         """How many go on each line: the fewest lines they fit on, a full line shorter than the next by one at most."""
