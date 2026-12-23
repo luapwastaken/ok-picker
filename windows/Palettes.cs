@@ -7,7 +7,10 @@ using System.Runtime.InteropServices;
 
 namespace OkPicker
 {
-    /// <summary>One of Clip Studio's docked palettes, in screen pixels: from its title strip to its bottom, without the lines around it.</summary>
+    /// <summary>
+    /// One of Clip Studio's docked palettes, in screen pixels: from its title strip to its bottom, without the lines
+    /// around it.
+    /// </summary>
     sealed class Palette
     {
         public Rectangle Bounds;
@@ -69,7 +72,11 @@ namespace OkPicker
         {
             var w = Native.Bounds(csp);
             // the canvas is a window of its own: nothing to look for there
-            var canvas = Native.Descendants(csp).Where(Native.IsWindowVisible).Select(Native.Bounds).Where(r => r.Width > 1).ToList();
+            var canvas = Native.Descendants(csp)
+                .Where(Native.IsWindowVisible)
+                .Select(Native.Bounds)
+                .Where(r => r.Width > 1)
+                .ToList();
             foreach (var r in canvas.ToArray()) { canvas.Remove(r); r.Offset(-w.X, -w.Y); canvas.Add(r); }
             var all = Find(Picture.Of(csp, new Rectangle(0, 0, w.Width, w.Height)), canvas);
             foreach (var p in all) p.Bounds.Offset(w.Location);
@@ -122,7 +129,9 @@ namespace OkPicker
             for (var i = 0; i < len; i++)
             {
                 if (p[x + i, y] == bg || p[x + i, y + step] == bg || p[x + i, y + 2 * step] == bg) return false;
-                if (p[x + i, y - 1] != bg || p[x + i, y + step - 1] != bg || p[x + i, y + 2 * step - 1] != bg || p[x + i, y + 2 * step + thick] != bg) return false;
+                if (p[x + i, y - 1] != bg || p[x + i, y + step - 1] != bg
+                    || p[x + i, y + 2 * step - 1] != bg || p[x + i, y + 2 * step + thick] != bg)
+                    return false;
             }
             return p[x - 1, y + step] == bg && p[x + len, y + 2 * step] == bg;
         }
@@ -161,7 +170,9 @@ namespace OkPicker
             };
         }
 
-        /// <summary>Is the palette still exactly there? Looks at three small spots, so it can be asked many times a second.</summary>
+        /// <summary>
+        /// Is the palette still exactly there? Looks at three small spots, so it can be asked many times a second.
+        /// </summary>
         public static bool StillThere(IntPtr csp, Palette a)
         {
             var w = Native.Bounds(csp);
@@ -171,7 +182,9 @@ namespace OkPicker
             var p = Picture.Of(csp, new Rectangle(r.X - 1, r.Y - 1, a.MarkX + a.MarkLength + 3, a.Strip + 1));
             if (p == null || p[0, a.MarkY + 1] != a.LineColor || p[1, 1] != a.StripColor || p[1, 0] == a.StripColor) return false;
             for (var i = 0; i < 3; i++)
-                if (p[a.MarkX + 1 + a.MarkLength / 2, a.MarkY + 1 + i * a.MarkStep] == a.StripColor || p[a.MarkX, a.MarkY + 1 + i * a.MarkStep] != a.StripColor) return false;
+                if (p[a.MarkX + 1 + a.MarkLength / 2, a.MarkY + 1 + i * a.MarkStep] == a.StripColor
+                    || p[a.MarkX, a.MarkY + 1 + i * a.MarkStep] != a.StripColor)
+                    return false;
             // its right and bottom ends
             p = Picture.Of(csp, new Rectangle(r.Right - 1, r.Y + 1, 2, 1));
             if (p[0, 0] != a.StripColor || (a.Beside >= 0 && p[1, 0] != a.Beside)) return false;

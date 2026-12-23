@@ -42,7 +42,12 @@ namespace OkPicker
             menu.Items.Add("Show OK Picker", null, (s, e) => Reveal());
             menu.Items.Add("Quit", null, (s, e) => ExitThread());
             menu.Opening += (s, e) => { menu.Items[0].Enabled = panel != null; };
-            tray = new NotifyIcon { Icon = new Icon(Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.ico"), SystemInformation.SmallIconSize), Text = "OK Picker", ContextMenuStrip = menu };
+            tray = new NotifyIcon
+            {
+                Icon = new Icon(Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.ico"), SystemInformation.SmallIconSize),
+                Text = "OK Picker",
+                ContextMenuStrip = menu
+            };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Reveal(); };
             tick.Tick += (s, e) => Tick();
             tick.Start();
@@ -81,7 +86,8 @@ namespace OkPicker
             {
                 if (!Native.IsWindowVisible(h) || Native.GetWindow(h, Native.GW_OWNER) != IntPtr.Zero) continue;
                 var pid = Native.Pid(h);
-                if (!isCsp.TryGetValue(pid, out var yes)) isCsp[pid] = yes = Native.ExeName(pid).Equals("CLIPStudioPaint", StringComparison.OrdinalIgnoreCase);
+                if (!isCsp.TryGetValue(pid, out var yes))
+                    isCsp[pid] = yes = Native.ExeName(pid).Equals("CLIPStudioPaint", StringComparison.OrdinalIgnoreCase);
                 if (yes && Native.Text(h).Contains("CLIP STUDIO PAINT")) return h;
             }
             if (isCsp.Count > 500) isCsp.Clear(); // process ids get reused
@@ -97,33 +103,46 @@ namespace OkPicker
         }
     }
 
-    /// <summary>"OK Picker.exe" --check [picture of Clip Studio.png]: the protocol's fixed points and the palette finder, without Clip Studio.</summary>
+    /// <summary>
+    /// "OK Picker.exe" --check [picture of Clip Studio.png]: the protocol's fixed points and the palette finder,
+    /// without Clip Studio.
+    /// </summary>
     static class Check
     {
         public static void Run()
         {
-            var secret = string.Concat(Wire.Xor(System.Text.Encoding.UTF8.GetBytes("10.0.0.2,10.0.0.3\t32035\tpass word\tG#1:2022.12"), Wire.QrKey).Select(b => b.ToString("x2")));
+            var secret = string.Concat(Wire.Xor(System.Text.Encoding.UTF8.GetBytes("10.0.0.2,10.0.0.3\t32035\tpass word\tG#1:2022.12"), Wire.QrKey)
+                .Select(b => b.ToString("x2")));
             var url = "https://companion.clip-studio.com/rc/en-us?s=" + secret;
             var p = Pairing.FromUrl(url);
             That(p != null && p.Port == 32035 && p.QrPassword == "pass word" && p.Generation == "G#1:2022.12", "pairing url");
             That(Pairing.FromUrl("https://example.com/?s=00") == null, "foreign url");
-            var qr = new ZXing.BarcodeWriter { Format = ZXing.BarcodeFormat.QR_CODE, Options = new ZXing.Common.EncodingOptions { Width = 300, Height = 300 } }.Write(url);
+            var qr = new ZXing.BarcodeWriter
+            {
+                Format = ZXing.BarcodeFormat.QR_CODE,
+                Options = new ZXing.Common.EncodingOptions { Width = 300, Height = 300 }
+            }.Write(url);
             using (var big = new Bitmap(800, 600, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
             {
                 using (var g = Graphics.FromImage(big)) { g.Clear(Color.FromArgb(83, 83, 83)); g.DrawImage(qr, 240, 130); }
                 That(QrWatch.Decode(big)?.QrPassword == "pass word", "qr image");
             }
             var f = Wire.Read(new System.IO.MemoryStream(Wire.Encode(Wire.Command, "SetCurrentColor", 7, "{\"a\":\"=1\"}")));
-            That(f.Type == Wire.Command && f.Command == "SetCurrentColor" && f.Serial == 7 && f.Detail == "{\"a\":\"=1\"}", "frame round trip");
+            That(f.Type == Wire.Command && f.Command == "SetCurrentColor" && f.Serial == 7
+                && f.Detail == "{\"a\":\"=1\"}",
+                "frame round trip");
             That(Wire.AuthHex("a") == "d7", "auth scramble");
-            That(CspClient.Hls(210, .5, 1).SequenceEqual(new[] { 0, 128, 255 }) && CspClient.Hsv(120, 1, 1).SequenceEqual(new[] { 0, 255, 0 }), "sub colour");
+            That(CspClient.Hls(210, .5, 1).SequenceEqual(new[] { 0, 128, 255 })
+                && CspClient.Hsv(120, 1, 1).SequenceEqual(new[] { 0, 255, 0 }),
+                "sub colour");
             foreach (var f2 in Environment.GetCommandLineArgs().Where(x => x.EndsWith(".png")))
                 using (var b = new Bitmap(f2))
                 {
                     var time = System.Diagnostics.Stopwatch.StartNew();
                     var all = Palettes.Find(b);
                     Console.WriteLine($"{all.Count} palettes in {time.ElapsedMilliseconds} ms");
-                    foreach (var x in all) Console.WriteLine($"  {x.Bounds} strip {x.Strip} #{x.StripColor:x6} body #{x.BodyColor:x6} line #{x.LineColor:x6} id {x.Id}");
+                    foreach (var x in all)
+                        Console.WriteLine($"  {x.Bounds} strip {x.Strip} #{x.StripColor:x6} body #{x.BodyColor:x6} line #{x.LineColor:x6} id {x.Id}");
                 }
             Environment.Exit(failed);
         }

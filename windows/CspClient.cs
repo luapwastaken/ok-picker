@@ -41,12 +41,21 @@ namespace OkPicker
         static readonly byte[] AuthKey = { 0xB6, 0xD5, 0x92, 0xC4, 0xA7, 0x83, 0xE1 };
 
         public static byte[] Xor(byte[] b, byte[] key) => b.Select((x, i) => (byte)(x ^ key[i % key.Length])).ToArray();
-        public static byte[] Unhex(string s) => Enumerable.Range(0, s.Length / 2).Select(i => Convert.ToByte(s.Substring(i * 2, 2), 16)).ToArray();
-        public static string AuthHex(string s) => string.Concat(Xor(Encoding.UTF8.GetBytes(s), AuthKey).Select(b => b.ToString("x2")));
+        public static byte[] Unhex(string s) => Enumerable.Range(0, s.Length / 2)
+            .Select(i => Convert.ToByte(s.Substring(i * 2, 2), 16))
+            .ToArray();
+        public static string AuthHex(string s) =>
+            string.Concat(Xor(Encoding.UTF8.GetBytes(s), AuthKey).Select(b => b.ToString("x2")));
 
         public static byte[] Encode(byte type, string command, long serial, string detail)
         {
-            var fields = new[] { "$tcp_remote_command_protocol_version=1.0", "$command=" + command, "$serial=" + serial, "$detail=" + detail };
+            var fields = new[]
+            {
+                "$tcp_remote_command_protocol_version=1.0",
+                "$command=" + command,
+                "$serial=" + serial,
+                "$detail=" + detail
+            };
             return Encoding.UTF8.GetBytes((char)type + string.Concat(fields.Select(f => f + Sep)) + '\0');
         }
 
@@ -189,7 +198,11 @@ namespace OkPicker
             public override bool CanSeek => false;
             public override bool CanWrite => false;
             public override long Length => throw new NotSupportedException();
-            public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
+            public override long Position
+            {
+                get { throw new NotSupportedException(); }
+                set { throw new NotSupportedException(); }
+            }
             public override void Flush() { }
             public override long Seek(long o, SeekOrigin r) { throw new NotSupportedException(); }
             public override void SetLength(long v) { throw new NotSupportedException(); }
@@ -210,7 +223,12 @@ namespace OkPicker
                 using (var r = RandomNumberGenerator.Create()) r.GetBytes(rnd);
                 password = Convert.ToBase64String(rnd);
             }
-            var reply = Request(io, "Authenticate", new[] { pairing.Generation, Wire.AuthHex(first ? pairing.QrPassword : ReconnectMarker), Wire.AuthHex(password) });
+            var reply = Request(io, "Authenticate", new[]
+            {
+                pairing.Generation,
+                Wire.AuthHex(first ? pairing.QrPassword : ReconnectMarker),
+                Wire.AuthHex(password)
+            });
             var d = Parse(reply.Detail);
             object reason = null;
             d?.TryGetValue("AuthErrorReason", out reason);
@@ -240,9 +258,21 @@ namespace OkPicker
             {
                 // setters are refused mid-stroke and under dialogs: hold the latest colour until Clip Studio is free
                 var c = canSet ? Interlocked.Exchange(ref wantColor, null) : null;
-                if (c != null) Request(io, "SetCurrentColor", new Dictionary<string, object> { { "IsColorTransparent", false }, { "RGBColorR", c[0] }, { "RGBColorG", c[1] }, { "RGBColorB", c[2] } });
+                if (c != null) Request(io, "SetCurrentColor", new Dictionary<string, object>
+                {
+                    { "IsColorTransparent", false },
+                    { "RGBColorR", c[0] },
+                    { "RGBColorG", c[1] },
+                    { "RGBColorB", c[2] }
+                });
                 var alt = Interlocked.Exchange(ref wantAlt, null);
-                if (alt != null) Request(io, "DoModeChange", new Dictionary<string, object> { { "FlagShift", false }, { "FlagControl", false }, { "FlagAlt", true }, { "ProxyKeyboardEventKind", (bool)alt ? "KeyDown" : "KeyUp" } });
+                if (alt != null) Request(io, "DoModeChange", new Dictionary<string, object>
+                {
+                    { "FlagShift", false },
+                    { "FlagControl", false },
+                    { "FlagAlt", true },
+                    { "ProxyKeyboardEventKind", (bool)alt ? "KeyDown" : "KeyUp" }
+                });
                 var now = Now;
                 if (now >= nextBeat) { Request(io, "TellHeartbeat", null); nextBeat = now + 1000; }
                 if (now >= nextPoll)
@@ -255,7 +285,8 @@ namespace OkPicker
                     }
                     nextPoll = now + (now - changedAt < BurstMs ? FastPollMs : IdlePollMs);
                 }
-                if ((Volatile.Read(ref wantColor) == null || !canSet) && Volatile.Read(ref wantAlt) == null) wake.WaitOne((int)Math.Max(1, Math.Min(nextBeat, nextPoll) - Now));
+                if ((Volatile.Read(ref wantColor) == null || !canSet) && Volatile.Read(ref wantAlt) == null)
+                    wake.WaitOne((int)Math.Max(1, Math.Min(nextBeat, nextPoll) - Now));
             }
         }
 
@@ -266,7 +297,8 @@ namespace OkPicker
             var s = a.Type == Wire.Ok ? Parse(a.Detail) : null;
             var c = b.Type == Wire.Ok ? Parse(b.Detail) : null;
             if (s == null || c == null) return null;
-            double Num(Dictionary<string, object> d, string k) => d.TryGetValue(k, out var v) && v != null ? Convert.ToDouble(v) : 0;
+            double Num(Dictionary<string, object> d, string k) =>
+                d.TryGetValue(k, out var v) && v != null ? Convert.ToDouble(v) : 0;
             bool Flag(Dictionary<string, object> d, string k, bool or) => d.TryGetValue(k, out var v) && v is bool f ? f : or;
             int Rgb(string k) => (int)Math.Round(Num(s, k) / 0x01010101);
             double Unit(string k) => Num(c, k) / 0xFFFFFFFFL;
@@ -290,13 +322,21 @@ namespace OkPicker
         internal static int[] Hls(double h, double l, double s)
         {
             var a = s * Math.Min(l, 1 - l);
-            int F(double n) { var k = (n + h / 30) % 12; return (int)Math.Round(255 * (l - a * Math.Max(-1, Math.Min(Math.Min(k - 3, 9 - k), 1)))); }
+            int F(double n)
+            {
+                var k = (n + h / 30) % 12;
+                return (int)Math.Round(255 * (l - a * Math.Max(-1, Math.Min(Math.Min(k - 3, 9 - k), 1))));
+            }
             return new[] { F(0), F(8), F(4) };
         }
 
         internal static int[] Hsv(double h, double s, double v)
         {
-            int F(double n) { var k = (n + h / 60) % 6; return (int)Math.Round(255 * (v - v * s * Math.Max(0, Math.Min(Math.Min(k, 4 - k), 1)))); }
+            int F(double n)
+            {
+                var k = (n + h / 60) % 6;
+                return (int)Math.Round(255 * (v - v * s * Math.Max(0, Math.Min(Math.Min(k, 4 - k), 1))));
+            }
             return new[] { F(5), F(3), F(1) };
         }
     }

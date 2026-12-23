@@ -10,7 +10,8 @@ namespace OkPicker
     /// <summary>What the window remembers, in %LOCALAPPDATA%\OK Picker. The panel keeps its own choices in its WebView.</summary>
     sealed class Settings
     {
-        public static readonly string Folder = Environment.GetEnvironmentVariable("OKPICKER_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OK Picker");
+        public static readonly string Folder = Environment.GetEnvironmentVariable("OKPICKER_DATA")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OK Picker");
         static readonly string FilePath = Path.Combine(Folder, "settings.json");
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "OK Picker";
 
@@ -44,7 +45,15 @@ namespace OkPicker
         public Pairing SavedPairing()
         {
             if (string.IsNullOrEmpty(Password)) return null;
-            try { return new Pairing { Port = Port, Generation = Generation, SavedPassword = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(Password), null, DataProtectionScope.CurrentUser)) }; }
+            try
+            {
+                return new Pairing
+                {
+                    Port = Port,
+                    Generation = Generation,
+                    SavedPassword = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(Password), null, DataProtectionScope.CurrentUser))
+                };
+            }
             catch { return null; }
         }
 
@@ -52,7 +61,9 @@ namespace OkPicker
         {
             Port = p == null ? 0 : p.Port;
             Generation = p?.Generation;
-            Password = p == null ? null : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(p.SavedPassword), null, DataProtectionScope.CurrentUser));
+            Password = p == null
+                ? null
+                : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(p.SavedPassword), null, DataProtectionScope.CurrentUser));
             Save();
         }
 

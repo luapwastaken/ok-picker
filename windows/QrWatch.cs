@@ -31,12 +31,18 @@ namespace OkPicker
 
         public static Pairing Decode(Bitmap bmp)
         {
-            var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                System.Drawing.Imaging.PixelFormat.Format32bppRgb);
             var px = new byte[data.Stride * data.Height];
             System.Runtime.InteropServices.Marshal.Copy(data.Scan0, px, 0, px.Length);
             bmp.UnlockBits(data);
             var source = new RGBLuminanceSource(px, bmp.Width, bmp.Height, RGBLuminanceSource.BitmapFormat.BGR32);
-            var hints = new Dictionary<DecodeHintType, object> { { DecodeHintType.TRY_HARDER, true }, { DecodeHintType.POSSIBLE_FORMATS, new List<BarcodeFormat> { BarcodeFormat.QR_CODE } } };
+            var hints = new Dictionary<DecodeHintType, object>
+            {
+                { DecodeHintType.TRY_HARDER, true },
+                { DecodeHintType.POSSIBLE_FORMATS, new List<BarcodeFormat> { BarcodeFormat.QR_CODE } }
+            };
             var hit = new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(source)), hints);
             return Pairing.FromUrl(hit?.Text);
         }
