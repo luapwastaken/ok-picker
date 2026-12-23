@@ -18,7 +18,7 @@ body:
     attributes:
       label: Versions
       description: OK Picker, the program it runs in, and Windows, macOS, Linux or Android
-      placeholder: OK Picker 2.0.0-beta.1, Clip Studio Paint 5.0.4, Windows 11
+      placeholder: OK Picker 2.0.0-beta.2, Clip Studio Paint 5.0.4, Windows 11
     validations:
       required: true
   - type: textarea

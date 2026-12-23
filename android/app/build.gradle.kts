@@ -18,8 +18,8 @@ android {
         applicationId = "com.luap.okpicker"
         minSdk = 33
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.0.0"
+        versionCode = 5
+        versionName = "2.0.0-beta.2"
     }
 
     signingConfigs {
