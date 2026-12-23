@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 const RUFF = 'ruff@0.17.8';
 const fix = process.argv.includes('--fix');
 const has = (command) => spawnSync(command, ['--version'], { shell: true }).status === 0;
-const gradle = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
+const gradle = process.platform === 'win32' ? String.raw`.\gradlew.bat` : './gradlew';
 const jobs = [
   ['panel, format', `npx oxfmt ${fix ? '' : '--check'} panel photoshop tools android/probe "krita/**/*.mjs"`],
   ['panel, mistakes', 'node tools/check-new.mjs'],
