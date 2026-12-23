@@ -16,7 +16,8 @@ class FetchActivity : DialogActivity() {
         super.onCreate(b)
         if (b != null || paste) return // recreated while the picker was up; the clipboard waits for the focus
         // any type: Android knows none for .aco, .ase, .gpl and most of the others
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1)
+        val ask = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        startActivityForResult(ask, 1)
     }
 
     override fun onWindowFocusChanged(on: Boolean) {
@@ -47,8 +48,15 @@ class FetchActivity : DialogActivity() {
                 val file = File(cacheDir, "opened")
                 contentResolver.openInputStream(uri)!!.use { from -> file.outputStream().use { from.copyTo(it) } }
                 if (file.length() > MAX) error("the file is over ${MAX / 1024 / 1024} MB")
-                startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_OPENED).putExtra(OverlayService.EXTRA_NAME, name).putExtra(OverlayService.EXTRA_DATA, file.path))
-            }.onFailure { Toast.makeText(this, "Not opened: ${it.message ?: it.javaClass.simpleName}", Toast.LENGTH_LONG).show() }
+                startService(
+                    Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_OPENED)
+                        .putExtra(OverlayService.EXTRA_NAME, name)
+                        .putExtra(OverlayService.EXTRA_DATA, file.path)
+                )
+            }.onFailure {
+                val why = it.message ?: it.javaClass.simpleName
+                Toast.makeText(this, "Not opened: $why", Toast.LENGTH_LONG).show()
+            }
         }
         finish()
     }

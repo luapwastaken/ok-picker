@@ -10,8 +10,7 @@ class PacketLog(private val capacity: Int = 2000) {
         val serial: Long,
         val detail: String
     ) {
-        override fun toString() =
-            "$time ${if (outgoing) "->" else "<-"} 0x${type.toString(16)} $command #$serial $detail"
+        override fun toString() = "$time ${if (outgoing) "->" else "<-"} 0x${type.toString(16)} $command #$serial $detail"
     }
 
     private val items = ArrayDeque<Entry>()

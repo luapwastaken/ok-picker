@@ -19,7 +19,9 @@ private fun unhex(h: String) = h.chunked(2).map { it.toInt(16).toByte() }.toByte
 internal fun authHex(s: String) = xor(s.toByteArray(), AUTH_KEY).joinToString("") { "%02x".format(it) }
 internal fun authUnhex(h: String) = String(xor(unhex(h), AUTH_KEY))
 
-/** What the pairing QR (`https://companion.clip-studio.com/rc/<lang>?s=<hex>`) carries. Image decoding is the app's job. */
+/**
+ * What the pairing QR (`https://companion.clip-studio.com/rc/<lang>?s=<hex>`) carries. Image decoding is the app's job.
+ */
 data class QrConfig(val ips: List<String>, val port: Int, val password: String, val generation: String) {
     companion object {
         fun parse(url: String): QrConfig {
@@ -27,7 +29,8 @@ data class QrConfig(val ips: List<String>, val port: Int, val password: String, 
                 ?: throw IllegalArgumentException("not a Companion Mode QR: no s= parameter")
             val f = String(xor(unhex(hex), QR_KEY)).split('\t')
             require(f.size >= 4) { "QR payload has ${f.size} fields, expected 4" }
-            return QrConfig(f[0].split(',').map { it.trim() }.filter { it.isNotEmpty() }, f[1].trim().toInt(), f[2], f[3])
+            val ips = f[0].split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            return QrConfig(ips, f[1].trim().toInt(), f[2], f[3])
         }
     }
 }
@@ -35,7 +38,8 @@ data class QrConfig(val ips: List<String>, val port: Int, val password: String, 
 /** One frame: `<type>$tcp_remote_command_protocol_version=1.0 1E $command= 1E $serial= 1E $detail=<json> 1E 00`. */
 class Packet(val type: Int, val command: String, val serial: Long, val detail: String) {
     fun encode(): ByteArray {
-        val body = "\$tcp_remote_command_protocol_version=1.0\u001e\$command=$command\u001e\$serial=$serial\u001e\$detail=$detail\u001e"
+        val body = "\$tcp_remote_command_protocol_version=1.0\u001e" +
+            "\$command=$command\u001e\$serial=$serial\u001e\$detail=$detail\u001e"
         return byteArrayOf(type.toByte()) + body.toByteArray() + 0
     }
 

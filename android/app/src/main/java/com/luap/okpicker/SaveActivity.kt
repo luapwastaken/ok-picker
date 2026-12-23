@@ -5,7 +5,8 @@ import android.os.Bundle
 import android.widget.Toast
 import java.io.File
 
-// Saving a palette: Android's own Save dialog (Downloads unless the user picks elsewhere). The page's bytes wait in the cache until a place is chosen.
+// Saving a palette: Android's own Save dialog (Downloads unless the user picks elsewhere). The page's bytes wait in the
+// cache until a place is chosen.
 class SaveActivity : DialogActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)

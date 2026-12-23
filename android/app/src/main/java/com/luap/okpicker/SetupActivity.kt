@@ -24,8 +24,7 @@ import android.widget.TextView
 class SetupActivity : Activity() {
     companion object {
         private fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_PRIVATE)
-        fun done(context: Context): Boolean =
-            prefs(context).getBoolean("done", false) && Settings.canDrawOverlays(context)
+        fun done(context: Context): Boolean = prefs(context).getBoolean("done", false) && Settings.canDrawOverlays(context)
 
         private val BG = Color.parseColor("#444444")
         private val CARD = Color.parseColor("#535353")
@@ -62,7 +61,13 @@ class SetupActivity : Activity() {
             "Open setting" to
                 { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
         ) { c ->
-            c.addView(text("If the switch is greyed out: App info, then the three-dot menu, then Allow restricted settings (Samsung does this for apps installed outside the Play Store).", 13f, DIM))
+            c.addView(
+                text(
+                    "If the switch is greyed out: App info, then the three-dot menu, then Allow restricted settings " +
+                        "(Samsung does this for apps installed outside the Play Store).",
+                    13f, DIM
+                )
+            )
             c.addView(
                 button("Open App info") {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -76,9 +81,13 @@ class SetupActivity : Activity() {
         battery = step(
             col, "Battery", "Stops Android from putting the picker to sleep while you paint.",
             "Allow" to
-                { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+                {
+                    val page = Uri.parse("package:$packageName")
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, page))
+                }
         ) { c ->
-            c.addView(text("On Samsung also add OK Picker to Settings, Battery, Background usage limits, Never sleeping apps.", 13f, DIM))
+            val samsung = "On Samsung also add OK Picker to Settings, Battery, Background usage limits, Never sleeping apps."
+            c.addView(text(samsung, 13f, DIM))
             val i = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             if (i.resolveActivity(packageManager) !=
                 null
@@ -88,7 +97,9 @@ class SetupActivity : Activity() {
         }
         usage =
             step(
-                col, "Show only over Clip Studio", "Usage access lets the picker see which app is in front: it hides over other apps and comes back when Clip Studio is open. It starts with the tablet.",
+                col, "Show only over Clip Studio",
+                "Usage access lets the picker see which app is in front: it hides over other apps and comes back when " +
+                    "Clip Studio is open. It starts with the tablet.",
                 "Open setting" to {
                     val app = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))
                     startActivity(
@@ -102,12 +113,22 @@ class SetupActivity : Activity() {
                     )
                 }
             ) { c ->
-                c.addView(text("Find OK Picker in the list and turn it on. Without it the picker floats over every app until you hide it.", 13f, DIM))
+                c.addView(
+                    text(
+                        "Find OK Picker in the list and turn it on. Without it the picker floats over every app until you " +
+                            "hide it.",
+                        13f, DIM
+                    )
+                )
             }
         val pair = card(CARD)
         pair.addView(text("Pair with Clip Studio", 16f, TEXT))
         pair.addView(
-            text("Start the picker, open Clip Studio, choose Connect to smartphone (File menu or the ≡ menu), then tap the picker's square and Pair with CSP…", 14f, DIM).apply {
+            text(
+                "Start the picker, open Clip Studio, choose Connect to smartphone (File menu or the ≡ menu), then tap the " +
+                    "picker's square and Pair with CSP…",
+                14f, DIM
+            ).apply {
                 setPadding(0, px(4), 0, 0)
             }
         )
@@ -120,7 +141,8 @@ class SetupActivity : Activity() {
             minHeight = px(48)
             setOnClickListener {
                 prefs(this@SetupActivity).edit().putBoolean("done", true).apply()
-                startForegroundService(Intent(this@SetupActivity, OverlayService::class.java).setAction(OverlayService.ACTION_SHOW))
+                val show = Intent(this@SetupActivity, OverlayService::class.java).setAction(OverlayService.ACTION_SHOW)
+                startForegroundService(show)
                 finish()
             }
         }

@@ -1,7 +1,7 @@
 // The panel's side of the bridge to its host.
 //   Windows (windows/Panel.cs): page -> host is chrome.webview.postMessage([name, ...args]); host -> page is a message
 //     [name, ...args], which calls window.cspPicker[name](...args).
-//   Android (android/.../OverlayService.kt, class Bridge): page -> host calls window.AndroidBridge[name](...args), strings and numbers only;
+//   Android (android/.../PanelBridge.kt): page -> host calls window.AndroidBridge[name](...args), strings and numbers only;
 //     host -> page calls window.cspPicker directly.
 //   Photoshop (photoshop/main.js): the same messages as Windows, through window.uxpHost and the page's own message event.
 // window.cspPicker is installed by main.tsx. In a plain browser there is no host: every call goes to

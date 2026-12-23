@@ -1,0 +1,430 @@
+package com.luap.okpicker
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
+import android.widget.FrameLayout
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+import org.json.JSONObject
+
+/**
+ * The two overlay windows: the square that shows the colour, and the panel. Where they sit, how big they are, dragging and
+ * resizing them, and the keyboard focus. Neither takes focus on its own, so CSP keeps the pen and the keyboard.
+ *
+ * [panelOpen] and [showPanel] are the service's: it decides what is on screen. [makeWeb] gives the panel's page.
+ */
+@SuppressLint("ClickableViewAccessibility")
+class PickerWindows(
+    private val context: Context,
+    private val ui: SharedPreferences,
+    private val panelOpen: () -> Boolean,
+    private val showPanel: (Boolean) -> Unit,
+    private val makeWeb: (onTouch: (MotionEvent) -> Unit) -> WebView
+) {
+    private val wm = context.getSystemService(WindowManager::class.java)
+    private val dp get() = context.resources.displayMetrics.density
+
+    private lateinit var icon: View
+    private lateinit var iconLp: WindowManager.LayoutParams
+    private lateinit var panel: FrameLayout
+    private lateinit var panelLp: WindowManager.LayoutParams
+    private lateinit var web: WebView
+    private var pageReady = false
+
+    // display: "popup" hides on a tap outside, "tab" is Keep open. A dragged panel floats where it was dropped,
+    // until it is dropped on the square.
+    var mode = ui.getString("display", "popup")!!
+        private set
+    private var floating = ui.getBoolean("floating", false)
+    private var minimized = false
+    private var compact = ui.getBoolean("compact", false)
+    private var fitH = 0 // compact: the page's natural height, CSS px (= dp)
+    private var outsideAt = 0L
+    private var iconDownAt = 0L
+
+    // Title-bar drag and edge resize run on raw touch coordinates; the page only says which one started.
+    private var gesture: String? = null
+    private var touching = false // a finger is on the panel: a page "start" that arrives after its lift is dropped
+    private var downX = 0f
+    private var downY = 0f
+    private var grabX = 0f // where the finger holds the panel, in the panel
+    private var grabY = 0f
+    private var startLp = IntArray(4)
+    private var overIcon = false
+
+    init {
+        buildIcon()
+        buildPanel()
+        wm.addView(icon, iconLp) // after the panel, so the square shows above a panel dragged onto it
+    }
+
+    fun remove() {
+        runCatching { wm.removeViewImmediate(panel) }
+        panel.removeAllViews()
+        web.destroy()
+        runCatching { wm.removeViewImmediate(icon) }
+    }
+
+    // ---- what the service and the page ask for ----
+
+    fun js(fn: String, arg: String) {
+        if (pageReady) web.evaluateJavascript("window.cspPicker && cspPicker.$fn($arg)", null)
+    }
+
+    fun pageReady() {
+        pageReady = true
+        sendLayout()
+    }
+
+    fun show(square: Boolean, panel: Boolean) {
+        if (!panel) dropFocus()
+        icon.visibility = if (square) View.VISIBLE else View.GONE
+        this.panel.visibility = if (panel) View.VISIBLE else View.GONE
+    }
+
+    /** the panel is about to open or close: a drag under way ends */
+    fun endGesture() {
+        gesture = null
+    }
+
+    /** the page says what the finger that is down has hold of: "move", or an edge */
+    fun startGesture(what: String) {
+        if (touching) gesture = what
+    }
+
+    fun colour(c: Int) {
+        ((icon.background as LayerDrawable).getDrawable(1) as GradientDrawable).setColor(c)
+    }
+
+    fun minimize(on: Boolean) {
+        minimized = on
+        placePanel()
+    }
+
+    fun compact(on: Boolean) {
+        compact = on
+        ui.edit().putBoolean("compact", on).apply()
+        placePanel()
+    }
+
+    fun fit(height: Int) {
+        fitH = height
+        if (compact) placePanel()
+    }
+
+    fun display(mode: String) {
+        this.mode = mode
+        ui.edit().putString("display", mode).apply()
+        sendLayout()
+    }
+
+    // ---- the square ----
+
+    private fun overlay(w: Int, h: Int) = WindowManager.LayoutParams(
+        w, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        PixelFormat.TRANSLUCENT
+    ).apply { gravity = Gravity.TOP or Gravity.START }
+
+    // Window coordinates start below the status bar (the overlay's parent frame), so this rect starts at 0,0.
+    private val screen get() = wm.currentWindowMetrics.let { m ->
+        val bars = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+        val i = m.windowInsets.getInsetsIgnoringVisibility(bars)
+        Rect(0, 0, m.bounds.width() - i.left - i.right, m.bounds.height() - i.top - i.bottom)
+    }
+
+    private fun buildIcon() {
+        val u = dp
+        val frame = GradientDrawable().apply {
+            setColor(ICON_FRAME)
+            cornerRadius = 4 * u
+            setStroke(u.roundToInt(), 0xFF252525.toInt())
+        }
+        val swatch = GradientDrawable().apply {
+            setColor(Color.BLACK)
+            cornerRadius = 3 * u
+            setStroke(u.roundToInt(), 0xFFDFDFDF.toInt())
+        }
+        icon = View(context).apply {
+            val edge = (8 * u).toInt()
+            background = LayerDrawable(arrayOf(frame, swatch)).apply { setLayerInset(1, edge, edge, edge, edge) }
+            contentDescription = "OK Picker"
+        }
+        iconLp = overlay((40 * u).toInt(), (40 * u).toInt())
+        placeIcon()
+        // Drag it anywhere (an edge-only square felt stuck); dropped close to a side edge it docks there.
+        // A tap shows or hides the panel.
+        var sx = 0f
+        var sy = 0f
+        var ox = 0
+        var oy = 0
+        var moved = false
+        icon.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    sx = e.rawX
+                    sy = e.rawY
+                    ox = iconLp.x
+                    oy = iconLp.y
+                    moved = false
+                    iconDownAt = SystemClock.uptimeMillis()
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    if (abs(e.rawX - sx) + abs(e.rawY - sy) > 10 * dp) moved = true
+                    if (moved) {
+                        iconLp.x = ox + (e.rawX - sx).toInt()
+                        iconLp.y = oy + (e.rawY - sy).toInt()
+                        wm.updateViewLayout(icon, iconLp)
+                    }
+                }
+
+                MotionEvent.ACTION_UP -> if (moved) {
+                    val s = screen
+                    val snap = 24 * dp
+                    val x = when {
+                        iconLp.x - s.left < snap -> 0f
+                        s.right - (iconLp.x + iconLp.width) < snap -> 1f
+                        else -> (iconLp.x - s.left).toFloat() / (s.width() - iconLp.width)
+                    }
+                    val y = (iconLp.y - s.top).toFloat() / (s.height() - iconLp.height)
+                    ui.edit().putFloat("iconX", x).putFloat("iconY", y).apply()
+                    placeIcon()
+                    placePanel()
+                } else if (outsideAt < iconDownAt - 50) { // else this press already closed it as an outside touch
+                    showPanel(!panelOpen())
+                }
+            }
+            true
+        }
+    }
+
+    // Stored as fractions of the free range, so it keeps its place across rotation.
+    fun placeIcon() {
+        val s = screen
+        iconLp.x = (s.left + ui.getFloat("iconX", 1f) * (s.width() - iconLp.width)).roundToInt()
+        iconLp.y = (s.top + ui.getFloat("iconY", 0.25f) * (s.height() - iconLp.height)).roundToInt()
+        if (icon.isAttachedToWindow) wm.updateViewLayout(icon, iconLp)
+    }
+
+    // ---- the panel ----
+
+    // The panel opens on the side of the square with more room.
+    private val panelLeftOfIcon get() = iconLp.x + iconLp.width / 2 > screen.centerX()
+
+    private fun buildPanel() {
+        // Debug builds: chrome://inspect over adb, for driving and profiling the panel on the tablet.
+        val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (debug) WebView.setWebContentsDebuggingEnabled(true)
+        web = makeWeb(::drag)
+        panel = FrameLayout(context).apply {
+            addView(web, FrameLayout.LayoutParams(-1, -1))
+            visibility = View.GONE
+            setOnTouchListener { _, e ->
+                if (e.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == "popup" && !floating && gesture == null) {
+                    outsideAt = SystemClock.uptimeMillis()
+                    showPanel(false)
+                }
+                false
+            }
+        }
+        panel.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
+            if (focused && panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0) {
+                val imm = context.getSystemService(InputMethodManager::class.java)
+                imm.restartInput(web)
+                @Suppress("DEPRECATION")
+                imm.showSoftInput(web, InputMethodManager.SHOW_FORCED)
+            } else if (!focused) {
+                dropFocus() // the user went back to CSP: it gets its keys back
+            }
+        }
+        panelLp = overlay(0, 0)
+        placePanel()
+        wm.addView(panel, panelLp)
+    }
+
+    fun rebuildWeb() {
+        pageReady = false
+        panel.removeView(web)
+        web.destroy()
+        web = makeWeb(::drag)
+        panel.addView(web, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    // Anchored next to the icon, on the canvas side, unless it was dragged off to float.
+    fun placePanel() {
+        val s = screen
+        val gap = (4 * dp).toInt()
+        val width = if (compact) ui.getInt("compactW", 200) else ui.getInt("panelW", 320)
+        panelLp.width = width.times(dp).toInt().coerceAtMost(s.width())
+        // Compact follows its contents' height; the full panel keeps the height it was given.
+        val height = if (compact && fitH > 0) fitH else ui.getInt("panelH", 640)
+        val fullH = ceil(height * dp).toInt().coerceAtMost(s.height()) // ceil: a px short shows a scrollbar
+        panelLp.height = if (minimized) (34 * dp).toInt() else fullH
+        if (floating) {
+            panelLp.x = ui.getInt("floatX", s.left).coerceIn(s.left, s.right - panelLp.width)
+            panelLp.y = ui.getInt("floatY", s.top).coerceIn(s.top, s.bottom - (34 * dp).toInt())
+        } else {
+            panelLp.x = if (panelLeftOfIcon) iconLp.x - gap - panelLp.width else iconLp.x + iconLp.width + gap
+            panelLp.x = panelLp.x.coerceIn(s.left, s.right - panelLp.width)
+            panelLp.y = iconLp.y.coerceIn(s.top, (s.bottom - panelLp.height).coerceAtLeast(s.top))
+        }
+        if (panel.isAttachedToWindow) wm.updateViewLayout(panel, panelLp)
+        keepIconClear()
+        sendLayout()
+    }
+
+    // The square keeps its place as a fraction of the screen, a floating panel in pixels, so after a rotation the
+    // square could land under the panel, out of reach. It moves just beside it (until the next rotation).
+    private fun keepIconClear() {
+        if (!floating) return
+        val p = Rect(panelLp.x, panelLp.y, panelLp.x + panelLp.width, panelLp.y + panelLp.height)
+        val square = Rect(iconLp.x, iconLp.y, iconLp.x + iconLp.width, iconLp.y + iconLp.height)
+        if (!Rect.intersects(p, square)) return
+        val s = screen
+        val gap = (4 * dp).toInt()
+        val fitsRight = p.right + gap + iconLp.width <= s.right
+        iconLp.x = if (fitsRight) p.right + gap else (p.left - gap - iconLp.width).coerceAtLeast(s.left)
+        if (icon.isAttachedToWindow) wm.updateViewLayout(icon, iconLp)
+    }
+
+    private fun sendLayout() {
+        // The page puts its resize grips on the side away from the square.
+        val dock = if (floating) {
+            "float"
+        } else if (panelLeftOfIcon) {
+            "right"
+        } else {
+            "left"
+        }
+        js("onLayout", JSONObject().put("dock", dock).put("display", mode).put("minimized", minimized).toString())
+    }
+
+    // ---- dragging and resizing ----
+
+    // Raw-coordinate window moves for the page's title-bar drag and edge resize. A dragged panel stays exactly where
+    // it is let go (it is kept on screen while it moves, so nothing jumps at the end); let go with the finger on the
+    // square, which lights up, and it docks beside the square again.
+    private fun drag(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touching = true
+                gesture = null
+                downX = e.rawX
+                downY = e.rawY
+                grabX = e.x
+                grabY = e.y
+                startLp = intArrayOf(panelLp.x, panelLp.y, panelLp.width, panelLp.height)
+            }
+
+            MotionEvent.ACTION_MOVE -> follow(e)
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                touching = false
+                if (gesture != null) {
+                    if (e.actionMasked == MotionEvent.ACTION_UP) follow(e) // the lift can land past the last move
+                    val lifted = e.actionMasked == MotionEvent.ACTION_UP
+                    if (gesture == "move" && floating && overIcon && lifted) floating = false
+                    lightIcon(false)
+                    gesture = null
+                    keepPlace()
+                    placePanel()
+                }
+            }
+        }
+    }
+
+    private fun keepPlace() {
+        val e = ui.edit().putBoolean("floating", floating).putInt("floatX", panelLp.x).putInt("floatY", panelLp.y)
+        e.putInt(if (compact) "compactW" else "panelW", (panelLp.width / dp).roundToInt())
+        if (!minimized && !compact) e.putInt("panelH", (panelLp.height / dp).roundToInt())
+        e.apply()
+    }
+
+    private fun follow(e: MotionEvent) {
+        val g = gesture ?: return
+        val dx = (e.rawX - downX).toInt()
+        val dy = (e.rawY - downY).toInt()
+        val (x0, y0, w0, h0) = startLp.toList()
+        val minW = (200 * dp).toInt()
+        val minH = (200 * dp).toInt()
+        if (g == "move") {
+            if (!floating && abs(dx) + abs(dy) < 12 * dp) return
+            floating = true
+            val s = screen
+            panelLp.x = (x0 + dx).coerceIn(s.left, s.right - panelLp.width)
+            panelLp.y = (y0 + dy).coerceIn(s.top, s.bottom - (34 * dp).toInt())
+            lightIcon(onIcon(x0 + grabX + dx, y0 + grabY + dy))
+        } else {
+            if ("left" in g) {
+                panelLp.width = (w0 - dx).coerceAtLeast(minW)
+                panelLp.x = x0 + w0 - panelLp.width
+            }
+            if ("right" in g) panelLp.width = (w0 + dx).coerceAtLeast(minW)
+            if ("bottom" in g && !compact) panelLp.height = (h0 + dy).coerceAtLeast(minH) // compact keeps fitH
+            if ("top" in g && !compact) { // the bottom stays put; the top may not leave the screen
+                val bottom = y0 + h0
+                panelLp.height = (h0 - dy).coerceIn(minH, (bottom - screen.top).coerceAtLeast(minH))
+                panelLp.y = bottom - panelLp.height
+            }
+        }
+        wm.updateViewLayout(panel, panelLp)
+    }
+
+    // The finger (in window coordinates) on the square, with a little room around it.
+    private fun onIcon(x: Float, y: Float): Boolean {
+        val m = 8 * dp
+        return x >= iconLp.x - m && x <= iconLp.x + iconLp.width + m && y >= iconLp.y - m &&
+            y <= iconLp.y + iconLp.height + m
+    }
+
+    private fun lightIcon(on: Boolean) {
+        if (on == overIcon) return
+        overIcon = on
+        val frame = (icon.background as LayerDrawable).getDrawable(0) as GradientDrawable
+        frame.setColor(if (on) ICON_LIT else ICON_FRAME)
+    }
+
+    // ---- the keyboard ----
+
+    private fun dropFocus() {
+        if (panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0) return
+        web.evaluateJavascript("document.activeElement && document.activeElement.blur()", null)
+        setFocusable(false)
+    }
+
+    fun setFocusable(on: Boolean) {
+        val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if ((panelLp.flags and f == 0) == on) return
+        panelLp.flags = if (on) panelLp.flags and f.inv() else panelLp.flags or f
+        panelLp.softInputMode = if (on) {
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        } else {
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+        }
+        wm.updateViewLayout(panel, panelLp)
+        if (on) web.requestFocus() // the keyboard follows in the window-focus listener
+    }
+
+    private companion object {
+        const val ICON_FRAME = 0xFF3D3D3D.toInt()
+        const val ICON_LIT = 0xFF75809A.toInt() // CSP's selected-item blue-grey: let go here to dock
+    }
+}

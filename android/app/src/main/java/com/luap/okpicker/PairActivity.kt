@@ -40,9 +40,11 @@ class PairActivity : DialogActivity() {
                     finish()
                 } else {
                     AlertDialog.Builder(this).setMessage("Pick a screenshot of CSP's QR instead?")
-                        .setPositiveButton("Pick") { _, _ -> startActivityForResult(Intent(MediaStore.ACTION_PICK_IMAGES), REQ_PICK) }
-                        .setNegativeButton("Cancel") { _, _ -> failed("the screen capture was not allowed, and no screenshot was picked") }
-                        .setOnCancelListener { failed("the screen capture was not allowed, and no screenshot was picked") }.show()
+                        .setPositiveButton("Pick") { _, _ ->
+                            startActivityForResult(Intent(MediaStore.ACTION_PICK_IMAGES), REQ_PICK)
+                        }
+                        .setNegativeButton("Cancel") { _, _ -> failed(NOTHING_PICKED) }
+                        .setOnCancelListener { failed(NOTHING_PICKED) }.show()
                 }
 
             REQ_PICK -> {
@@ -71,12 +73,16 @@ class PairActivity : DialogActivity() {
     /** the panel shows why, and Send report keeps it */
     private fun failed(why: String) {
         Toast.makeText(this, "Pairing failed: $why", Toast.LENGTH_LONG).show()
-        startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_PAIR_FAILED).putExtra(OverlayService.EXTRA_WHY, why))
+        startService(
+            Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_PAIR_FAILED)
+                .putExtra(OverlayService.EXTRA_WHY, why)
+        )
         finish()
     }
 
     private companion object {
         const val REQ_CAPTURE = 1
         const val REQ_PICK = 2
+        const val NOTHING_PICKED = "the screen capture was not allowed, and no screenshot was picked"
     }
 }

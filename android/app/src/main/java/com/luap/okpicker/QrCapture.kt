@@ -63,23 +63,36 @@ object QrCapture {
 
         fun why(): String = when {
             startError != null -> "the screen capture didn't start ($startError)"
+
             frames == 0 && stopped -> "Android stopped the screen capture before any picture arrived"
+
             frames == 0 -> "no picture came from the screen capture in ${timeoutMs / 1000} s"
+
             blank == frames -> "all $frames pictures of the screen were blank, so something is blocking screen capture"
+
             other != null -> "found a QR code, but not CSP's companion code (it reads \"${other!!.take(40)}\")"
-            unreadable > 0 -> "a QR code is on screen but couldn't be read ($unreadable of $frames pictures). Make CSP's whole QR visible"
-            else -> "no QR code in $frames pictures of the screen. Open Connect to smartphone in CSP so its QR shows, then tap Pair"
+
+            unreadable > 0 ->
+                "a QR code is on screen but couldn't be read ($unreadable of $frames pictures). " +
+                    "Make CSP's whole QR visible"
+
+            else ->
+                "no QR code in $frames pictures of the screen. " +
+                    "Open Connect to smartphone in CSP so its QR shows, then tap Pair"
         }
 
         fun finish(url: String?) { // always on the handler thread, so no locking
             if (finished) return
             finished = true
-            android.util.Log.i("OkPicker", "qr capture: $frames frames, $blank blank, $unreadable unreadable, ${if (url != null) "decoded" else "no QR"}")
+            val got = if (url != null) "decoded" else "no QR"
+            android.util.Log.i(TAG, "qr capture: $frames frames, $blank blank, $unreadable unreadable, $got")
             if (debug && url == null) {
                 last?.let { px -> // what the capture saw, for adb run-as cat cache/qr-last.png
                     runCatching {
                         val bm = Bitmap.createBitmap(px, 0, lastRow, lastRow, px.size / lastRow, Bitmap.Config.ARGB_8888)
-                        java.io.File(context.cacheDir, "qr-last.png").outputStream().use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        java.io.File(context.cacheDir, "qr-last.png").outputStream().use {
+                            bm.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
                     }
                 }
             }

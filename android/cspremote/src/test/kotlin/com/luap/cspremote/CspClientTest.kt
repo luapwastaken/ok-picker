@@ -63,7 +63,8 @@ class CspClientTest {
     }
 
     @Test fun qrDecode() {
-        val q = QrConfig.parse("https://companion.clip-studio.com/rc/en-us?s=458ba0757a0fe85a83a2527913ea47879b1a2862be4580a16f4366f94588a06b7813f44580")
+        val code = "458ba0757a0fe85a83a2527913ea47879b1a2862be4580a16f4366f94588a06b7813f44580"
+        val q = QrConfig.parse("https://companion.clip-studio.com/rc/en-us?s=$code")
         assertEquals(listOf("192.0.2.10"), q.ips)
         assertEquals(32035, q.port)
         assertEquals("G#1:2022.12", q.generation)
@@ -73,7 +74,10 @@ class CspClientTest {
     @Test fun frameRoundTrip() {
         val p = Packet(TYPE_COMMAND, "SetCurrentColor", 42, """{"RGBColorR":1}""")
         val back = Packet.read(ByteArrayInputStream(p.encode()))
-        assertEquals(listOf(TYPE_COMMAND, "SetCurrentColor", 42L, """{"RGBColorR":1}"""), listOf(back.type, back.command, back.serial, back.detail))
+        assertEquals(
+            listOf(TYPE_COMMAND, "SetCurrentColor", 42L, """{"RGBColorR":1}"""),
+            listOf(back.type, back.command, back.serial, back.detail)
+        )
         val empty = Packet.read(ByteArrayInputStream(Packet(TYPE_OK, "TellHeartbeat", 0, "").encode()))
         assertEquals("", empty.detail)
         // a binary tail after 0B is dropped

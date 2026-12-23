@@ -17,12 +17,17 @@ sealed class ConnectionState {
     object Connecting : ConnectionState()
     object Connected : ConnectionState()
 
-    /** CSP answered the login with an error. PasswordMismatch and VersionMismatch end the attempts; ServerUnready is retried. */
+    /**
+     * CSP answered the login with an error. PasswordMismatch and VersionMismatch end the attempts; ServerUnready is
+     * retried.
+     */
     data class Refused(val reason: String) : ConnectionState()
     data class Disconnected(val reason: String) : ConnectionState()
 }
 
-/** A colour from the colour circle. [hsv] false: x = L, y = S. [hsv] true: x = S, y = V. [h] is degrees, x and y are 0..1. */
+/**
+ * A colour from the colour circle. [hsv] false: x = L, y = S. [hsv] true: x = S, y = V. [h] is degrees, x and y are 0..1.
+ */
 data class Swatch(val hsv: Boolean, val h: Float, val x: Float, val y: Float)
 
 data class ColorState(
@@ -101,7 +106,10 @@ class CspClient(
         LockSupport.unpark(worker)
     }
 
-    /** The idle interval: about 250 ms while the panel is open, slower otherwise. While the colour moves it polls every 30 ms. */
+    /**
+     * The idle interval: about 250 ms while the panel is open, slower otherwise. While the colour moves it polls every
+     * 30 ms.
+     */
     fun setPollInterval(ms: Long) {
         poll = ms.coerceAtLeast(50)
         LockSupport.unpark(worker)
@@ -208,7 +216,8 @@ class CspClient(
                 wanted.getAndSet(null)?.let { c ->
                     io.request(
                         "SetCurrentColor",
-                        JSONObject().put("IsColorTransparent", false).put("RGBColorR", c[0]).put("RGBColorG", c[1]).put("RGBColorB", c[2]).toString()
+                        JSONObject().put("IsColorTransparent", false).put("RGBColorR", c[0]).put("RGBColorG", c[1])
+                            .put("RGBColorB", c[2]).toString()
                     )
                 }
             }

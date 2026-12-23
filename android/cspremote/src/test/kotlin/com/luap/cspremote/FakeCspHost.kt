@@ -10,7 +10,10 @@ import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A CSP stand-in behaving like CSP 5.1.4 (docs/PROTOCOL.md): one client at a time (the port closes while one is connected), never pushes state. */
+/**
+ * A CSP stand-in behaving like CSP 5.1.4 (docs/PROTOCOL.md): one client at a time (the port closes while one is
+ * connected), never pushes state.
+ */
 class FakeCspHost(val qrPassword: String = "qrpass12", val generation: String = "G#1:2022.12") : AutoCloseable {
     private val first = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
     val port = first.localPort
@@ -29,7 +32,7 @@ class FakeCspHost(val qrPassword: String = "qrpass12", val generation: String = 
 
     @Volatile var main = longArrayOf(0x80000000L, 0x40000000L, 0xFFFFFFFFL)
 
-        // H, L, S (or H, S, V)
+    // H, L, S (or H, S, V)
     @Volatile var sub = longArrayOf(0, 0, 0)
 
     /** Fail every login with this AuthErrorReason. */
@@ -128,7 +131,9 @@ class FakeCspHost(val qrPassword: String = "qrpass12", val generation: String = 
             val o = JSONObject().put("CurrentColorIndex", index).put("IsManipulating", manipulating).put("ColorSelectionModel", m)
                 .put("CanExecuteSetterCommand", canSet)
             for ((who, v) in listOf("Main" to main, "Sub" to sub)) {
-                o.put("${m}Color${who}H", v[0]).put("${m}Color${who}${if (hsv) "S" else "L"}", v[1]).put("${m}Color${who}${if (hsv) "V" else "S"}", v[2])
+                o.put("${m}Color${who}H", v[0])
+                o.put("${m}Color${who}${if (hsv) "S" else "L"}", v[1])
+                o.put("${m}Color${who}${if (hsv) "V" else "S"}", v[2])
             }
             TYPE_OK to o.toString()
         }
