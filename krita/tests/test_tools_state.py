@@ -52,7 +52,8 @@ class StateTests(unittest.TestCase):
             "[]",
             "3",
             "null",
-            '{"list": 4, "at": [], "steps": "x", "base": [1, null, 2], "owned": 3, "strengths": [1], "ramp": 7, "path": [9, "a"], "off": 1, "tones": []}',
+            '{"list": 4, "at": [], "steps": "x", "base": [1, null, 2], "owned": 3, "strengths": [1], "ramp": 7, '
+            '"path": [9, "a"], "off": 1, "tones": []}',
         ):
             s = ToolState(Store({("ok_picker", "tool_" + p): junk for p in toolstate._PARTS}))
             for part in (

@@ -171,7 +171,7 @@ row(
 )
 row("other ramps of the same value", lambda i: variations.ramp_alternatives({**r, "base": (0.62, 0.13, 30.0 + i)}), n=7)
 print("-- the object under Light: all of it, then a new light, then a new colour")
-from ok_picker import finish, lit  # noqa: E402
+from ok_picker import finish, lit, lit_shapes  # noqa: E402
 
 fin, steps = finish.finish_of("cloth"), [s.oklch for s in ramp.steps_of(r)]
 for shape, fold, sizes in (
@@ -183,8 +183,8 @@ for shape, fold, sizes in (
     for size in sizes:
 
         def shape_at(_i=0):
-            lit._KEPT.clear()
-            return space.finish(lit.surface_steps(shape, size, fold))
+            lit_shapes._KEPT.clear()
+            return space.finish(lit_shapes.surface_steps(shape, size, fold))
 
         row(f"{fold or shape}, {size} px: shape", shape_at, n=3)
         sf = shape_at()

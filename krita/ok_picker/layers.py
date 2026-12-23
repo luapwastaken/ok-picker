@@ -19,7 +19,8 @@ KRITA_MODE = {"multiply": "Multiply", "screen": "Screen", "add": "Addition", "ov
 OFF, CLOSE = 0.05, 0.03  # OKLab distance: past OFF a flat is visibly off its target, under CLOSE it reads as close
 STAR_WEIGHT = 3  # a flat that matters most counts this many times over
 
-# id, name, hex, material; shadow, light, rim: what it should land on, as OKLCH; star: matters most; background: gets the Cast shadow
+# id, name, hex, material; shadow, light, rim: what it should land on, as OKLCH; star: matters most;
+# background: gets the Cast shadow
 Flat = namedtuple("Flat", "id name hex material shadow light star background rim", defaults=(None,))
 Solved = namedtuple("Solved", "mode hex pct dist worst")  # dist: flat id -> distance, worst: (id, distance)
 Recipe = namedtuple("Recipe", "space shadow shadow2 clip cast light")
@@ -246,8 +247,9 @@ def _away(rgb8, target):
 
 
 def targets_of(ramp, steps):
-    """What a ramp's flat should land on, read off its own steps: (shadow, light, rim), the first darker, the first lighter and the lightest.
-    A side with no step takes it from the ramp as generated; where that has none either, the base stands in."""
+    """What a ramp's flat should land on, read off its own steps: (shadow, light, rim), the first darker, the first
+    lighter and the lightest. A side with no step takes it from the ramp as generated; where that has none either,
+    the base stands in."""
 
     def side(dark, last=False):
         for listed in (((s.step, s.oklch) for s in steps), generate_ramp(ramp)):

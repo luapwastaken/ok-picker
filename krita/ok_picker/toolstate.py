@@ -11,7 +11,7 @@ import math
 import re
 import time
 
-from . import finish, generate, layers, lit, palread, palwrite, parse, ramp, scene, variations
+from . import finish, generate, layers, lit_shapes, palread, palwrite, parse, ramp, scene, variations
 from .km import PIGMENTS
 from .mix import MID_MAX, MID_MIN, PATHS
 from .names import auto_name
@@ -158,8 +158,8 @@ def _clean_object(s):
     v = s.get("surface")
     own = {k: number(v.get(k), 0, 1, None) for k, _ in finish.SLIDERS} if isinstance(v, dict) else {}
     return {
-        "shape": _one_of(s.get("shape"), dict(lit.SHAPES), "sphere"),
-        "fold": _one_of(s.get("fold"), dict(lit.FOLDS), "curtain"),
+        "shape": _one_of(s.get("shape"), dict(lit_shapes.SHAPES), "sphere"),
+        "fold": _one_of(s.get("fold"), dict(lit_shapes.FOLDS), "curtain"),
         "banded": s.get("banded") is True,
         "surface": {
             **{k: x for k, x in own.items() if x is not None},

@@ -2,9 +2,22 @@
 line-length = 120
 target-version = "py38"
 # written by krita/tests/make_fixtures.mjs
-extend-exclude = ["krita/ok_picker/namelist.py", "krita/ok_picker/inklist.py"]
+extend-exclude = ["krita/ok_picker/colornames.py", "krita/ok_picker/namelist.py", "krita/ok_picker/inklist.py"]
 
 [lint]
 select = ["E", "F", "W", "B", "SIM", "C4", "C901"]
-# E501: the formatter breaks what it can. E731, E741: short maths names are the ones of the formulas
-ignore = ["E731", "E741"]
+# E731, E741: short names are the ones of the formulas. SIM105, SIM108, SIM300: the longer way often reads better.
+# B008: a default that keeps today's value for a menu line is meant
+ignore = ["E731", "E741", "SIM105", "SIM108", "SIM300", "B008"]
+
+[lint.per-file-ignores]
+# functions made in a loop there are called in the same round
+"krita/tests/**" = ["B023", "SIM113"]
+
+[lint.mccabe]
+# the ported maths is kept in the shape of its original
+max-complexity = 25
+
+[lint.pycodestyle]
+# comments and docstrings, which the formatter leaves alone
+max-line-length = 128

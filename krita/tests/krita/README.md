@@ -81,5 +81,7 @@ Qt's offscreen platform would be the obvious way to hide Krita, but it crashes K
 - `run.ps1`: the entry point: guards, scratch profile, launch, summary.
 - `hidden.ps1`: starts a command on the private desktop inside the Job Object.
 - `realprofile.ps1`: the before/after snapshot of your real Krita profile.
-- `okpicker_harness/`, `okpicker_harness.desktop`: the test plugin (`oracle.py` is its independent colour maths).
+- `okpicker_harness/`, `okpicker_harness.desktop`: the test plugin. `__init__.py` runs the checks in order, `check_*.py` are the
+  checks by subject, `drive.py` sends the events, `krita_side.py` reads Krita, `report.py` keeps the results, `live.py` what
+  changes during a run, and `oracle.py` is its independent colour maths.
 - `make-samples.mjs`: writes the sample `.kpl` palettes and their expected contents.

@@ -4,7 +4,7 @@
 import math
 from collections import namedtuple
 
-from .parse import delta_e
+from .delta_e import delta_e
 from .space import random, wrap
 from .value import hold_value, value_of
 

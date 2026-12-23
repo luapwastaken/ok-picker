@@ -10,7 +10,7 @@ import struct
 import zipfile
 import zlib
 
-from .parse import to_oklch
+from .css_colour import to_oklch
 
 
 def read(ext, data, fallback):

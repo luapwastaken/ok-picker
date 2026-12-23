@@ -2,8 +2,6 @@
 field and the swatches. They only draw and report the pointer; what a move means is the session's. UI colours come from
 the widget's palette; the colours of the art itself are the picker's own pixels."""
 
-import math
-
 from . import arith, layout
 from .areas import hue_bar
 from .jsnum import js_str
@@ -26,7 +24,6 @@ from .qt import (
     QSize,
     QSizePolicy,
     QTimer,
-    QToolTip,
     QWidget,
     Qt,
     event_pos,

@@ -3,7 +3,7 @@ flats. The numbers are in zones.py, lit.py and still.py; here they become images
 
 import array
 
-from . import layers, lit, still, zones
+from . import layers, lit, lit_shapes, still, zones
 from .models import hex_to_oklch
 from .okcolor import js_round
 from .qt import (
@@ -139,7 +139,7 @@ class ObjectPicture(Picture):
         shape, fold, banded, fin, azimuth, elevation, steps, material, light = want
         key = (shape, fold, fin, azimuth, elevation)
         if self.lights.get(size, (None,))[0] != key:
-            surface = yield from lit.surface_steps(shape, size, fold)
+            surface = yield from lit_shapes.surface_steps(shape, size, fold)
             self.lights[size] = (key, (yield from lit.light_steps(surface, fin, azimuth, elevation)))
         return (yield from lit.paint_steps(self.lights[size][1], steps, material, light, fin, banded)), size
 

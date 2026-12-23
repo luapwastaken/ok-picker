@@ -8,7 +8,7 @@ from collections import namedtuple
 from . import fast
 from .checks import VISIONS, closest_steps, simulate, value_collisions
 from .okcolor import in_srgb_oklch
-from .parse import delta_e
+from .delta_e import delta_e
 from .value import hold_value, value_of
 
 SLACK = 0.005  # a value fix goes this far past the least difference

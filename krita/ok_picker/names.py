@@ -4,7 +4,7 @@ import functools
 
 from .models import hex_to_oklch
 from .namelist import NAMES
-from .parse import ciede2000, lab65
+from .delta_e import ciede2000, lab65
 
 
 @functools.lru_cache(maxsize=1)

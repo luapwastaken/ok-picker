@@ -156,7 +156,8 @@ def kpl(name, swatches):
             yield f"{pad}</ColorSetEntry>"
 
     lines = [
-        f'<ColorSet version="2.0" name="{_attr(name.strip() or "Palette")}" comment="" columns="{columns}" rows="{math.ceil(len(loose) / _ROW)}">',
+        f'<ColorSet version="2.0" name="{_attr(name.strip() or "Palette")}" comment="" columns="{columns}" '
+        f'rows="{math.ceil(len(loose) / _ROW)}">',
         *entries(loose, _ROW, " "),
     ]
     taken = set()

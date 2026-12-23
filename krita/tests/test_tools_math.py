@@ -25,7 +25,6 @@ from ok_picker import (
     variations,
     zones,
 )
-from ok_picker.space import hex_of
 
 T = json.loads((fx.HERE / "fixtures_tools.json").read_text(encoding="utf-8"))
 TOL = 1e-6

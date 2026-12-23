@@ -6,7 +6,7 @@ import functools
 from .inklist import RISO
 from .models import hex_to_oklch
 from .okcolor import clamp01, display_rgb, linear_to_srgb, srgb_to_linear, to_oklch
-from .parse import ciede2000, lab65
+from .delta_e import ciede2000, lab65
 from .value import value_of
 
 VISIONS = (

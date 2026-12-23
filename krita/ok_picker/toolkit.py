@@ -460,8 +460,8 @@ class Chips(QWidget):
 
 class Flow(QLayout):
     """Widgets one after another, on to the next line where they don't fit. With `cell` they fill even columns at least that
-    wide; with `push` the last one keeps to the right; with `fill` the lines are as even as they can be, and those that can grow take
-    them to the edge."""
+    wide; with `push` the last one keeps to the right; with `fill` the lines are as even as they can be, and those that can
+    grow take them to the edge."""
 
     def __init__(self, parent=None, cell=0, push=False, fill=False, gap=GAP):
         super().__init__(parent)

@@ -6,7 +6,7 @@ Each number is the shortest that reads back as the same hex, so a copy pasted an
 
 from . import okcolor
 from .jsnum import num
-from .parse import parse_css
+from .css_colour import parse_css
 
 COPY_FORMATS = (
     ("hex", "Hex"),
@@ -35,7 +35,8 @@ def _shortest(o, make, start=0):
         back = parse_css(text)
         if back and okcolor.to_hex(back) == hex6 and (not was_in or okcolor.in_srgb_oklch(back, 1e-4)):
             return text
-    # nothing reads back as this hex (a colour past what the format holds, P3 clips it): 5 places is as exact as the format can be
+    # nothing reads back as this hex (a colour past what the format holds, P3 clips it): 5 places is as exact as the format
+    # can be
     return make(5)
 
 

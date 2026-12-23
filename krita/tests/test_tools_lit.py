@@ -4,8 +4,7 @@ import base64
 import unittest
 import zlib
 
-import fx
-from ok_picker import finish, layers, lit, ramp, still
+from ok_picker import finish, layers, lit, lit_shapes, ramp, still
 from ok_picker.space import finish as run
 from test_tools_math import T, Same, ramp_of
 
@@ -24,7 +23,7 @@ class Lit(Same):
         for shape, fold, size, spec, surface, banded, az, el, packed in T["lit"]:
             r = ramp_of(spec)
             fin = finish.finish_of(r["material"], surface)
-            sf = run(lit.surface_steps(shape, size, fold))
+            sf = run(lit_shapes.surface_steps(shape, size, fold))
             got = run(
                 lit.paint_steps(
                     run(lit.light_steps(sf, fin, az, el)),

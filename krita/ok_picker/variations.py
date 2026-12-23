@@ -7,7 +7,7 @@ from collections import namedtuple
 
 from .generate import STYLES, generate
 from .okcolor import fit_chroma, js_round
-from .parse import delta_e
+from .delta_e import delta_e
 from .ramp import generate_ramp
 from .scene import LIGHTS, SETS, SUBJECT, SUBJECTS
 from .space import clamp, hex_of, random, shuffled, wrap

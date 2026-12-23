@@ -6,7 +6,7 @@ import math
 from collections import namedtuple
 
 from .km import colour_of, colour_of_ks, mix_curves, paint_of
-from .parse import delta_e
+from .delta_e import delta_e
 from .space import finish, to_oklab
 
 Recipe = namedtuple("Recipe", "parts result delta_e")  # parts: (pigment, whole parts), most first
