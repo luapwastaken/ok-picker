@@ -3,16 +3,43 @@
   "eslint(id-length)": 15,
   "typescript(restrict-template-expressions)": 2
  },
+ "krita/tests/fixtures/load.mjs": {
+  "eslint(id-length)": 1
+ },
+ "krita/tests/fixtures/picker-colour.mjs": {
+  "eslint(id-length)": 33,
+  "eslint(prefer-const)": 1
+ },
+ "krita/tests/fixtures/picker-common.mjs": {
+  "eslint(id-length)": 5
+ },
+ "krita/tests/fixtures/picker-planes.mjs": {
+  "eslint(id-length)": 34
+ },
+ "krita/tests/fixtures/picker-text.mjs": {
+  "eslint(id-length)": 17,
+  "eslint(prefer-template)": 3
+ },
+ "krita/tests/fixtures/tool-colour.mjs": {
+  "eslint(id-length)": 16,
+  "eslint(no-unused-vars)": 1
+ },
+ "krita/tests/fixtures/tool-common.mjs": {
+  "eslint(id-length)": 6
+ },
+ "krita/tests/fixtures/tool-palette.mjs": {
+  "eslint(id-length)": 21
+ },
+ "krita/tests/fixtures/tool-scene.mjs": {
+  "eslint(id-length)": 9,
+  "unicorn(no-useless-spread)": 1
+ },
  "krita/tests/krita/make-samples.mjs": {
   "eslint(id-length)": 4,
   "eslint(prefer-template)": 1
  },
  "krita/tests/make_fixtures.mjs": {
-  "eslint(id-length)": 134,
-  "eslint(no-unused-vars)": 1,
-  "eslint(prefer-const)": 1,
-  "eslint(prefer-template)": 6,
-  "unicorn(no-useless-spread)": 1
+  "eslint(prefer-template)": 2
  },
  "panel/build.mjs": {
   "eslint(id-length)": 5,
