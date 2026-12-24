@@ -23,8 +23,8 @@ const plugin = {
       const to = standin(norm(path.relative(SRC, path.join(a.resolveDir, a.path))));
       return to ? { path: to } : undefined;
     });
-    // Web views before 111 have neither oklch() nor `in srgb` in a gradient: there, hex and the plain gradient
-    const older = (filter, swaps) =>
+    /** a Design Tools file with a few words changed, and `more` at its end */
+    const swap = (filter, swaps, more) =>
       b.onLoad({ filter }, (a) => {
         let code = readFileSync(a.path, 'utf8');
         for (const [was, now] of swaps) {
@@ -32,11 +32,14 @@ const plugin = {
           code = code.replace(was, now);
         }
         return {
-          contents: `${code}\nfunction NEW_CSS() { return CSS.supports('color', 'oklch(0 0 0)'); }\n`,
+          contents: `${code}\n${more}\n`,
           loader: path.extname(a.path).slice(1),
           resolveDir: path.dirname(a.path),
         };
       });
+    // Web views before 111 have neither oklch() nor `in srgb` in a gradient: there, hex and the plain gradient
+    const older = (filter, swaps) =>
+      swap(filter, swaps, `function NEW_CSS() { return CSS.supports('color', 'oklch(0 0 0)'); }`);
     older(/shared[\\/]color[\\/]index\.ts$/, [[/^  return `oklch\(/m, '  if (!NEW_CSS()) return toHex(o);\n$&']]);
     older(/PickerWheel\.tsx$/, [[/conic-gradient\(in srgb, /g, "conic-gradient(${NEW_CSS() ? 'in srgb, ' : ''}"]]);
     older(/pickerModels\.ts$/, [
@@ -47,11 +50,13 @@ const plugin = {
       [/`round\((calc\(.*?\)), 1px\)`/, "(CSS.supports('left', 'round(1px, 1px)') ? `round($1, 1px)` : `$1`)"],
     ]);
     // CopyAs keeps its format in a module variable: its setter is exported here so the panel's menu can set it too
-    b.onLoad({ filter: /CopyAs\.tsx$/ }, (a) => ({
-      contents: readFileSync(a.path, 'utf8') + '\nexport { remember as setCopyFormat };\n',
-      loader: 'tsx',
-      resolveDir: path.dirname(a.path),
-    }));
+    swap(/CopyAs\.tsx$/, [], 'export { remember as setCopyFormat };');
+    // the message about a text that is no colour goes after the click that ends the typing, not under it
+    swap(
+      /HexField\.tsx$/,
+      [[/tryCommit\(\) \|\| revert\(\)/, 'tryCommit() || afterPress(revert)']],
+      `import { afterPress } from '${norm(path.join(here, 'src/keyboard.ts'))}';`,
+    );
   },
 };
 

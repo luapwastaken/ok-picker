@@ -94,7 +94,8 @@ button {
 .body {
   flex: 1 1 0;
   min-height: 0;
-  overflow-y: auto;
+  /* sideways nothing is out of reach: a marker at the end of its track may reach past the edge */
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding: 8px 10px 10px;
 }
@@ -374,6 +375,12 @@ button {
 }
 .copynarrow {
   display: none;
+}
+/* four number fields in a row leave no room for a "100" and its unit */
+@container parts (max-width: 319px) {
+  .parts div[data-n='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 /* a narrow panel: the number fields wrap under the model menu, and copy is one button (≡ → Copy as picks the format) */
 @container parts (max-width: 259px) {
