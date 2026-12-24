@@ -1,6 +1,6 @@
 // Layers: one shadow and one light layer that bring every flat of a drawing close to its own ramp, as blend mode,
 // colour and opacity to type into Clip Studio.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CopyIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
 import { cssColor, hexToOklch, toHex } from 'dt:shared/color/index.ts';
 import { composite8, hexRgb, MODE_NAME, rgbHex, shadeFlat, shadowStack } from 'dt:shared/palette/recipe.ts';
@@ -25,6 +25,7 @@ import { current, usePalettes } from '../model/palettes.ts';
 import { useRamp } from '../model/ramp.ts';
 import type { PartProps } from '../parts/types.ts';
 import { Bar, Btn, Note, openMenu, Problem, Switch } from './kit.tsx';
+import { usePicture } from './picture.ts';
 
 const set = layerStore.set;
 const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -209,14 +210,12 @@ function Opacity({ name, value, onChange }: { name: string; value: number; onCha
 
 /** a box, a ball and a can on a table in the flats' colours */
 function Still({ show, flats, got, rows }: { show: Show; flats: FlatIn[]; got: Solved | null; rows: Row[] }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const key = JSON.stringify([show, flats, got?.recipe, got?.space, rows]);
-  useEffect(() => {
-    paintStill(ref.current!.getContext('2d', { willReadFrequently: true })!, show, flats, got, rows);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const canvas = usePicture(JSON.stringify([show, flats, got?.recipe, got?.space, rows]), (ctx) =>
+    paintStill(ctx, show, flats, got, rows),
+  );
   return (
     <canvas
-      ref={ref}
+      ref={canvas}
       className="ball still"
       width={SIZE}
       height={(SIZE * 3) / 4}

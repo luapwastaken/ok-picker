@@ -1,5 +1,5 @@
 // Light's object: the ramp on a sphere, a cube or cloth, in its material's finish, as Design Tools lights it.
-import { useEffect, useRef, type PointerEvent } from 'react';
+import type { PointerEvent } from 'react';
 import type { Oklch } from 'dt:shared/color/index.ts';
 import type { SurfaceSpec } from 'dt:shared/types.ts';
 import { FOLDS, type Fold } from 'dt:renderer/tools/illustration/cloth.ts';
@@ -9,6 +9,7 @@ import { makeStore } from '../model/store.ts';
 import { rampStore, stepsOf, type RampDef } from '../model/ramp.ts';
 import type { PartProps } from '../parts/types.ts';
 import { Bar, Btn, fromRgb, Pick, Slide, Switch, useOpen } from './kit.tsx';
+import { usePicture } from './picture.ts';
 
 type Saved = { shape: Shape; fold: Fold; banded: boolean; surface: SurfaceSpec };
 const store = makeStore<Saved>('cspPicker.object', { shape: 'sphere', fold: 'curtain', banded: false, surface: {} });
@@ -31,11 +32,8 @@ export function ObjectView({
   elevation: number;
 }) {
   const s = store.use();
-  const canvas = useRef<HTMLCanvasElement>(null);
   const [open, toggle] = useOpen<'surface'>();
-  const key = JSON.stringify([r, s, azimuth, elevation]);
-  useEffect(() => {
-    const ctx = canvas.current!.getContext('2d', { willReadFrequently: true })!;
+  const canvas = usePicture(JSON.stringify([r, s, azimuth, elevation]), (ctx) => {
     const img = ctx.createImageData(SIZE, SIZE);
     shade(
       surface(s.shape, SIZE, s.fold),
@@ -51,7 +49,7 @@ export function ObjectView({
       img.data,
     );
     ctx.putImageData(img, 0, 0);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
     const b = e.currentTarget.getBoundingClientRect();

@@ -222,6 +222,16 @@
   .slide > div {
     gap: 4px;
   }
+  .hrow > .hlbl {
+    grid-column: 1 / -1;
+    margin-bottom: -3px;
+  }
+  .tool .hrow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tool .recipes {
+    min-height: 218px;
+  }
 }
 @container parts (max-width: 219px) {
   [data-platform='android'] .tabs {
@@ -440,6 +450,16 @@
   gap: 8px;
   font-size: var(--fs-meta);
 }
+/* as high as four mixes from the start: the paints under them stay where they are when the mixes change */
+.recipes {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 146px;
+}
+.recipes .recipe {
+  min-height: 32px;
+}
 .recipe small,
 .lname small,
 .pair2 small,
@@ -579,6 +599,12 @@
 }
 .lname b {
   font-weight: 400;
+}
+.lname b,
+.lname small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .lpct {
   padding-right: 8px;

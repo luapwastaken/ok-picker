@@ -7,17 +7,18 @@ import { useHistory } from './history.ts';
 import type { PartProps } from './types.ts';
 import './swatches.css';
 
+const SHOWN = 12;
 const GREY = 0.004; // below this chroma a colour is a grey: tints keep it grey
 
 export function RecentPart(p: PartProps) {
-  const hist = useHistory().slice(0, 12); // already distinct, newest first
-  if (!hist.length) return null;
+  const hist = useHistory().slice(0, SHOWN); // already distinct, newest first
   return (
     <div className="pswatch">
       {p.layout === 'full' && <PartHead>Recent</PartHead>}
       <Chips
         label="Recent colours"
         chips={hist.map((h) => ({ oklch: hexToOklch(h) }))}
+        room={SHOWN}
         current={p.value}
         onPick={p.set}
       />

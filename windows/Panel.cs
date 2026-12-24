@@ -196,7 +196,6 @@ namespace OkPicker
 
         void SendColor(CspColor c)
         {
-            Page("onSubColor", new { r = c.SubR, g = c.SubG, b = c.SubB });
             Page("onCspColor", new
             {
                 r = c.R,
@@ -206,6 +205,8 @@ namespace OkPicker
                 transparent = c.Transparent,
                 canSet = c.CanSet
             });
+            // last: with it the page knows both
+            Page("onSubColor", new { r = c.SubR, g = c.SubG, b = c.SubB });
         }
 
         // ── the page ──

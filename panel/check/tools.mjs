@@ -47,6 +47,7 @@ const drag = async (page, from, to, button = 'left') => {
   await page.mouse.up({ button });
   await wait(100);
 };
+const topOf = (page, sel) => page.$eval(sel, (el) => Math.round(el.getBoundingClientRect().top));
 const menuRows = (page) => page.$$eval('.pmenu [data-index]', (rows) => rows.length);
 const wanted = (part) => !process.argv[2] || process.argv[2] === part;
 const done = async (page, what) => {
@@ -95,6 +96,20 @@ if (wanted('tabs')) {
     await done(page, 'migration');
   }
   ok('eight tabs in every layout; a 1.x layout, its ramp and its kept rows carry over');
+  for (const layout of ['', 'compact=1']) {
+    const page = await open(browser, base, { q: layout });
+    const start = await topOf(page, '.tabs');
+    for (const colour of [
+      [40, 90, 160],
+      [90, 140, 60],
+    ]) {
+      await csp(page, ...colour);
+      await wait(900); // Recent takes a colour in once it has rested
+      assert.equal(await topOf(page, '.tabs'), start, `the tools stay put while Recent fills up: ${layout}`);
+    }
+    await done(page, `Recent ${layout}`);
+  }
+  ok('the tools stay where they are while Recent fills up');
 }
 
 // ── Ramp ──
@@ -297,7 +312,6 @@ if (wanted('mix')) {
     assert.equal(paint[0], lab[0]);
     assert.equal(paint.at(-1), lab.at(-1));
     assert.notEqual(paint[2], lab[2], 'paint mixes its own way');
-    await wait(1000); // Recent colours takes its first one in, which moves everything under it
     const bar = await placeIn(page, '.gbar');
     await page.mouse.move(...bar(0.2, 0.5));
     await page.mouse.down();
@@ -324,7 +338,22 @@ if (wanted('mix')) {
     await wait(3500);
     assert.ok((await page.$$('.recipe')).length >= 1, 'paint recipes for the colour');
     assert.match(await text(page, '.recipe'), /\d+ [A-Z].*ΔE/);
+    const tubes = await topOf(page, '.tubes');
+    while (await page.$('.tubes [aria-pressed=true]'))
+      await page.$eval('.tubes [aria-pressed=true]', (el) => el.click());
+    await wait(500);
+    assert.equal((await page.$$('.recipe')).length, 0, 'no paints, no recipes');
+    assert.equal(await topOf(page, '.tubes'), tubes, 'the paints stay under the pointer when the recipes change');
     await done(page, 'mix');
+  }
+  {
+    const page = await open(browser, base, {});
+    await page.click('.phex input');
+    await page.keyboard.type('2040ff');
+    await page.keyboard.press('Enter');
+    await press(page, 'Mix');
+    assert.equal((await chips(page, 'Gradient'))[0], '#2040ff', 'it starts at the colour on the wheel');
+    await done(page, 'mix from a colour the program has not reported yet');
   }
   ok('Mix: screen and paint gradients, live bar, paint recipes');
 }
@@ -340,7 +369,14 @@ if (wanted('harmony')) {
     assert.deepEqual(await chips(page, 'Triad'), triad, 'the harmony stays on its base');
     await done(page, 'harmony');
   }
-  ok('Harmony: picks, and stays on its base');
+  {
+    const page = await open(browser, base, { width: 180 });
+    await press(page, 'Harmony');
+    const widths = await page.$$eval('.hrow .chip', (all) => all.map((chip) => chip.getBoundingClientRect().width));
+    assert.ok(Math.min(...widths) >= 24, `a swatch is wide enough to hit in a narrow panel: ${Math.min(...widths)}`);
+    await done(page, 'harmony, narrow');
+  }
+  ok('Harmony: picks, stays on its base, wide enough to hit');
 }
 
 // ── Light ──
@@ -368,6 +404,24 @@ if (wanted('light')) {
     assert.notEqual(await zone(3), core, 'more fill lifts the core shadow');
     await press(page, 'Reset strengths');
     assert.equal(await zone(3), core);
+    // Cloth takes a while to light: the button must not wait for it
+    await press(page, 'Object');
+    const shown = await page.evaluate(async () => {
+      let drawn = false;
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      CanvasRenderingContext2D.prototype.putImageData = function (...image) {
+        drawn = true;
+        put.apply(this, image);
+      };
+      const cloth = [...document.querySelectorAll('.tool button')].find((button) => button.textContent === 'Cloth');
+      cloth.click();
+      await new Promise(requestAnimationFrame);
+      const first = { chosen: cloth.ariaChecked, drawn };
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return { first, drawn };
+    });
+    assert.deepEqual(shown.first, { chosen: 'true', drawn: false }, 'the button shows the press before the picture');
+    assert.ok(shown.drawn, 'and the picture follows');
     await done(page, 'light');
   }
   ok('Light: seven zones, the ball, strengths');

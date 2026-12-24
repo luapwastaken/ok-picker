@@ -36,11 +36,12 @@ type Props = {
   onMenu?: (i: number, el: HTMLElement) => void;
   label: string;
   /** already split into rows */ plain?: boolean;
+  /** keeps the place of this many free from the start: what is under the row stays put while it fills up */ room?: number;
 };
 
-export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
+export function Chips({ chips, current, onPick, onMenu, label, plain, room = chips.length }: Props) {
   const now = current ? toHex(current) : '';
-  const { ref, cols } = useCols(chips.length);
+  const { ref, cols } = useCols(room);
   const held = useRef(0);
   const long = useRef(false);
   /** always a menu that opens: after a long press the browser asks for it a second time, which would close it again */
@@ -95,6 +96,9 @@ export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
           />
         );
       })}
+      {Array.from({ length: room - chips.length }, (_, i) => (
+        <i key={i} className="free" />
+      ))}
     </div>
   );
 }

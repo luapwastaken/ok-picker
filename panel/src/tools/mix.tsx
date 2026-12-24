@@ -35,12 +35,12 @@ export function MixTool(p: PartProps) {
   const s = store.use();
   const [pos, setPos] = useState<number | null>(null);
   const [open, toggle] = useOpen<'paints'>();
-  // pin the ends on first use. Main is black until CSP reports; the sub colour arriving means it has
+  // pin the ends on first use. The colour is black until CSP reports; the sub colour arriving means it has
   useEffect(() => {
     const cur = store.get();
-    if (p.sub && !(cur.a && cur.b)) store.set({ a: cur.a ?? fromRgb(p.main), b: cur.b ?? fromRgb(p.sub) });
-  }, [p.main, p.sub]);
-  const a = s.a ?? fromRgb(p.main),
+    if (p.sub && !(cur.a && cur.b)) store.set({ a: cur.a ?? p.value, b: cur.b ?? fromRgb(p.sub) });
+  }, [p.sub]); // eslint-disable-line react-hooks/exhaustive-deps
+  const a = s.a ?? p.value,
     b = s.b ?? (p.sub ? fromRgb(p.sub) : WHITE);
   const key = `${toHex(a)}${toHex(b)}`;
   const mix = useMemo(() => mixer(a, b, s.path, s.mid), [key, s.path, s.mid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -185,21 +185,23 @@ function Paints({ p }: { p: PartProps }) {
         ]}
         onChange={(v) => paints.set({ most: Number(v) as 1 | 2 | 3 })}
       />
-      {list?.map((r, i) => (
-        <div className="recipe" key={i}>
-          <button
-            type="button"
-            className="chip"
-            aria-label={`Mix ${i + 1}, ${toHex(r.result)}`}
-            title={toHex(r.result)}
-            style={{ background: cssColor(r.result) }}
-            onClick={() => p.set(r.result)}
-          />
-          <span>{r.parts.map((x) => `${x.parts} ${x.pigment.name}`).join(' + ')}</span>
-          <small>ΔE {r.deltaE.toFixed(1)}</small>
-        </div>
-      ))}
-      {list && !list.length && <Note>No paints chosen</Note>}
+      <div className="recipes">
+        {list?.map((r, i) => (
+          <div className="recipe" key={i}>
+            <button
+              type="button"
+              className="chip"
+              aria-label={`Mix ${i + 1}, ${toHex(r.result)}`}
+              title={toHex(r.result)}
+              style={{ background: cssColor(r.result) }}
+              onClick={() => p.set(r.result)}
+            />
+            <span>{r.parts.map((x) => `${x.parts} ${x.pigment.name}`).join(' + ')}</span>
+            <small>ΔE {r.deltaE.toFixed(1)}</small>
+          </div>
+        ))}
+        {list && !list.length && <Note>No paints chosen</Note>}
+      </div>
       <div className="tubes" role="group" aria-label="Your paints">
         {PIGMENTS.map((x) => (
           <button
