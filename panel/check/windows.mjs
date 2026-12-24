@@ -38,6 +38,13 @@ const click = async (words) => {
   await wait(80);
 };
 
+// 0. on the very first start nothing moves away from under the pointer once a colour has settled
+const toolsTop = () => page.$eval('.toolbox', (box) => box.offsetTop);
+const early = await toolsTop();
+await wait(1000);
+assert.equal(await toolsTop(), early, 'the first recent colour pushes the tools down');
+ok('the tools stay where they are when the first colour settles');
+
 // 1. the host is told when a press starts and ends, and leaves the focus alone in between
 await click('Material');
 assert.deepEqual(await calls('press'), [true, false], 'a press is reported, start and end');

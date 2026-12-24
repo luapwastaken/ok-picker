@@ -11,16 +11,12 @@ const GREY = 0.004; // below this chroma a colour is a grey: tints keep it grey
 
 export function RecentPart(p: PartProps) {
   const hist = useHistory().slice(0, 12); // already distinct, newest first
-  if (!hist.length) return null;
+  // the first colour ever counts at once: a row that came in with it would push the tools away under the pointer
+  const colours = hist.length ? hist.map(hexToOklch) : [p.value];
   return (
     <div className="pswatch">
       {p.layout === 'full' && <PartHead>Recent</PartHead>}
-      <Chips
-        label="Recent colours"
-        chips={hist.map((h) => ({ oklch: hexToOklch(h) }))}
-        current={p.value}
-        onPick={p.set}
-      />
+      <Chips label="Recent colours" chips={colours.map((oklch) => ({ oklch }))} current={p.value} onPick={p.set} />
     </div>
   );
 }
