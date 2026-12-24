@@ -674,6 +674,14 @@ if (wanted('toasts')) {
   await undo();
   assert.equal(await rowCount(), 2, 'the one before is still to be had');
   await remove();
+  await remove();
+  await undo();
+  await page.click('[aria-label="Match value"]');
+  await wait(300);
+  assert.deepEqual(await toasts(), [], 'going on with something else after an Undo, the offer before it is gone');
+  await page.keyboard.press('Escape');
+  await wait(200);
+  await remove();
   await csp(page, 90, 200, 10);
   await press(page, 'Add colour');
   await wait(150);

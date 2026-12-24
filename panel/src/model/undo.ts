@@ -20,12 +20,22 @@ watchPalettes(() => {
   if (!ours) offers.forEach((id) => toast.dismiss(id));
 });
 
+/** After an Undo the offer before it shows again, for the next Undo. A press on anything else says that none is wanted. */
+function pressedOn(event: PointerEvent) {
+  if ((event.target as Element).closest('.toasts')) return;
+  removeEventListener('pointerdown', pressedOn, true);
+  offers.forEach((id) => toast.dismiss(id));
+}
+
 export function undoable(message: string, change: () => void) {
   const was = snapshot();
   quietly(change);
   const id = toast.show({
     message,
-    undo: () => quietly(() => restore(was)),
+    undo: () => {
+      quietly(() => restore(was));
+      addEventListener('pointerdown', pressedOn, true);
+    },
     onClose: () => offers.delete(id),
   });
   offers.add(id);
