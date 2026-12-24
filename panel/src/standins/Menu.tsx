@@ -69,6 +69,18 @@ function Popup({ open }: { open: OpenMenu }) {
   const keyHandler = useRef(onKey);
   keyHandler.current = onKey;
 
+  // below what opened it, above where there is no room, and always whole inside the window
+  const place = () => {
+    const el = box.current!;
+    const { anchor } = open;
+    const below = anchor.bottom + EDGE;
+    const above = anchor.top - EDGE - el.offsetHeight;
+    const fits = below + el.offsetHeight <= innerHeight - EDGE;
+    const inside = (at: number, size: number, room: number) => Math.max(EDGE, Math.min(at, room - EDGE - size));
+    el.style.left = `${inside(anchor.left, el.offsetWidth, innerWidth)}px`;
+    el.style.top = `${inside(fits || above < EDGE ? below : above, el.offsetHeight, innerHeight)}px`;
+  };
+
   useEffect(() => {
     const outside = (event: Event) => {
       const target = event.target as Node;
@@ -81,34 +93,25 @@ function Popup({ open }: { open: OpenMenu }) {
       if (!button || Math.abs(button.top - open.anchor.top) > button.height) outside(event);
     };
     const listen = (event: KeyboardEvent) => keyHandler.current(event);
-    const close = () => menu.close();
     // the window is active for a moment on every press: only one that stays inactive was left
     const left = () => setTimeout(() => !document.hasFocus() && menuStore.get() === open && menu.close(), 200);
     addEventListener('keydown', listen, true);
     addEventListener('pointerdown', outside, true);
     addEventListener('scroll', scrolled, true);
     addEventListener('blur', left);
-    addEventListener('resize', close);
+    addEventListener('resize', place); // Compact follows its contents: a row that comes in resizes the window
     return () => {
       removeEventListener('keydown', listen, true);
       removeEventListener('pointerdown', outside, true);
       removeEventListener('scroll', scrolled, true);
       removeEventListener('blur', left);
-      removeEventListener('resize', close);
+      removeEventListener('resize', place);
     };
   }, []);
 
-  // below what opened it, above where there is no room, and always whole inside the window
   useLayoutEffect(() => {
-    const el = box.current!;
-    const { anchor } = open;
-    const below = anchor.bottom + EDGE;
-    const above = anchor.top - EDGE - el.offsetHeight;
-    const fits = below + el.offsetHeight <= innerHeight - EDGE;
-    const inside = (at: number, size: number, room: number) => Math.max(EDGE, Math.min(at, room - EDGE - size));
-    el.style.left = `${inside(anchor.left, el.offsetWidth, innerWidth)}px`;
-    el.style.top = `${inside(fits || above < EDGE ? below : above, el.offsetHeight, innerHeight)}px`;
-    el.focus({ preventScroll: true });
+    place();
+    box.current!.focus({ preventScroll: true });
   }, [levels.length]);
   useLayoutEffect(() => {
     if (byKeys.current) box.current!.querySelector(`[data-index="${level.hot}"]`)?.scrollIntoView({ block: 'nearest' });

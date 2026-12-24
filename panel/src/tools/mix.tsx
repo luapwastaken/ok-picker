@@ -8,7 +8,7 @@ import { MID_MAX, MID_MIN, mixer, paintsFor, PIGMENTS, stepsAlong, type Path, ty
 import { addRow, colourRow, current } from '../model/palettes.ts';
 import { makeStore } from '../model/store.ts';
 import type { PartProps } from '../parts/types.ts';
-import { Bar, Btn, fromRgb, Note, openMenu, Pick, sourceItems, Steps, Switch, useOpen } from './kit.tsx';
+import { Bar, Btn, dragOn, fromRgb, Note, openMenu, Pick, sourceItems, Steps, Switch, useOpen } from './kit.tsx';
 
 type Saved = { a: Oklch | null; b: Oklch | null; steps: number; path: Path; mid: number };
 const store = makeStore<Saved>('cspPicker.gradient', { a: null, b: null, steps: 5, path: 'lab', mid: 0.5 });
@@ -30,28 +30,17 @@ const along = (e: PointerEvent) => {
   const r = e.currentTarget.getBoundingClientRect();
   return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
 };
-/** pointer handlers that follow a drag along an element (captured, so it keeps going off the edge) */
-const dragAlong = (move: (t: number) => void, begin?: () => void) => ({
-  onPointerDown: (e: PointerEvent) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    begin?.();
-    move(along(e));
-  },
-  onPointerMove: (e: PointerEvent) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) move(along(e));
-  },
-});
 
 export function MixTool(p: PartProps) {
   const s = store.use();
   const [pos, setPos] = useState<number | null>(null);
   const [open, toggle] = useOpen<'paints'>();
-  // pin the ends on first use. Main is black until CSP reports; the sub colour arriving means it has
+  // pin the ends on first use. The colour is black until CSP reports; the sub colour arriving means it has
   useEffect(() => {
     const cur = store.get();
-    if (p.sub && !(cur.a && cur.b)) store.set({ a: cur.a ?? fromRgb(p.main), b: cur.b ?? fromRgb(p.sub) });
-  }, [p.main, p.sub]);
-  const a = s.a ?? fromRgb(p.main),
+    if (p.sub && !(cur.a && cur.b)) store.set({ a: cur.a ?? p.value, b: cur.b ?? fromRgb(p.sub) });
+  }, [p.sub]); // eslint-disable-line react-hooks/exhaustive-deps
+  const a = s.a ?? p.value,
     b = s.b ?? (p.sub ? fromRgb(p.sub) : WHITE);
   const key = `${toHex(a)}${toHex(b)}`;
   const mix = useMemo(() => mixer(a, b, s.path, s.mid), [key, s.path, s.mid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -110,7 +99,7 @@ export function MixTool(p: PartProps) {
             aria-valuemax={100}
             aria-valuenow={Math.round((pos ?? 0) * 100)}
             style={{ background: css }}
-            {...dragAlong(mixTo, p.g.onBegin)}
+            {...dragOn((e) => mixTo(along(e)), p.g.onBegin)}
             onKeyDown={onKey}
           >
             {here && <i className="gmark" style={{ left: `${pos! * 100}%`, background: toHex(p.value) }} />}
@@ -118,7 +107,7 @@ export function MixTool(p: PartProps) {
           <div
             className="gmid"
             title="Midpoint"
-            {...dragAlong((t) => store.set({ a, b, mid: Math.min(MID_MAX, Math.max(MID_MIN, t)) }))}
+            {...dragOn((e) => store.set({ a, b, mid: Math.min(MID_MAX, Math.max(MID_MIN, along(e))) }))}
             onDoubleClick={() => store.set({ mid: 0.5 })}
           >
             <span style={{ left: `${s.mid * 100}%` }}>◆</span>
@@ -196,21 +185,23 @@ function Paints({ p }: { p: PartProps }) {
         ]}
         onChange={(v) => paints.set({ most: Number(v) as 1 | 2 | 3 })}
       />
-      {list?.map((r, i) => (
-        <div className="recipe" key={i}>
-          <button
-            type="button"
-            className="chip"
-            aria-label={`Mix ${i + 1}, ${toHex(r.result)}`}
-            title={toHex(r.result)}
-            style={{ background: cssColor(r.result) }}
-            onClick={() => p.set(r.result)}
-          />
-          <span>{r.parts.map((x) => `${x.parts} ${x.pigment.name}`).join(' + ')}</span>
-          <small>ΔE {r.deltaE.toFixed(1)}</small>
-        </div>
-      ))}
-      {list && !list.length && <Note>No paints chosen</Note>}
+      <div className="recipes">
+        {list?.map((r, i) => (
+          <div className="recipe" key={i}>
+            <button
+              type="button"
+              className="chip"
+              aria-label={`Mix ${i + 1}, ${toHex(r.result)}`}
+              title={toHex(r.result)}
+              style={{ background: cssColor(r.result) }}
+              onClick={() => p.set(r.result)}
+            />
+            <span>{r.parts.map((x) => `${x.parts} ${x.pigment.name}`).join(' + ')}</span>
+            <small>ΔE {r.deltaE.toFixed(1)}</small>
+          </div>
+        ))}
+        {list && !list.length && <Note>No paints chosen</Note>}
+      </div>
       <div className="tubes" role="group" aria-label="Your paints">
         {PIGMENTS.map((x) => (
           <button

@@ -3,6 +3,7 @@
 // 6 + 6), so every swatch stays big enough for a finger. A right click or a long press opens a swatch's menu, if it has one.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cssColor, toHex, type Oklch } from 'dt:shared/color/index.ts';
+import { menu } from 'dt:renderer/ui/menu.ts';
 import './chips.css';
 
 export type Chip = { oklch: Oklch; label?: string; mark?: boolean };
@@ -35,13 +36,20 @@ type Props = {
   onMenu?: (i: number, el: HTMLElement) => void;
   label: string;
   /** already split into rows */ plain?: boolean;
+  /** keeps the place of this many free from the start: what is under the row stays put while it fills up */ room?: number;
 };
 
-export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
+export function Chips({ chips, current, onPick, onMenu, label, plain, room = chips.length }: Props) {
   const now = current ? toHex(current) : '';
-  const { ref, cols } = useCols(chips.length);
+  const { ref, cols } = useCols(room);
   const held = useRef(0);
   const long = useRef(false);
+  /** always a menu that opens: after a long press the browser asks for it a second time, which would close it again */
+  const openMenu = (i: number, el: HTMLElement) => {
+    clearTimeout(held.current);
+    menu.close();
+    onMenu!(i, el);
+  };
   return (
     <div
       className="chips"
@@ -70,15 +78,16 @@ export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
               onContextMenu: (e) => {
                 e.preventDefault();
                 // Windows makes a right click of a pen's long press as well: the menu is open by then, and asking again closes it
-                if (!long.current) onMenu(i, e.currentTarget);
+                if (!long.current) openMenu(i, e.currentTarget);
               },
               onPointerDown: (e) => {
+                menu.close();
                 long.current = false;
                 if (e.pointerType === 'mouse') return;
                 const el = e.currentTarget;
                 held.current = window.setTimeout(() => {
                   long.current = true;
-                  onMenu(i, el);
+                  openMenu(i, el);
                 }, 500);
               },
               onPointerUp: () => clearTimeout(held.current),
@@ -88,6 +97,9 @@ export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
           />
         );
       })}
+      {Array.from({ length: room - chips.length }, (_, i) => (
+        <i key={i} className="free" />
+      ))}
     </div>
   );
 }

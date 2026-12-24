@@ -45,11 +45,14 @@ const plugin = {
     older(/Ticks\.tsx$/, [
       [/`round\((calc\(.*?\)), 1px\)`/, "(CSS.supports('left', 'round(1px, 1px)') ? `round($1, 1px)` : `$1`)"],
     ]);
-    // A toast's clock stands still while the window is not the active one. A palette hardly ever is: the canvas has the
-    // focus, and the toast stayed over the controls for good.
+    // Design Tools keeps a message up while its window is not the active one. The panel hardly ever is (the canvas has the
+    // focus), so there a message stayed for good, over the controls at the bottom. A panel this small also shows a plain
+    // one for less time, and only the newest.
     swap(/ui[\\/]toast\.ts$/, [
       [/new Set\(document\.hasFocus\(\) \? \[\] : \['blur'\]\)/, 'new Set()'],
       [/(hold\(id: string \| null, reason: string\) \{)/, "$1\n    if (reason === 'blur') return;"],
+      [/8000 : 5000\)/, '8000 : 2500)'],
+      [/show\(o: ToastOptions\): string \{/, "$&\n    if (o.kind !== 'error' && !o.undo) o = { key: 'notice', ...o };"],
     ]);
     // CopyAs keeps its format in a module variable: its setter is exported here so the panel's menu can set it too
     swap(/CopyAs\.tsx$/, [], 'export { remember as setCopyFormat };');

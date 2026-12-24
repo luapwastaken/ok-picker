@@ -213,7 +213,6 @@ namespace OkPicker
 
         void SendColor(CspColor c)
         {
-            Page("onSubColor", new { r = c.SubR, g = c.SubG, b = c.SubB });
             Page("onCspColor", new
             {
                 r = c.R,
@@ -223,6 +222,8 @@ namespace OkPicker
                 transparent = c.Transparent,
                 canSet = c.CanSet
             });
+            // last: with it the page knows both
+            Page("onSubColor", new { r = c.SubR, g = c.SubG, b = c.SubB });
         }
 
         // ── the page ──
@@ -303,6 +304,8 @@ namespace OkPicker
         void HandBack()
         {
             if (typing || pressing || Native.GetActiveWindow() != Handle) return;
+            // a button is down and the page has been too busy to say so
+            if (Native.MouseOwner(Handle) != IntPtr.Zero) { handBack.Start(); return; }
             // behind an open dialog the main window is disabled: the keyboard is the dialog's
             Activate(!Native.IsWindowEnabled(csp) && Native.IsWindowEnabled(activeBefore) ? activeBefore : csp);
         }

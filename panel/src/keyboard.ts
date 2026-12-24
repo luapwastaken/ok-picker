@@ -8,7 +8,7 @@ import { isText } from './window.ts';
 
 let has = false;
 let pressing = false;
-/** the field the press under way has put the caret in */
+/** the field the press has put the caret in, until something is typed in it */
 let entered: HTMLInputElement | null = null;
 /** what waits for the press under way to be over */
 const waiting: (() => void)[] = [];
@@ -44,12 +44,13 @@ function leaveField(event: PointerEvent) {
 function pressEnds() {
   if (!pressing) return;
   pressing = false;
-  const field = entered;
-  entered = null;
   // after the click, which may open a menu or a field
   setTimeout(() => {
+    if (pressing) return; // the next press is already under way, and its end is what counts
     // the press put the caret in the middle of the value: typing is to replace it
+    const field = entered;
     if (field && field === document.activeElement && field.selectionStart === field.selectionEnd) field.select();
+    entered = null;
     for (const then of waiting.splice(0)) then();
     report();
     bridge.press(false);
@@ -67,12 +68,15 @@ function releasedElsewhere(event: PointerEvent) {
 
 /** Enter and Escape are the end of typing, unless the field has something to say about what was typed */
 function onKey(event: KeyboardEvent) {
+  entered = null;
   if ((event.key !== 'Enter' && event.key !== 'Escape') || menu.isOpen() || !isText(event.target)) return;
   const field = event.target as HTMLInputElement;
-  setTimeout(() => {
+  const leave = () => {
     if (field.getAttribute('aria-invalid') !== 'true') field.blur();
     report();
-  }, 50);
+  };
+  // the field selects its value again in the next frame, which would put the caret back in it
+  requestAnimationFrame(() => setTimeout(leave));
 }
 
 export function watchKeyboard() {

@@ -1,6 +1,6 @@
 // Light: what a painter puts on a form of the ramp's colour under its light: seven zones, worked out from four lights.
-import { useEffect, useMemo, useRef, type PointerEvent } from 'react';
-import { cssColor, rgb255, type Oklch } from 'dt:shared/color/index.ts';
+import type { PointerEvent } from 'react';
+import { cssColor, rgb255, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { MATERIALS } from 'dt:shared/palette/ramp.ts';
 import { DEFAULT_STRENGTHS, GROUND, RANGE, rigOf, ZONES, zonesOf, type ZoneId } from 'dt:shared/palette/zones.ts';
 
@@ -14,6 +14,7 @@ import { makeStore } from '../model/store.ts';
 import type { PartProps } from '../parts/types.ts';
 import { Bar, Btn, Pick, Slide, sourceItems, Switch } from './kit.tsx';
 import { ObjectView } from './object.tsx';
+import { usePicture } from './picture.ts';
 import { LightRow } from './ramp.tsx';
 
 type Saved = {
@@ -74,7 +75,13 @@ export function LightTool(p: PartProps) {
             />
             <div className="zones" role="group" aria-label="Light zones">
               {ZONES.map((z) => (
-                <button key={z} type="button" className="zone" onClick={() => pick(zones[z])}>
+                <button
+                  key={z}
+                  type="button"
+                  className="zone"
+                  aria-pressed={toHex(zones[z]) === toHex(p.value)}
+                  onClick={() => pick(zones[z])}
+                >
                   <i className="dot" style={{ background: cssColor(zones[z]) }} />
                   {ZONE_TEXT[z].name}
                 </button>
@@ -169,24 +176,19 @@ function Ball({
   sun: { azimuth: number; elevation: number };
   onPick(z: ZoneId): void;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  // reading the zones off the ball's normals is the slow part: only the light's direction and the material change it
-  const map = useMemo(
-    () => zoneMap({ azimuth: sun.azimuth, elevation: sun.elevation }, sharp),
-    [sun.azimuth, sun.elevation, sharp],
-  );
+  // reading the zones off the ball's normals is the slow part (zoneMap keeps the last few)
+  const map = () => zoneMap(sun, sharp);
   const colours = [BACKDROP, ...ZONES.map((z) => zones[z]), zones.light].map((c) => rgb255(c));
-  const key = colours.join();
-  useEffect(() => {
-    const ctx = canvas.current!.getContext('2d')!;
+  const canvas = usePicture(JSON.stringify([sun, sharp, colours]), (ctx) => {
     const img = ctx.createImageData(PREVIEW, PREVIEW);
-    renderZones(img.data, map, colours);
+    renderZones(img.data, map(), colours);
     ctx.putImageData(img, 0, 0);
-  }, [map, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
     const b = e.currentTarget.getBoundingClientRect();
     const at = (v: number, size: number) => Math.min(PREVIEW - 1, Math.max(0, Math.floor((v / size) * PREVIEW)));
-    const id = map.px[at(e.clientY - b.top, b.height) * PREVIEW + at(e.clientX - b.left, b.width)];
+    const id = map().px[at(e.clientY - b.top, b.height) * PREVIEW + at(e.clientX - b.left, b.width)];
     if (id >= 1 && id <= ZONES.length) onPick(ZONES[id - 1]);
   };
   return (

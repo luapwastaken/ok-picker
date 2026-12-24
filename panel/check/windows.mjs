@@ -72,6 +72,26 @@ assert.ok(
 assert.equal((await calls('typing')).at(-1), false, 'and the keyboard goes back');
 ok('a menu row is chosen although the focus moves during the click');
 
+// a row coming in above scrolls the page and may resize the window: the menu stays.
+await wait(800); // Recent colours has taken its first one in
+await click('Material');
+const menuBox = () =>
+  page.evaluate(() => {
+    const box = document.querySelector('[role=menu]')?.getBoundingClientRect();
+    return box && [box.left, box.top, innerWidth - box.right, innerHeight - box.bottom].map(Math.round);
+  });
+await page.evaluate(() => (document.querySelector('.body').scrollTop -= 30));
+await wait(100);
+assert.ok(await menuBox(), 'the menu stays when the page moves by itself');
+await page.setViewport({ width: 220, height: 420, deviceScaleFactor: 1 });
+await wait(100);
+assert.ok(
+  (await menuBox())?.every((room) => room >= 0),
+  `and when the window is resized, inside it: ${await menuBox()}`,
+);
+await page.setViewport({ width: 260, height: 520, deviceScaleFactor: 1 });
+ok('a menu stays open while the page moves under it');
+
 // 3. a submenu takes the menu's place, on a click only, and leads back
 await click('Palette menu');
 const [sx, sy] = await byWords('Style');
@@ -140,6 +160,29 @@ await page.mouse.click(tx, ty, { delay: 40 });
 await wait(150);
 assert.equal((await calls('typing')).at(-1), false, 'a press elsewhere hands it back');
 assert.equal(await page.$eval('.phex input', (el) => el.value.toLowerCase()), '#00ff88', 'and what was typed counts');
+// frames come late while the page draws something big: the field must not take the keyboard again after Enter
+await page.evaluate(() => {
+  const frame = window.requestAnimationFrame;
+  window.requestAnimationFrame = (draw) => frame(() => setTimeout(draw, 100));
+  window.framesInTime = () => (window.requestAnimationFrame = frame);
+});
+await page.mouse.click(...(await fieldAt()).slice(0, 2), { delay: 40 });
+await wait(80);
+await page.keyboard.type('#00ff88');
+await page.keyboard.press('Enter');
+await wait(400);
+await page.evaluate(() => window.framesInTime());
+assert.ok(!(await page.evaluate(() => document.activeElement.matches('input'))), 'Enter leaves the field for good');
+const caret = await page.$eval('.phex input', async (field) => {
+  field.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  field.focus();
+  field.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+  field.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+  field.setSelectionRange(1, 1);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  return [field.selectionStart, field.selectionEnd];
+});
+assert.deepEqual(caret, [1, 1], 'typing that starts at once is not selected again, or the next digit would replace it');
 ok('typing ends with Enter or a press elsewhere, and what was typed counts');
 
 // 6. an entry that is refused: the message goes after the click that leaves the field, not from under it
@@ -299,6 +342,21 @@ assert.equal(await tip(), undefined, 'none over a field being typed in');
 await page.keyboard.press('Escape');
 await wait(100);
 ok('tooltips are whole, and stay away from what was clicked');
+// 13. the page was busy, so the next press came before the first was reported over: the host must not take that for its end
+await forget();
+await page.evaluate(async () => {
+  const press = (type) => document.body.dispatchEvent(new PointerEvent(type, { bubbles: true, buttons: 1 }));
+  press('pointerdown');
+  press('pointerup');
+  press('pointerdown');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+});
+assert.equal((await calls('press')).at(-1), true, 'a press that follows at once is not reported over while it is held');
+await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+await wait(50);
+assert.equal((await calls('press')).at(-1), false);
+ok('two presses in a row: the second one is not ended by the first');
+
 assert.deepEqual(page.errors, []);
 await page.close();
 
