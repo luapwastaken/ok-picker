@@ -5,7 +5,7 @@ import { nextSeed } from 'dt:shared/palette/variations.ts';
 import { NumberField } from 'dt:renderer/ui/NumberField.tsx';
 import { toast } from 'dt:renderer/ui/toast.ts';
 import { addColour, addRow, colourRow, current } from '../model/palettes.ts';
-import { PRESETS, suggest, suggestStore } from '../model/suggest.ts';
+import { hasOwnHues, PRESETS, suggest, suggestStore } from '../model/suggest.ts';
 import { ICON } from '../platform.ts';
 import { Chips } from '../parts/chips.tsx';
 import type { PartProps } from '../parts/types.ts';
@@ -30,7 +30,8 @@ export function Suggest({ p }: { p: PartProps }) {
         />
         <Pick
           label="Hues from"
-          value={s.from === 'all' ? 'Palette' : 'Current'}
+          value={hasOwnHues(s.style) ? 'Style' : s.from === 'all' ? 'Palette' : 'Current'}
+          disabled={hasOwnHues(s.style)}
           items={() => [
             { label: 'Palette', checked: s.from === 'all', onSelect: () => set({ from: 'all' }) },
             { label: 'Current colour', checked: s.from === 'current', onSelect: () => set({ from: 'current' }) },

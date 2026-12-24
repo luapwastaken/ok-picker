@@ -157,6 +157,10 @@
 .pickbtn:hover {
   background: var(--well-hover);
 }
+.pickbtn:disabled {
+  color: var(--ink-4);
+  background: var(--well);
+}
 .pickbtn small {
   color: var(--ink-3);
   font-size: 10px;

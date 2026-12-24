@@ -13,15 +13,36 @@ namespace OkPicker
             var w = settings.Compact ? settings.CompactW : settings.W;
             if (settings.X != int.MinValue) return OnScreen(new Rectangle(settings.X, settings.Y, w, settings.H));
             var c = Native.Bounds(csp);
-            return OnScreen(new Rectangle(c.Right - w - 340, c.Top + 120, w, settings.H));
+            return OnScreen(new Rectangle(c.Right - w - Px(340), c.Top + Px(120), w, settings.H));
         }
 
-        static Rectangle OnScreen(Rectangle r)
+        /// <summary>
+        /// No bigger than the screen, and with enough of the title on it, clear of the taskbar, to drag it back.
+        /// </summary>
+        Rectangle OnScreen(Rectangle r)
         {
             var s = Screen.FromRectangle(r).WorkingArea;
-            r.X = Math.Max(s.Left, Math.Min(r.X, s.Right - 60));
-            r.Y = Math.Max(s.Top, Math.Min(r.Y, s.Bottom - 40));
+            r.Width = Math.Min(r.Width, s.Width);
+            r.Height = Math.Min(r.Height, s.Height);
+            r.X = Math.Max(s.Left + Px(100) - r.Width, Math.Min(r.X, s.Right - Px(60)));
+            r.Y = Math.Max(s.Top, Math.Min(r.Y, s.Bottom - Px(40)));
             return r;
+        }
+
+        /// <summary>
+        /// Sizes are kept in screen pixels, with the scale they belong to: on a screen with another one (the first run
+        /// on a scaled screen, too) they grow or shrink along.
+        /// </summary>
+        void Rescale(int dpi)
+        {
+            if (dpi == settings.Dpi || dpi < 96) return;
+            int Now(int size) => (int)Math.Round((double)size * dpi / settings.Dpi);
+            settings.W = Now(settings.W);
+            settings.H = Now(settings.H);
+            settings.CompactW = Now(settings.CompactW);
+            settings.Dpi = dpi;
+            rescaled = true;
+            Fit();
         }
 
         /// <summary>
@@ -34,11 +55,12 @@ namespace OkPicker
             var h = minimized ? Px(titleCss)
                 : settings.Compact && fitCss > 0 ? Math.Min(Px(fitCss), Math.Max(Px(MinH), Screen.FromRectangle(Bounds).WorkingArea.Bottom - Top))
                 : settings.H;
-            Bounds = new Rectangle(Left, Top, w, h);
+            Bounds = OnScreen(new Rectangle(Left, Top, w, h));
         }
 
         Rectangle from;
         double fromX, fromY, originX, originY;
+        bool rescaled; // during the drag under way
 
         /// <summary>
         /// The page reports the pointer in screen coordinates, so a pen, a finger and a mouse all work the same. Next to a
@@ -52,9 +74,16 @@ namespace OkPicker
                 var page = web.PointToScreen(Point.Empty);
                 originX = page.X + (px - x) * Dpi;
                 originY = page.Y + (py - y) * Dpi;
+                rescaled = false;
             }
             x = originX + x * Dpi;
             y = originY + y * Dpi;
+            if (rescaled)
+            {
+                // on another screen now, where the page counts from somewhere else and in other pixels
+                x = Cursor.Position.X;
+                y = Cursor.Position.Y;
+            }
             if (phase == "start")
             {
                 from = Bounds;
@@ -68,12 +97,13 @@ namespace OkPicker
             {
                 if (edge != "title" || Math.Abs(dx) + Math.Abs(dy) < Px(10)) return;
                 Undock();
-                from = new Rectangle((int)Math.Max(from.X, x - Width + Px(20)) - dx, from.Y, Width, Height); // the title stays under the pointer
+                from.X = (int)Math.Max(from.X, x - Width + Px(20)) - dx; // the title stays under the pointer
             }
             var r = from;
             if (edge == "title")
             {
-                r.Offset(dx, dy);
+                // the size can change on the way: the contents in Compact, another screen
+                r = new Rectangle(from.X + dx, from.Y + dy, Width, Height);
                 var over = palettes?.Find(p => p.Bounds.Contains((int)x, (int)y));
                 if (phase == "end")
                 {
@@ -93,12 +123,23 @@ namespace OkPicker
                     r.Y = r.Bottom - h;
                     r.Height = h;
                 }
+                // at once, for Fit: in Compact the page answers each new width with a new height
+                if (settings.Compact)
+                {
+                    settings.CompactW = r.Width;
+                    r.Height = Height;
+                }
+                else
+                {
+                    settings.W = r.Width;
+                    settings.H = r.Height;
+                }
             }
             Bounds = r;
             if (phase != "end") return;
+            Fit();
             settings.X = Left;
             settings.Y = Top;
-            if (settings.Compact) settings.CompactW = Width; else { settings.W = Width; if (!minimized) settings.H = Height; }
             settings.Save();
         }
     }

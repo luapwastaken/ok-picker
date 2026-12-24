@@ -77,7 +77,8 @@ export function Chips({ chips, current, onPick, onMenu, label, plain, room = chi
             {...(onMenu && {
               onContextMenu: (e) => {
                 e.preventDefault();
-                openMenu(i, e.currentTarget);
+                // Windows makes a right click of a pen's long press as well: the menu is open by then, and asking again closes it
+                if (!long.current) openMenu(i, e.currentTarget);
               },
               onPointerDown: (e) => {
                 menu.close();

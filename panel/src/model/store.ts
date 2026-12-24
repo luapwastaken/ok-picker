@@ -12,7 +12,12 @@ const flush = () => {
 globalThis.addEventListener?.('pagehide', flush);
 globalThis.document?.addEventListener('visibilitychange', () => document.hidden && flush());
 
-export type Store<T> = { get(): T; set(patch: Partial<T>): void; use(): T };
+export type Store<T> = {
+  get(): T;
+  set(patch: Partial<T>): void;
+  use(): T;
+  subscribe(onChange: () => void): () => void;
+};
 
 /** `clean` turns what was saved (any shape, from any older version) into a state */
 export function makeStore<T extends object>(key: string, fresh: T, clean?: (saved: Partial<T>) => T): Store<T> {
@@ -37,5 +42,6 @@ export function makeStore<T extends object>(key: string, fresh: T, clean?: (save
       subs.forEach((f) => f());
     },
     use: () => useSyncExternalStore(subscribe, () => state),
+    subscribe,
   };
 }

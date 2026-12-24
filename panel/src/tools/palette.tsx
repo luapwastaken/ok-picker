@@ -32,10 +32,8 @@ import {
   removeRow,
   renameColour,
   renamePalette,
-  restore,
   setHero,
   setLight,
-  snapshot,
   swatchesOf,
   usePalettes,
   viewStore,
@@ -44,6 +42,7 @@ import {
   type Row,
 } from '../model/palettes.ts';
 import { rampAt, rampStore } from '../model/ramp.ts';
+import { undoable } from '../model/undo.ts';
 import { openTool } from '../parts/store.ts';
 import { Chips } from '../parts/chips.tsx';
 import type { PartProps } from '../parts/types.ts';
@@ -51,12 +50,7 @@ import { Bar, Btn, Note, openMenu, useOpen } from './kit.tsx';
 import { Suggest } from './suggest.tsx';
 
 const fail = (e: unknown) => toast.show({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
-/** a removal, with Undo */
-function removing(what: string, run: () => void) {
-  const was = snapshot();
-  run();
-  toast.show({ message: `${what} removed`, undo: () => restore(was) });
-}
+const removing = (what: string, remove: () => void) => undoable(`${what} removed`, remove);
 
 /** a file the person opened, from the panel's own file field or (Android) its file picker */
 export async function takeFile(name: string, bytes: Uint8Array) {

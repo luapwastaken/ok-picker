@@ -103,6 +103,7 @@ await ts.touchMove(box.x + box.w * 0.5, box.y + box.h * 0.5);
 await ts.touchEnd();
 await settle();
 assert.ok((await calls('setColor')).length > 0, 'sent while busy, for native to hold');
+await new Promise((r) => setTimeout(r, 900)); // a moment's wait is not worth a word
 assert.ok(
   await page.$eval('.st', (e) => e.textContent.includes('Sent when CSP is free')),
   'a colour picked while busy says it waits',
@@ -329,15 +330,13 @@ ok('eyedropper: armed label, same colour ignored, next colour picked, released')
 await clear();
 await page.click('[aria-label="Eyedropper"]');
 await settle();
-await page.evaluate(() => {
-  new EyeDropper().open().catch(() => {});
-});
+await page.click('[aria-label="Eyedropper"]');
 await settle();
 assert.deepEqual(
   (await calls('eyedropper')).map((a) => a[0]),
-  [true, false, true],
+  [true, false],
 );
-ok('a second open() cancels the first');
+ok('a second tap cancels the eyedropper');
 
 assert.deepEqual(errors, [], 'no page errors (compact): ' + errors.join('; '));
 

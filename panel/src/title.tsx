@@ -43,6 +43,7 @@ export function TitleBar({ win, grey }: { win: PanelWindow; grey: boolean }) {
       onPointerMove={titleMove}
       onPointerUp={titleUp}
       onPointerCancel={titleUp}
+      onLostPointerCapture={titleUp}
     >
       <button
         type="button"
@@ -114,6 +115,7 @@ export function Grip({ edge }: { edge: Edge }) {
       onPointerMove={go('move')}
       onPointerUp={go('end')}
       onPointerCancel={go('end')}
+      onLostPointerCapture={go('end')}
     />
   );
 }

@@ -10,6 +10,17 @@ let has = false;
 let pressing = false;
 /** the field the press has put the caret in, until something is typed in it */
 let entered: HTMLInputElement | null = null;
+/** what waits for the press under way to be over */
+const waiting: (() => void)[] = [];
+
+/**
+ * Something that moves what is under the pointer, after the press under way if there is one: between press and release it
+ * would lose the click.
+ */
+export function afterPress(then: () => void) {
+  if (pressing) waiting.push(then);
+  else then();
+}
 
 function report() {
   const needs = menu.isOpen() || isText(document.activeElement);
@@ -37,9 +48,19 @@ function pressEnds() {
     const field = entered;
     if (field && field === document.activeElement && field.selectionStart === field.selectionEnd) field.select();
     entered = null;
+    for (const then of waiting.splice(0)) then();
     report();
     bridge.press(false);
   });
+}
+
+/** The release happened where the page could not see it: what is being dragged is told now, or it would stick to the mouse */
+function releasedElsewhere(event: PointerEvent) {
+  if (!pressing || event.buttons !== 0) return;
+  event.stopPropagation();
+  const dragged = event.target as Element;
+  dragged.dispatchEvent(new PointerEvent('pointerup', event));
+  if (dragged.hasPointerCapture(event.pointerId)) dragged.releasePointerCapture(event.pointerId);
 }
 
 /** Enter and Escape are the end of typing, unless the field has something to say about what was typed */
@@ -57,8 +78,8 @@ export function watchKeyboard() {
   addEventListener('pointerdown', pressStarts, true);
   addEventListener('pointerup', pressEnds, true);
   addEventListener('pointercancel', pressEnds, true);
-  // the release happened where the page could not see it
-  addEventListener('pointermove', (event) => event.buttons === 0 && pressEnds(), true);
+  addEventListener('lostpointercapture', pressEnds, true);
+  addEventListener('pointermove', releasedElsewhere, true);
   addEventListener('keydown', onKey, true);
   // (focusout also fires while the window itself changes hands, with the field still the active element)
   for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(() => !pressing && report()));

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { launch, open, serve, wait } from './lib.mjs';
 
 const { srv, base } = await serve();
-const browser = await launch();
+const browser = await launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
 const ok = (what) => console.log('ok  ', what);
 const page = await open(browser, base, {
   saved: { settings: { pickerStyle: 'sliders', pickerModel: 'rgb' } },
@@ -21,6 +21,8 @@ const middle = (find, arg) =>
     .then((handle) => handle.asElement())
     .then(async (el) => {
       await el.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+      // the event of that scroll comes with the next frame, and would close the menu the click opens
+      await el.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
       const box = await el.boundingBox();
       return [box.x + box.width / 2, box.y + box.height / 2, box];
     });
@@ -37,6 +39,13 @@ const click = async (words) => {
   await page.mouse.click(x, y, { delay: 40 });
   await wait(80);
 };
+
+// 0. on the very first start nothing moves away from under the pointer once a colour has settled
+const toolsTop = () => page.$eval('.toolbox', (box) => box.offsetTop);
+const early = await toolsTop();
+await wait(1000);
+assert.equal(await toolsTop(), early, 'the first recent colour pushes the tools down');
+ok('the tools stay where they are when the first colour settles');
 
 // 1. the host is told when a press starts and ends, and leaves the focus alone in between
 await click('Material');
@@ -63,7 +72,7 @@ assert.ok(
 assert.equal((await calls('typing')).at(-1), false, 'and the keyboard goes back');
 ok('a menu row is chosen although the focus moves during the click');
 
-// a row coming in above scrolls the page and may resize the window: the menu stays. The wheel closes it.
+// a row coming in above scrolls the page and may resize the window: the menu stays.
 await wait(800); // Recent colours has taken its first one in
 await click('Material');
 const menuBox = () =>
@@ -81,10 +90,6 @@ assert.ok(
   `and when the window is resized, inside it: ${await menuBox()}`,
 );
 await page.setViewport({ width: 260, height: 520, deviceScaleFactor: 1 });
-await page.mouse.move(2, 2); // beside the menu
-await page.mouse.wheel({ deltaY: 100 });
-await wait(100);
-assert.equal(await menuBox(), undefined, 'the wheel closes it');
 ok('a menu stays open while the page moves under it');
 
 // 3. a submenu takes the menu's place, on a click only, and leads back
@@ -102,6 +107,11 @@ await click('Style');
 assert.ok((await menus())[0].includes('Panel parts'), 'its top row leads back');
 await click('Palette menu');
 assert.equal((await menus()).length, 0, 'the button that opened it closes it');
+await page.evaluate(() => window.cspPicker.onSubColor({ r: 0, g: 128, b: 255 }));
+await click('Match');
+assert.ok((await menus())[0].includes('Sub colour'));
+await click('Match');
+assert.equal((await menus()).length, 0, 'also that of Match');
 ok('submenus open on a click, in place, and lead back');
 
 // 4. a slider does not go back while Clip Studio still reports the old colour, busy or not
@@ -162,7 +172,128 @@ const caret = await page.$eval('.phex input', async (field) => {
 assert.deepEqual(caret, [1, 1], 'typing that starts at once is not selected again, or the next digit would replace it');
 ok('typing ends with Enter or a press elsewhere, and what was typed counts');
 
-// 6. the page was busy, so the next press came before the first was reported over: the host must not take that for its end
+// 6. a text that is no colour: the message goes after the click that leaves the field, not from under it
+const hexText = () => page.$eval('.phex input', (el) => el.value.toLowerCase());
+const typeHex = async (text) => {
+  [fx, fy] = await fieldAt();
+  await page.mouse.click(fx, fy, { delay: 40 });
+  await wait(80);
+  await page.keyboard.type(text);
+  await page.keyboard.press('Enter');
+  await wait(120);
+};
+const isOpen = (tab) => page.$eval(`#tab-${tab}`, (el) => el.getAttribute('aria-selected') === 'true');
+await typeHex('zzz');
+assert.ok(await page.$('.phex [role=alert]'), 'it says what is wrong');
+await click('Mix');
+assert.ok(await isOpen('mix'), 'the tab that was clicked opens');
+assert.equal(await page.$('.phex [role=alert]'), null, 'and the message is gone');
+assert.equal(await hexText(), '#00ff88', 'the colour is as it was');
+ok('a click while a field shows an error does what it was meant to do');
+
+// 7. Clip Studio is busy for a moment after every colour: nothing is said about that, only about a long wait
+const report = (more) =>
+  page.evaluate((colour) => window.cspPicker.onCspColor(colour), { index: 0, canSet: true, ...more });
+const strip = () => page.evaluate(() => document.querySelector('.status')?.innerText ?? '');
+await report({ r: 0, g: 255, b: 136 });
+const said = [];
+/** a place on G's track, 0..1 */
+const onTrack = async (part) => {
+  const [, y, box] = await middle(() => document.querySelector('[data-track="G"]'));
+  return [box.x + box.width * part, y];
+};
+const clickTrack = async (part) => page.mouse.click(...(await onTrack(part)), { delay: 30 });
+await page.mouse.move(...(await onTrack(0.2)));
+await page.mouse.down();
+for (let step = 0; step < 12; step++) {
+  await report({ r: 0, g: 255, b: 136, canSet: step % 2 === 1 });
+  await page.mouse.move(...(await onTrack(0.2 + step * 0.05)));
+  await wait(30);
+  said.push(await strip());
+}
+await page.mouse.up();
+assert.deepEqual([...new Set(said)], [''], 'no strip over the panel while a slider is dragged');
+await report({ r: 0, g: 255, b: 136, canSet: false });
+await clickTrack(0.3);
+await wait(1000);
+assert.match(await strip(), /Sent when CSP is free/);
+await report({ r: 0, g: 255, b: 136 });
+await wait(60);
+assert.equal(await strip(), '');
+ok('the strip about waiting comes only when a colour really waits');
+
+// 8. the eyedropper: a second click, a colour chosen in the panel and a pick of the same colour all let go of Alt
+const alt = () => calls('eyedropper');
+await report({ r: 10, g: 20, b: 30 });
+await forget();
+await click('Eyedropper');
+await click('Eyedropper');
+assert.deepEqual(await alt(), [true, false], 'the button again cancels');
+assert.equal(await strip(), '');
+await forget();
+await click('Eyedropper');
+await clickTrack(0.5);
+const chosen = await hexText();
+assert.deepEqual(await alt(), [true, false], 'a colour chosen here ends it');
+const rgbOf = (hex) => {
+  const [red8, green8, blue8] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  return { r: red8, g: green8, b: blue8 };
+};
+await click('Eyedropper');
+await report(rgbOf(chosen));
+await wait(50);
+assert.equal((await alt()).at(-1), true, 'a colour of ours on its way back is not a pick');
+await page.evaluate(() => window.cspPicker.onPicked());
+await wait(600);
+assert.equal((await alt()).at(-1), false, 'the canvas was pressed and no new colour came: done');
+await report({ r: 10, g: 20, b: 30 });
+await click('Eyedropper');
+await page.evaluate(() => window.cspPicker.onPicked());
+await report({ r: 1, g: 2, b: 3 });
+await wait(60);
+assert.equal(await hexText(), '#010203', 'a new colour is taken');
+assert.equal((await alt()).at(-1), false);
+ok('Alt is held only while a pick is awaited');
+
+// 9. while Clip Studio has the transparent colour, the colour the panel still shows can be picked again
+await clickTrack(0.6);
+await wait(900); // it settles: Recent shows it
+await report({ r: 255, g: 255, b: 255, transparent: true });
+await forget();
+await page.$eval('.chips .chip[data-on]', (chip) => chip.click());
+await wait(60);
+assert.equal((await calls('setColor')).length, 1);
+ok('a colour picked while Clip Studio has the transparent one is sent, also the one shown');
+
+// 10. a colour Clip Studio goes back to by itself is shown, also when the panel had just sent it
+await clickTrack(0.1);
+const older = await hexText();
+await clickTrack(0.4);
+await report(rgbOf(await hexText()));
+await report(rgbOf(older));
+await wait(100);
+assert.notEqual(await hexText(), older, 'at first it counts as an echo');
+await wait(1600);
+assert.equal(await hexText(), older);
+ok('an old colour that stays in Clip Studio is taken over');
+
+// 11. the mouse taken away in the middle of moving the window, and let go elsewhere: the drag is over when it comes back
+const [titleX, titleY] = await middle(() => document.querySelector('.title .tab'));
+await page.mouse.move(titleX, titleY);
+await page.mouse.down();
+await page.mouse.move(titleX + 20, titleY + 10);
+await page.$eval('.title', (el) =>
+  el.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, bubbles: true, buttons: 0 })),
+);
+await wait(40);
+const phases = await page.evaluate(() =>
+  window.__bridgeCalls.filter((call) => call.fn === 'drag').map((call) => call.args[1]),
+);
+assert.equal(phases.at(-1), 'end');
+assert.equal((await calls('press')).at(-1), false, 'and so is the press');
+await page.mouse.up();
+ok('losing the mouse ends the drag of the window');
+// 13. the page was busy, so the next press came before the first was reported over: the host must not take that for its end
 await forget();
 await page.evaluate(async () => {
   const press = (type) => document.body.dispatchEvent(new PointerEvent(type, { bubbles: true, buttons: 1 }));
@@ -178,6 +309,43 @@ assert.equal((await calls('press')).at(-1), false);
 ok('two presses in a row: the second one is not ended by the first');
 
 assert.deepEqual(page.errors, []);
+await page.close();
+
+// 12. nothing is cut off: the four number fields in a narrow panel, and Compact needs no scroll bar
+const narrow = await open(browser, base, {
+  saved: { settings: { pickerStyle: 'square', pickerModel: 'cmyk' } },
+  main: [0, 0, 0],
+  width: 260,
+  height: 520,
+  dsf: 1,
+});
+const cut = await narrow.$$eval('.parts > div[data-n] input', (all) =>
+  all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.ariaLabel),
+);
+assert.deepEqual(cut, [], 'a "100" fits in every field');
+await narrow.close();
+for (const pickerStyle of ['square', 'wheel', 'sliders', 'oklch']) {
+  const compact = await open(browser, base, {
+    saved: { compact: 1, settings: { pickerStyle, pickerModel: 'hsb' } },
+    width: 220,
+    height: 300,
+    dsf: 1,
+  });
+  for (let round = 0; round < 3; round++) {
+    const height = await compact.evaluate(() => {
+      const frames = window.__bridgeCalls.filter((call) => call.fn === 'frame' && call.args[0].startsWith('fit:'));
+      return Number(frames.at(-1).args[0].slice(4));
+    });
+    await compact.setViewport({ width: 220, height, deviceScaleFactor: 1 });
+    await wait(60);
+  }
+  const over = await compact.$eval('.body', (el) => el.scrollHeight - el.clientHeight);
+  assert.equal(over, 0, `Compact with ${pickerStyle} fits its window`);
+  assert.deepEqual(compact.errors, []);
+  await compact.close();
+}
+ok('CMYK fields and Compact fit');
+
 await browser.close();
 srv.close();
 console.log('windows ok');

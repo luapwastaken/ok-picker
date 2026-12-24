@@ -52,12 +52,14 @@ export function Pick({
   colour,
   items,
   width,
+  disabled,
 }: {
   label: string;
   value?: string;
   colour?: Oklch;
   items(): MenuItem[];
   width?: number;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -65,6 +67,7 @@ export function Pick({
       className="pickbtn"
       aria-label={value ? `${label}: ${value}` : label}
       aria-haspopup="menu"
+      disabled={disabled}
       onClick={(e) => openMenu(e.currentTarget, items(), width)}
     >
       <small>{label}</small>

@@ -26,10 +26,16 @@ const usable = (item: MenuItem | undefined): item is MenuAction => !!item && isA
 function Popup({ open }: { open: OpenMenu }) {
   const [levels, setLevels] = useState<Level[]>([{ title: '', items: open.items, hot: open.opts.initial ?? NaN }]);
   const box = useRef<HTMLDivElement>(null);
+  /** a row reached with the keys comes into view; under the pointer the list stays put, or the click hits the row after it */
+  const byKeys = useRef(true);
   const level = levels.at(-1)!;
   const nested = levels.length > 1;
 
   const setHot = (hot: number) => setLevels((all) => [...all.slice(0, -1), { ...all.at(-1)!, hot }]);
+  const point = (index: number) => {
+    byKeys.current = false;
+    setHot(index);
+  };
   const back = () => (nested ? setLevels(levels.slice(0, -1)) : menu.close());
   const choose = (index: number) => {
     if (index === BACK) return back();
@@ -57,6 +63,7 @@ function Popup({ open }: { open: OpenMenu }) {
     if (!keys[event.key]) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    byKeys.current = true;
     keys[event.key]();
   };
   const keyHandler = useRef(onKey);
@@ -74,25 +81,29 @@ function Popup({ open }: { open: OpenMenu }) {
     el.style.top = `${inside(fits || above < EDGE ? below : above, el.offsetHeight, innerHeight)}px`;
   };
 
-  // A row that comes in elsewhere (a colour settling in Recent) scrolls the page, and in Compact resizes the window. Only
-  // a hand's own scrolling closes the menu: the wheel here, a finger or the scroll bar with its press.
   useEffect(() => {
     const outside = (event: Event) => {
       const target = event.target as Node;
       if (!box.current?.contains(target) && !open.opts.owner?.contains(target)) menu.close();
+    };
+    // a scroll closes the menu once its button has gone, but not the last of one that was still running when the button was
+    // clicked
+    const scrolled = (event: Event) => {
+      const button = open.opts.owner?.getBoundingClientRect();
+      if (!button || Math.abs(button.top - open.anchor.top) > button.height) outside(event);
     };
     const listen = (event: KeyboardEvent) => keyHandler.current(event);
     // the window is active for a moment on every press: only one that stays inactive was left
     const left = () => setTimeout(() => !document.hasFocus() && menuStore.get() === open && menu.close(), 200);
     addEventListener('keydown', listen, true);
     addEventListener('pointerdown', outside, true);
-    addEventListener('wheel', outside, true);
+    addEventListener('scroll', scrolled, true);
     addEventListener('blur', left);
-    addEventListener('resize', place);
+    addEventListener('resize', place); // Compact follows its contents: a row that comes in resizes the window
     return () => {
       removeEventListener('keydown', listen, true);
       removeEventListener('pointerdown', outside, true);
-      removeEventListener('wheel', outside, true);
+      removeEventListener('scroll', scrolled, true);
       removeEventListener('blur', left);
       removeEventListener('resize', place);
     };
@@ -103,7 +114,7 @@ function Popup({ open }: { open: OpenMenu }) {
     box.current!.focus({ preventScroll: true });
   }, [levels.length]);
   useLayoutEffect(() => {
-    box.current!.querySelector(`[data-index="${level.hot}"]`)?.scrollIntoView({ block: 'nearest' });
+    if (byKeys.current) box.current!.querySelector(`[data-index="${level.hot}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [level.hot]);
 
   const width = nested ? undefined : open.opts.width;
@@ -115,8 +126,8 @@ function Popup({ open }: { open: OpenMenu }) {
       role={list ? 'listbox' : 'menu'}
       aria-label={level.title || undefined}
       tabIndex={-1}
-      style={width === undefined ? undefined : { width, minWidth: width }}
-      onPointerLeave={() => setHot(NaN)}
+      style={width === undefined ? undefined : { width, minWidth: `min(${width}px, 100vw - ${2 * EDGE}px)` }}
+      onPointerLeave={() => point(NaN)}
       onContextMenu={(event) => event.preventDefault()}
     >
       {nested && (
@@ -126,7 +137,7 @@ function Popup({ open }: { open: OpenMenu }) {
           hot={level.hot === BACK}
           role="menuitem"
           lead={<CaretLeftIcon size={16} />}
-          onHot={setHot}
+          onHot={point}
           onChoose={choose}
         />
       )}
@@ -140,7 +151,7 @@ function Popup({ open }: { open: OpenMenu }) {
             </div>
           );
         const role = list ? 'option' : item.checked === undefined ? 'menuitem' : 'menuitemradio';
-        return <Row key={i} item={item} index={i} hot={level.hot === i} role={role} onHot={setHot} onChoose={choose} />;
+        return <Row key={i} item={item} index={i} hot={level.hot === i} role={role} onHot={point} onChoose={choose} />;
       })}
     </div>
   );

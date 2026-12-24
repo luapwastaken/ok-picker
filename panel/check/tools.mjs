@@ -9,7 +9,7 @@ import { chips, launch, open, pickChip, press, sent, serve, wait } from './lib.m
 
 const { srv, base } = await serve();
 const browser = await launch();
-const ok = (m) => console.log('ok  ', m);
+const ok = (what) => console.log('ok  ', what);
 const calls = (page, fn) => page.evaluate((f) => window.__bridgeCalls.filter((c) => c.fn === f).map((c) => c.args), fn);
 const kept = (page, key) =>
   wait(300).then(() => page.evaluate((k) => JSON.parse(localStorage.getItem('cspPicker.' + k)), key));
@@ -559,6 +559,72 @@ if (wanted('palette')) {
   ok('Check, Vary and Layers over a palette');
 }
 
+// ── toasts in a palette: the canvas has the focus, so nothing about them may wait for it ──
+if (wanted('toasts')) {
+  const page = await open(browser, base, { width: 260, height: 520, dsf: 1 });
+  await page.evaluate(() => {
+    Document.prototype.hasFocus = () => false;
+    dispatchEvent(new Event('blur'));
+  });
+  const toasts = () =>
+    page.$$eval('.toasts > :not([data-leaving])', (all) =>
+      all.filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => el.textContent),
+    );
+  const undo = async () => {
+    await page.evaluate(() => {
+      const shown = [...document.querySelectorAll('.toasts button')].filter(
+        (button) => button.textContent === 'Undo' && getComputedStyle(button).visibility === 'visible',
+      );
+      shown[0].click();
+    });
+    await wait(150);
+  };
+  const rowCount = () => page.$$eval('.krow', (all) => all.length);
+  const remove = async () => {
+    await page.$eval('.krow .kx', (button) => button.click());
+    await wait(80);
+    await press(page, 'Remove');
+  };
+  await press(page, 'Add to palette');
+  await press(page, 'Palette');
+  for (const colour of [
+    [10, 90, 200],
+    [200, 90, 10],
+  ]) {
+    await csp(page, ...colour);
+    await press(page, 'Add colour');
+  }
+  await remove();
+  await remove();
+  assert.deepEqual(await toasts(), ['Colours removedUndo'], 'one toast at a time, and no Ctrl+Z: that is the canvas');
+  await undo();
+  assert.equal(await rowCount(), 1);
+  await undo();
+  assert.equal(await rowCount(), 2, 'the one before is still to be had');
+  await remove();
+  await csp(page, 90, 200, 10);
+  await press(page, 'Add colour');
+  await wait(150);
+  assert.ok(
+    !(await toasts()).some((words) => words.includes('Undo')),
+    'Undo would take the colour added since along: it is no longer offered',
+  );
+
+  await remove();
+  const covered = () =>
+    page.evaluate(() => {
+      document.querySelector('.body').scrollTo(0, 1e5);
+      const button = [...document.querySelectorAll('.tool .gbtn')].at(-1).getBoundingClientRect();
+      return button.bottom > document.querySelector('.toasts > :last-child').getBoundingClientRect().top;
+    });
+  await wait(200);
+  assert.equal((await toasts()).length, 1);
+  assert.equal(await covered(), false, 'the last button can be scrolled clear of a toast');
+  await wait(8400);
+  assert.deepEqual(await toasts(), [], 'it goes by itself although the window is not active');
+  await done(page, 'toasts');
+  ok('toasts: one at a time, gone after 8 s without the focus, Undo only while nothing else has changed');
+}
 // ── Check on a palette, Suggest, and what a colour can be told ──
 if (wanted('check')) {
   {
@@ -607,6 +673,32 @@ if (wanted('check')) {
     assert.equal(some.length, 5);
     await press(page, 'New');
     assert.notDeepEqual(await chips(page, 'Suggested'), some);
+    // whose hues it follows: offered only with the styles where the choice changes something
+    const pick = (label) =>
+      page.evaluate(
+        (start) => [...document.querySelectorAll('.pickbtn')].find((b) => b.ariaLabel.startsWith(start)).click(),
+        label,
+      );
+    for (let style = 0; style < 6; style++) {
+      await csp(page, 20, 200, 60);
+      await pick('Style: ');
+      await wait(80);
+      await page.click(`.pmenu [data-index="${style}"]`);
+      await wait(80);
+      const offered = await page.$eval('.pickbtn[aria-label^="Hues from"]', (button) => !button.disabled);
+      const follows = [];
+      for (const from of offered ? [1, 0] : []) {
+        await pick('Hues from: ');
+        await wait(80);
+        await page.click(`.pmenu [data-index="${from}"]`);
+        await wait(80);
+        follows.push((await chips(page, 'Suggested')).join());
+      }
+      assert.ok(!offered || follows[0] !== follows[1], `Hues from changes nothing in style ${style}`);
+    }
+    await pick('Style: ');
+    await page.click('.pmenu [data-index="0"]');
+    await wait(80);
     await press(page, 'Add all');
     assert.equal((await got()).length, n + 5);
     // a swatch's menu
@@ -717,6 +809,83 @@ if (wanted('parts')) {
     await done(page, 'sheet');
   }
   ok('Panel parts: a tool off, a tab, or pinned');
+}
+
+// ── a docked palette can be as small as this: menus stay whole, names and buttons stay readable ──
+if (wanted('small')) {
+  const openFrom = async (page, start) => {
+    await page.$eval(`button[aria-label^="${start}"]`, (button) => button.click());
+    await wait(80);
+  };
+  for (const width of [180, 200, 240]) {
+    const page = await open(browser, base, { q: 'docked=1', width, height: 180, dsf: 1 });
+    const sideways = () => page.$eval('.pmenu', (el) => [el.getBoundingClientRect().right, innerWidth]);
+    const escape = async () => {
+      await page.keyboard.press('Escape');
+      await wait(50);
+    };
+    await press(page, 'Palette');
+    await press(page, 'Add colour');
+    for (const button of ['Palette: ', 'Save as', 'Palette options', 'Match value', 'Colours options']) {
+      await openFrom(page, button);
+      const [right, room] = await sideways();
+      assert.ok(right <= room, `${button} at ${width}px: the menu ends at ${right}`);
+      await escape();
+    }
+
+    // the tail of a scroll that was still running at the click does not close the menu; scrolling its button away does
+    await openFrom(page, 'Palette options');
+    await page.$eval('.body', (body) => body.dispatchEvent(new Event('scroll')));
+    await wait(50);
+    assert.ok(await page.$('.pmenu'), 'the menu stays although a scroll is just ending');
+    await page.$eval('.body', (body) => body.scrollBy(0, body.scrollTop > 100 ? -100 : 100));
+    await wait(150);
+    assert.ok(!(await page.$('.pmenu')), 'the menu goes with its button');
+
+    // the last row in sight is half cut off: the list must not move away under a pointer on its way to it
+    await openFrom(page, 'Palette menu');
+    await press(page, 'Copy as');
+    const edge = await page.$eval('.pmenu', (el) => {
+      const bottom = el.getBoundingClientRect().bottom - 6;
+      const cutOff = [...el.querySelectorAll('[data-index]')].find(
+        (row) => row.getBoundingClientRect().bottom > bottom,
+      );
+      el.scrollTop += cutOff.getBoundingClientRect().top - bottom + 6;
+      return bottom - 2;
+    });
+    const under = () =>
+      page.evaluate((top) => document.elementFromPoint(90, top).closest('[data-index]').textContent, edge);
+    const aimedAt = await under();
+    await page.mouse.move(90, edge - 3);
+    await page.mouse.move(90, edge);
+    await wait(80);
+    assert.equal(await under(), aimedAt, 'the row under the pointer stays there');
+    await escape();
+    await escape();
+
+    // Panel parts: a tool's name beside its switch, and whole words on the buttons
+    await openFrom(page, 'Palette menu');
+    await press(page, 'Panel parts');
+    await press(page, 'Sliders');
+    const hidden = await page.$$eval('.sheet .ptool > span, .sheet .cbtn', (all) =>
+      all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+    );
+    assert.deepEqual(hidden, [], `Panel parts at ${width}px`);
+    await done(page, `small ${width}`);
+  }
+  ok('menus and Panel parts in a small docked palette');
+
+  // floating, the scroll bar and the grip on the window's edge are both to be had
+  const page = await open(browser, base, { width: 260, height: 400, dsf: 1 });
+  const SCROLL_BAR = 8;
+  const inBar = await page.evaluate((bar) => {
+    const box = document.querySelector('.body').getBoundingClientRect();
+    return document.elementFromPoint(box.right - bar / 2, box.top + 60).className;
+  }, SCROLL_BAR);
+  assert.equal(inBar, 'body', 'the middle of the scroll bar is not under the grip');
+  assert.equal(await page.evaluate(() => document.elementFromPoint(innerWidth - 2, 200).className), 'grip');
+  await done(page, 'scroll bar');
+  ok('the scroll bar is clear of the grip');
 }
 
 // ── nothing runs off the side at the narrowest widths ──
