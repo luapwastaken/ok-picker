@@ -400,6 +400,72 @@ if (wanted('palette')) {
   ok('Check, Vary and Layers over a palette');
 }
 
+// ── toasts in a palette: the canvas has the focus, so nothing about them may wait for it ──
+if (wanted('toasts')) {
+  const page = await open(browser, base, { width: 260, height: 520, dsf: 1 });
+  await page.evaluate(() => {
+    Document.prototype.hasFocus = () => false;
+    dispatchEvent(new Event('blur'));
+  });
+  const toasts = () =>
+    page.$$eval('.toasts > :not([data-leaving])', (all) =>
+      all.filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => el.textContent),
+    );
+  const undo = async () => {
+    await page.evaluate(() => {
+      const shown = [...document.querySelectorAll('.toasts button')].filter(
+        (button) => button.textContent === 'Undo' && getComputedStyle(button).visibility === 'visible',
+      );
+      shown[0].click();
+    });
+    await wait(150);
+  };
+  const rowCount = () => page.$$eval('.krow', (all) => all.length);
+  const remove = async () => {
+    await page.$eval('.krow .kx', (button) => button.click());
+    await wait(80);
+    await press(page, 'Remove');
+  };
+  await press(page, 'Add to palette');
+  await press(page, 'Palette');
+  for (const colour of [
+    [10, 90, 200],
+    [200, 90, 10],
+  ]) {
+    await csp(page, ...colour);
+    await press(page, 'Add colour');
+  }
+  await remove();
+  await remove();
+  assert.deepEqual(await toasts(), ['Colours removedUndo'], 'one toast at a time, and no Ctrl+Z: that is the canvas');
+  await undo();
+  assert.equal(await rowCount(), 1);
+  await undo();
+  assert.equal(await rowCount(), 2, 'the one before is still to be had');
+  await remove();
+  await csp(page, 90, 200, 10);
+  await press(page, 'Add colour');
+  await wait(150);
+  assert.ok(
+    !(await toasts()).some((words) => words.includes('Undo')),
+    'Undo would take the colour added since along: it is no longer offered',
+  );
+
+  await remove();
+  const covered = () =>
+    page.evaluate(() => {
+      document.querySelector('.body').scrollTo(0, 1e5);
+      const button = [...document.querySelectorAll('.tool .gbtn')].at(-1).getBoundingClientRect();
+      return button.bottom > document.querySelector('.toasts > :last-child').getBoundingClientRect().top;
+    });
+  await wait(200);
+  assert.equal((await toasts()).length, 1);
+  assert.equal(await covered(), false, 'the last button can be scrolled clear of a toast');
+  await wait(8400);
+  assert.deepEqual(await toasts(), [], 'it goes by itself although the window is not active');
+  await done(page, 'toasts');
+  ok('toasts: one at a time, gone after 8 s without the focus, Undo only while nothing else has changed');
+}
 // ── Check on a palette, Suggest, and what a colour can be told ──
 if (wanted('check')) {
   {

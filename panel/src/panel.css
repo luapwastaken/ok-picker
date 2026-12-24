@@ -569,3 +569,23 @@ button {
   height: var(--btn-xs);
   font-size: var(--fs-meta);
 }
+
+/* one toast at a time: three would cover a small palette. The newest is in front; one behind it shows once that is gone */
+.toasts > :not([style*='--slot: 0']) {
+  visibility: hidden;
+}
+/* what the status or a toast covers can be scrolled clear of it */
+.frame:has(> .status) {
+  --covered: 26px;
+}
+[data-platform='android'] .frame {
+  --covered: 0px;
+}
+.frame:has(.toasts > *) {
+  --covered: calc(var(--toast-h) + 12px);
+}
+.body::after {
+  content: '';
+  display: block;
+  height: var(--covered, 0px);
+}

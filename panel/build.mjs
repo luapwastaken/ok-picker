@@ -23,20 +23,18 @@ const plugin = {
       const to = standin(norm(path.relative(SRC, path.join(a.resolveDir, a.path))));
       return to ? { path: to } : undefined;
     });
-    // Web views before 111 have neither oklch() nor `in srgb` in a gradient: there, hex and the plain gradient
-    const older = (filter, swaps) =>
+    const swap = (filter, swaps, more = '') =>
       b.onLoad({ filter }, (a) => {
         let code = readFileSync(a.path, 'utf8');
         for (const [was, now] of swaps) {
           if (!code.match(was)) throw new Error(`${path.basename(a.path)} has changed in Design Tools: ${was}`);
           code = code.replace(was, now);
         }
-        return {
-          contents: `${code}\nfunction NEW_CSS() { return CSS.supports('color', 'oklch(0 0 0)'); }\n`,
-          loader: path.extname(a.path).slice(1),
-          resolveDir: path.dirname(a.path),
-        };
+        return { contents: code + more, loader: path.extname(a.path).slice(1), resolveDir: path.dirname(a.path) };
       });
+    // Web views before 111 have neither oklch() nor `in srgb` in a gradient: there, hex and the plain gradient
+    const older = (filter, swaps) =>
+      swap(filter, swaps, "\nfunction NEW_CSS() { return CSS.supports('color', 'oklch(0 0 0)'); }\n");
     older(/shared[\\/]color[\\/]index\.ts$/, [[/^  return `oklch\(/m, '  if (!NEW_CSS()) return toHex(o);\n$&']]);
     older(/PickerWheel\.tsx$/, [[/conic-gradient\(in srgb, /g, "conic-gradient(${NEW_CSS() ? 'in srgb, ' : ''}"]]);
     older(/pickerModels\.ts$/, [
@@ -45,6 +43,12 @@ const plugin = {
     ]);
     older(/Ticks\.tsx$/, [
       [/`round\((calc\(.*?\)), 1px\)`/, "(CSS.supports('left', 'round(1px, 1px)') ? `round($1, 1px)` : `$1`)"],
+    ]);
+    // A toast's clock stands still while the window is not the active one. A palette hardly ever is: the canvas has the
+    // focus, and the toast stayed over the controls for good.
+    swap(/ui[\\/]toast\.ts$/, [
+      [/new Set\(document\.hasFocus\(\) \? \[\] : \['blur'\]\)/, 'new Set()'],
+      [/(hold\(id: string \| null, reason: string\) \{)/, "$1\n    if (reason === 'blur') return;"],
     ]);
     // CopyAs keeps its format in a module variable: its setter is exported here so the panel's menu can set it too
     b.onLoad({ filter: /CopyAs\.tsx$/ }, (a) => ({

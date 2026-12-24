@@ -7,6 +7,7 @@ import { toggleValueLock, usePickerStyle } from 'dt:renderer/ui/PickerStyles.tsx
 import { Grip, TitleBar } from './title.tsx';
 import { MenuHost } from 'dt:renderer/ui/Menu.tsx';
 import { ToastHost } from 'dt:renderer/ui/Toast.tsx';
+import { toast } from 'dt:renderer/ui/toast.ts';
 import s from 'dt:renderer/ui/Picker.module.css';
 import { Boxes, css } from './boxes.tsx';
 import { PARTS } from './parts/index.tsx';
@@ -163,7 +164,7 @@ function App() {
         </filter>
       </svg>
       <MenuHost />
-      <ToastHost />
+      <ToastHost className="toasts" />
     </div>
   );
 }
@@ -187,6 +188,7 @@ declare global {
 }
 
 addEventListener('contextmenu', (e) => e.preventDefault());
+toast.ctrlZOff = () => true; // Ctrl+Z is the canvas's: a toast has only its button
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
