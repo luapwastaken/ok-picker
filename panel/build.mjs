@@ -25,6 +25,8 @@ const plugin = {
     });
     // Web views before 111 have neither oklch() nor `in srgb` in a gradient: there, hex and the plain gradient
     const older = (filter, swaps) =>
+      swapped(filter, swaps, "\nfunction NEW_CSS() { return CSS.supports('color', 'oklch(0 0 0)'); }\n");
+    const swapped = (filter, swaps, more = '') =>
       b.onLoad({ filter }, (a) => {
         let code = readFileSync(a.path, 'utf8');
         for (const [was, now] of swaps) {
@@ -32,7 +34,7 @@ const plugin = {
           code = code.replace(was, now);
         }
         return {
-          contents: `${code}\nfunction NEW_CSS() { return CSS.supports('color', 'oklch(0 0 0)'); }\n`,
+          contents: code + more,
           loader: path.extname(a.path).slice(1),
           resolveDir: path.dirname(a.path),
         };
@@ -45,6 +47,15 @@ const plugin = {
     ]);
     older(/Ticks\.tsx$/, [
       [/`round\((calc\(.*?\)), 1px\)`/, "(CSS.supports('left', 'round(1px, 1px)') ? `round($1, 1px)` : `$1`)"],
+    ]);
+    // Design Tools keeps a message up while its window is not the active one. The panel hardly ever is (the canvas has the
+    // focus), so there a message stayed for good, over the controls at the bottom. A panel this small also shows a plain
+    // one for less time, and only the newest.
+    swapped(/ui[\\/]toast\.ts$/, [
+      [/document\.hasFocus\(\) \? \[\] : \['blur'\]/, '[]'],
+      [/hold\(id: string \| null, reason: string\) \{/, "$&\n    if (reason === 'blur') return;"],
+      [/8000 : 5000\)/, '8000 : 2500)'],
+      [/show\(o: ToastOptions\): string \{/, "$&\n    if (o.kind !== 'error' && !o.undo) o = { key: 'notice', ...o };"],
     ]);
     // CopyAs keeps its format in a module variable: its setter is exported here so the panel's menu can set it too
     b.onLoad({ filter: /CopyAs\.tsx$/ }, (a) => ({
