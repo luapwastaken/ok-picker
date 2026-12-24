@@ -55,6 +55,27 @@ const plugin = {
   },
 };
 
+// The icon package's own index reads all 1,500 icons, which made up nearly the whole build. Each file gets an index of
+// only the icons it names.
+const icons = {
+  name: 'icons',
+  setup(bundler) {
+    const PACKAGE = '@phosphor-icons/react';
+    bundler.onResolve({ filter: /^@phosphor-icons\/react$/ }, (found) => ({
+      path: found.importer,
+      namespace: 'icons',
+    }));
+    bundler.onLoad({ filter: /.*/, namespace: 'icons' }, (found) => {
+      const code = readFileSync(found.path, 'utf8');
+      const list = code.match(/import\s*\{([^}]*)\}\s*from '@phosphor-icons\/react'/)[1];
+      const names = list.split(',').map((entry) => entry.trim().split(/\s+as\s+/)[0]);
+      const line = (name) => `export { ${name} } from '${PACKAGE}/dist/csr/${name.replace(/Icon$/, '')}';`;
+      const icon = (name) => name && !name.startsWith('type ');
+      return { contents: names.filter(icon).map(line).join('\n'), resolveDir: here };
+    });
+  },
+};
+
 const out = path.join(here, 'dist');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, 'assets'), { recursive: true });
@@ -70,7 +91,7 @@ await build({
   loader: { '.css': 'css', '.woff2': 'dataurl', '.svg': 'dataurl' },
   define: { 'import.meta.env.DEV': 'false', 'process.env.NODE_ENV': '"production"' },
   banner: { js: `/* OK Picker. Design Tools ${readFileSync(path.join(DT, 'COMMIT'), 'utf8').trim()} */` },
-  plugins: [plugin],
+  plugins: [plugin, icons],
   logLevel: 'info',
 });
 cpSync(path.join(here, 'index.html'), path.join(out, 'index.html'));

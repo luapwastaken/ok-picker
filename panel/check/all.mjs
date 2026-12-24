@@ -4,18 +4,26 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const run = (file) =>
+const run = (what) =>
   new Promise((done) => {
-    const child = spawn(process.execPath, [fileURLToPath(new URL(file, import.meta.url))]);
+    const [file, ...part] = what.split(' ');
+    const child = spawn(process.execPath, [fileURLToPath(new URL(file, import.meta.url)), ...part]);
     let said = '';
     child.stdout.on('data', (part) => (said += part));
     child.stderr.on('data', (part) => (said += part));
     child.on('close', (code) => {
-      console.log(`\n── ${file}\n${said.trimEnd()}`);
-      done(code === 0 ? null : file);
+      console.log(`\n── ${what}\n${said.trimEnd()}`);
+      done(code === 0 ? null : what);
     });
   });
-const CHECKS = ['types.mjs', 'framework.mjs', 'penmenu.mjs', 'tools.mjs', 'photoshop.mjs'];
+const TOOLS = ['tabs', 'ramp', 'mix', 'harmony', 'light', 'palette', 'check', 'pictures', 'parts', 'widths'];
+const CHECKS = [
+  'types.mjs',
+  'framework.mjs',
+  'penmenu.mjs',
+  'photoshop.mjs',
+  ...TOOLS.map((part) => `tools.mjs ${part}`),
+];
 const results = [await run('../build.mjs')];
 if (!results[0]) results.push(await run('verify.mjs'), ...(await Promise.all(CHECKS.map(run))));
 const failed = results.filter(Boolean);
