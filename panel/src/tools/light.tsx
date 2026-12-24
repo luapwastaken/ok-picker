@@ -47,6 +47,28 @@ export function LightTool(p: PartProps) {
   const rig = rigOf(r, strengths, { rim: s.rim, ground: s.ground });
   const { zones } = zonesOf(r.base, r.material, rig);
   const pick = (c: Oklch) => p.take('ramp', r.base, c);
+  // where the light comes from: right under the picture it turns
+  const sun = (
+    <>
+      <Slide
+        label="Angle"
+        value={s.azimuth}
+        min={-180}
+        max={180}
+        origin={0}
+        unit="°"
+        onChange={(azimuth) => store.set({ azimuth })}
+      />
+      <Slide
+        label="Height"
+        value={s.view === 'zones' ? Math.max(5, Math.min(85, s.elevation)) : s.elevation}
+        min={s.view === 'zones' ? 5 : -90}
+        max={s.view === 'zones' ? 85 : 90}
+        unit="°"
+        onChange={(elevation) => store.set({ elevation })}
+      />
+    </>
+  );
   return (
     <div className="tool">
       <Switch
@@ -61,6 +83,7 @@ export function LightTool(p: PartProps) {
       {s.view === 'object' && (
         <>
           <ObjectView p={p} r={r} azimuth={s.azimuth} elevation={s.elevation} />
+          {sun}
           <LightRow p={p} r={r} />
         </>
       )}
@@ -88,6 +111,7 @@ export function LightTool(p: PartProps) {
               ))}
             </div>
           </div>
+          {sun}
           <LightRow p={p} r={r} />
           <div className="picks" style={{ ['--in' as string]: 2 }}>
             <Pick
@@ -122,23 +146,6 @@ export function LightTool(p: PartProps) {
           ))}
         </>
       )}
-      <Slide
-        label="Angle"
-        value={s.azimuth}
-        min={-180}
-        max={180}
-        origin={0}
-        unit="°"
-        onChange={(azimuth) => store.set({ azimuth })}
-      />
-      <Slide
-        label="Height"
-        value={s.view === 'zones' ? Math.max(5, Math.min(85, s.elevation)) : s.elevation}
-        min={s.view === 'zones' ? 5 : -90}
-        max={s.view === 'zones' ? 85 : 90}
-        unit="°"
-        onChange={(elevation) => store.set({ elevation })}
-      />
       {s.view === 'zones' && (
         <Bar>
           {s.strengths && <Btn onClick={() => store.set({ strengths: null })}>Reset strengths</Btn>}

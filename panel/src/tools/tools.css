@@ -68,6 +68,17 @@
   font-size: var(--fs-meta);
   white-space: nowrap;
 }
+/* a switch whose two words do not say what they switch */
+.named {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.named > .gswitch {
+  flex: 1;
+}
 .gswitch button[aria-checked='true'] {
   background: var(--raise-hover);
   color: var(--ink);
@@ -450,13 +461,16 @@
   height: 22px;
   touch-action: none;
   cursor: ew-resize;
-  color: var(--ink-3);
+  color: var(--ink-2);
+}
+.gmid:hover {
+  color: var(--ink);
 }
 .gmid span {
   position: absolute;
   top: 45%;
   transform: translate(-50%, -50%);
-  font-size: 12px;
+  font-size: 16px;
   line-height: 1;
   pointer-events: none;
 }

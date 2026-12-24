@@ -106,15 +106,18 @@ export function LayersTool(p: PartProps) {
           );
         })}
       </div>
-      <Switch
-        label="Light mode"
-        value={s.mode}
-        options={[
-          ['screen', 'Screen'],
-          ['add', 'Add'],
-        ]}
-        onChange={(mode) => set({ mode })}
-      />
+      <div className="named">
+        <span aria-hidden="true">Light mode</span>
+        <Switch
+          label="Light mode"
+          value={s.mode}
+          options={[
+            ['screen', 'Screen'],
+            ['add', 'Add'],
+          ]}
+          onChange={(mode) => set({ mode })}
+        />
+      </div>
       <div className="layers">
         {rows.map((x) => {
           const mine = x.key === 'rim' || x.key === 'mood';
@@ -170,7 +173,7 @@ export function LayersTool(p: PartProps) {
           title="Blend in linear RGB"
           onClick={() => set({ space: s.space === 'linear' ? 'srgb' : 'linear' })}
         >
-          Linear
+          Linear blending
         </Btn>
         <span className="grow" />
         <Btn

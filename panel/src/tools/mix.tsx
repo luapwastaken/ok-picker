@@ -106,7 +106,7 @@ export function MixTool(p: PartProps) {
           </div>
           <div
             className="gmid"
-            title="Midpoint"
+            title="Midpoint (double-click: back to the middle)"
             {...dragOn((e) => store.set({ a, b, mid: Math.min(MID_MAX, Math.max(MID_MIN, along(e))) }))}
             onDoubleClick={() => store.set({ mid: 0.5 })}
           >
