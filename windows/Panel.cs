@@ -28,7 +28,7 @@ namespace OkPicker
         readonly JavaScriptSerializer json = new JavaScriptSerializer();
         CspClient client;
         CspColor? last;
-        string status = "connecting", statusDetail;
+        string status = "connecting";
         bool ready, typing, pressing, minimized, destroyed;
         /// <summary>Gives the page time to say that a press or a field is why the panel became active.</summary>
         readonly Timer handBack = new Timer { Interval = 200 };
@@ -162,14 +162,14 @@ namespace OkPicker
             client?.Close();
             client = null;
             last = null;
-            if (p == null) { SetStatus("unpaired", null); return; }
-            SetStatus("connecting", null);
+            if (p == null) { SetStatus("unpaired"); return; }
+            SetStatus("connecting");
             var c = client = new CspClient(p);
-            c.Status += (s, d) => Later(() =>
+            c.Status += s => Later(() =>
             {
                 if (client != c) return;
                 if (s == "unpaired") { settings.SavePairing(null); Connect(null); }
-                else SetStatus(s, d);
+                else SetStatus(s);
             });
             c.Color += x => Later(() => { if (client == c) { last = x; SendColor(x); } });
             c.Paired += x => Later(() => { if (client == c) settings.SavePairing(x); });
@@ -187,11 +187,10 @@ namespace OkPicker
             if (p != null && status == "unpaired" && !destroyed) Connect(p);
         }
 
-        void SetStatus(string s, string detail)
+        void SetStatus(string s)
         {
             status = s;
-            statusDetail = detail;
-            Page("onStatus", new { state = s, detail });
+            Page("onStatus", new { state = s });
         }
 
         void SendColor(CspColor c)
@@ -222,7 +221,7 @@ namespace OkPicker
             {
                 case "ready":
                     ready = true;
-                    Page("onStatus", new { state = status, detail = statusDetail });
+                    Page("onStatus", new { state = status });
                     if (last != null) SendColor(last.Value);
                     Page("onDock", settings.Docked);
                     Page("onAuto", Settings.OpenWithClipStudio);
