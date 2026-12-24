@@ -76,7 +76,7 @@ export function Switch<T extends string>({
 }: {
   options: readonly (readonly [T, string])[];
   value: T;
-  onChange(v: T): void;
+  onChange(v: NoInfer<T>): void;
   label: string;
 }) {
   return (

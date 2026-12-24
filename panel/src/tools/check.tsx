@@ -1,6 +1,7 @@
 // Check: do the palette's colours stay apart in grey, and for people who see colour differently; and what the
 // current colour is in print.
 import { useMemo } from 'react';
+import { CheckIcon } from '@phosphor-icons/react';
 import { cssColor, hexToOklch, inSrgb, toHex, toSrgbGamut, type Oklch } from 'dt:shared/color/index.ts';
 import { greyOf, valueOf } from 'dt:shared/color/value.ts';
 import { printInfo } from 'dt:shared/palette/checks.ts';
@@ -67,11 +68,12 @@ function Vision({ p, list }: { p: PartProps; list: Swatch[] }) {
   );
   const row = (name: string, show: (o: Oklch) => Oklch, x: Problem | null | undefined, more = 0) => (
     <div className="checkrow" key={name}>
-      <span className="hlbl">{name}</span>
+      <span className="checkhead">
+        <span className="hlbl">{name}</span>
+        {!x && <CheckIcon size={12} weight="bold" role="img" aria-label="Colours stay apart" />}
+      </span>
       {strip(show)}
-      {!x ? (
-        <span className="ok">Colours stay apart</span>
-      ) : (
+      {x && (
         <span className="pair2">
           {x.list.slice(0, 6).map((w) => (
             <button

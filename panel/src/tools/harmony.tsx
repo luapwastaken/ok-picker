@@ -1,4 +1,5 @@
 // Harmony: the colours that sit with the current one round the wheel.
+import { PlusIcon } from '@phosphor-icons/react';
 import type { Oklch } from 'dt:shared/color/index.ts';
 import { harmony, type HarmonyKind } from 'dt:shared/palette/harmony.ts';
 import { toast } from 'dt:renderer/ui/toast.ts';
@@ -6,6 +7,7 @@ import { baseFor, useAnchors } from '../model/anchor.ts';
 import { addRow, colourRow, current } from '../model/palettes.ts';
 import { Chips } from '../parts/chips.tsx';
 import type { PartProps } from '../parts/types.ts';
+import { ICON } from '../platform.ts';
 
 const KINDS: [HarmonyKind, string][] = [
   ['complementary', 'Complement'],
@@ -42,7 +44,7 @@ export function HarmonyTool(p: PartProps) {
                 toast.show({ message: `${name} added to ${current().name}` });
               }}
             >
-              +
+              <PlusIcon size={ICON} />
             </button>
           </div>
         );

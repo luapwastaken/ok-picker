@@ -372,7 +372,7 @@ if (wanted('palette')) {
     assert.ok(
       await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Back')),
     );
-    await press(page, 'Use');
+    await press(page, 'Save as palette');
     const v = await kept(page, 'palettes');
     assert.equal(v.at, v.list.at(-1).id, 'the variation is the open palette');
     await press(page, 'Subjects');

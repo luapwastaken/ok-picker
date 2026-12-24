@@ -11,16 +11,11 @@
 }
 .tabs {
   display: grid;
-  grid-template-columns: repeat(var(--two), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--two), minmax(min-content, 1fr));
   gap: 2px;
   padding: 2px;
   border-radius: var(--r-ctl);
   background: var(--well);
-}
-@container parts (max-width: 300px) {
-  .tabs {
-    grid-template-columns: repeat(min(3, var(--two)), minmax(0, 1fr));
-  }
 }
 /* one row where there is room, two even ones where there is not */
 @container parts (min-width: 440px) {
@@ -157,10 +152,28 @@
 .pickbtn:hover {
   background: var(--well-hover);
 }
-.pickbtn small {
-  color: var(--ink-3);
+.pickbtn small,
+.kelvin small {
+  color: var(--ink-2);
   font-size: 10px;
   line-height: 1;
+}
+/* the field fills its box, under its name */
+.kelvin {
+  position: relative;
+}
+.kelvin small {
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  z-index: 1;
+  pointer-events: none;
+}
+.kelvin input {
+  padding-top: 13px;
+}
+.kelvin input + span {
+  margin-top: 13px;
 }
 .pickval {
   display: flex;
@@ -201,11 +214,17 @@
 .slide > div {
   gap: 8px;
 }
+/* a scale under every slider of a tool is a lot of lines: the number beside it says the same */
+.slide > div > span + div > span {
+  display: none;
+}
 /* the narrowest columns */
-@container parts (max-width: 189px) {
+@container parts (max-width: 169px) {
   .tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+@container parts (max-width: 189px) {
   .tool .lit {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -444,7 +463,7 @@
 .lname small,
 .pair2 small,
 .cell small {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--fs-meta);
 }
 .tubes {
@@ -631,8 +650,11 @@
 .checkrow {
   display: contents;
 }
-.checks .hlbl:not(:first-child) {
-  margin-top: 6px;
+.checkhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
 }
 .ok {
   color: var(--ink-3);
@@ -731,6 +753,9 @@
 .pair2 .grow {
   flex: 1;
 }
+.checks > .slide {
+  margin: 0;
+}
 .checkrow + .slide {
-  margin-top: 8px !important;
+  margin-top: 6px;
 }

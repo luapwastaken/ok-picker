@@ -134,9 +134,7 @@ export function LightTool(p: PartProps) {
       />
       {s.view === 'zones' && (
         <Bar>
-          <Btn disabled={!s.strengths} onClick={() => store.set({ strengths: null })}>
-            Reset strengths
-          </Btn>
+          {s.strengths && <Btn onClick={() => store.set({ strengths: null })}>Reset strengths</Btn>}
           <span className="grow" />
           <Btn
             onClick={() => {

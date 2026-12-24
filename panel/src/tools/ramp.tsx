@@ -13,7 +13,7 @@ import { hold } from '../model/anchor.ts';
 import { rampStore, stepsOf, useRamp, type RampDef, type Step } from '../model/ramp.ts';
 import { sameValue } from '../model/vary.ts';
 import { useSize } from './size.ts';
-import { Bar, Btn, openMenu, Pick, Slide, sourceItems, Steps, Strip, useOpen } from './kit.tsx';
+import { Bar, Btn, openMenu, Pick, Slide, sourceItems, Steps, Strip, Switch } from './kit.tsx';
 import type { PartProps } from '../parts/types.ts';
 
 const set = rampStore.set;
@@ -53,6 +53,7 @@ export function LightRow({ p, r }: { p: PartProps; r: RampDef }) {
         items={() => [{ header: 'Shadow colour' }, ...sourceItems(p, (shadow) => set({ shadow }))]}
       />
       <div className="kelvin">
+        <small>Temp</small>
         <NumberField
           label="Temperature"
           hideLabel
@@ -69,10 +70,17 @@ export function LightRow({ p, r }: { p: PartProps; r: RampDef }) {
   );
 }
 
+type View = 'adjust' | 'curves' | 'same';
+const VIEWS: [View, string][] = [
+  ['adjust', 'Adjust'],
+  ['curves', 'Curves'],
+  ['same', 'Same value'],
+];
+
 export function RampTool(p: PartProps) {
   const r = useRamp(p.value);
   const steps = stepsOf(r);
-  const [open, toggle] = useOpen<'curves' | 'same'>();
+  const [view, setView] = useState<View>('adjust');
   const edited = steps.some((s) => s.edited);
   const pick = (c: Oklch) => p.take('ramp', r.base, c);
   const stepMenu = (i: number, el: HTMLElement) => {
@@ -114,38 +122,6 @@ export function RampTool(p: PartProps) {
         onMenu={stepMenu}
         marks={(i) => steps[i].step === 0}
       />
-      <Bar>
-        <Btn on={open === 'curves'} onClick={() => toggle('curves')}>
-          Curves
-        </Btn>
-        <Btn on={open === 'same'} onClick={() => toggle('same')}>
-          Same value
-        </Btn>
-        <span className="grow" />
-        <Btn onClick={keep}>Add to palette</Btn>
-      </Bar>
-      {open === 'curves' && <Curves r={r} steps={steps} />}
-      {open === 'curves' && edited && (
-        <Bar>
-          <Btn onClick={() => set({ edits: {} })}>Reset edited steps</Btn>
-        </Bar>
-      )}
-      {open === 'same' && (
-        <div className="alts">
-          {sameValue(r).map((a) => (
-            <button
-              key={a.hex}
-              type="button"
-              className="alt"
-              aria-label={`Use ${a.hex}`}
-              title={a.hex}
-              onClick={() => rebase(p, r, a.base)}
-            >
-              <Strip colours={a.steps.map((s) => s.oklch)} />
-            </button>
-          ))}
-        </div>
-      )}
       <div className="picks">
         <Pick
           label="Base"
@@ -195,33 +171,60 @@ export function RampTool(p: PartProps) {
           }
         />
       </div>
-      <LightRow p={p} r={r} />
-      <Slide
-        label="Push"
-        value={Math.round(r.push * 100)}
-        min={0}
-        max={200}
-        unit="%"
-        onChange={(v) => set({ push: v / 100 })}
-      />
-      <Slide
-        label="Hue shift"
-        value={Math.round(r.hueShift * 100)}
-        min={-100}
-        max={100}
-        origin={0}
-        unit="%"
-        onChange={(v) => set({ hueShift: v / 100 })}
-      />
-      <Slide
-        label="Saturation"
-        value={Math.round(r.sat * 100)}
-        min={-100}
-        max={100}
-        origin={0}
-        unit="%"
-        onChange={(v) => set({ sat: v / 100 })}
-      />
+      <Switch label="Ramp settings" options={VIEWS} value={view} onChange={setView} />
+      {view === 'adjust' && (
+        <>
+          <LightRow p={p} r={r} />
+          <Slide
+            label="Push"
+            value={Math.round(r.push * 100)}
+            min={0}
+            max={200}
+            unit="%"
+            onChange={(v) => set({ push: v / 100 })}
+          />
+          <Slide
+            label="Hue shift"
+            value={Math.round(r.hueShift * 100)}
+            min={-100}
+            max={100}
+            origin={0}
+            unit="%"
+            onChange={(v) => set({ hueShift: v / 100 })}
+          />
+          <Slide
+            label="Saturation"
+            value={Math.round(r.sat * 100)}
+            min={-100}
+            max={100}
+            origin={0}
+            unit="%"
+            onChange={(v) => set({ sat: v / 100 })}
+          />
+        </>
+      )}
+      {view === 'curves' && <Curves r={r} steps={steps} />}
+      {view === 'same' && (
+        <div className="alts">
+          {sameValue(r).map((a) => (
+            <button
+              key={a.hex}
+              type="button"
+              className="alt"
+              aria-label={`Use ${a.hex}`}
+              title={a.hex}
+              onClick={() => rebase(p, r, a.base)}
+            >
+              <Strip colours={a.steps.map((s) => s.oklch)} />
+            </button>
+          ))}
+        </div>
+      )}
+      <Bar>
+        {edited && <Btn onClick={() => set({ edits: {} })}>Reset edited steps</Btn>}
+        <span className="grow" />
+        <Btn onClick={keep}>Add to palette</Btn>
+      </Bar>
     </div>
   );
 }

@@ -35,6 +35,11 @@ export function VaryTool(p: PartProps) {
   const key = JSON.stringify([bases, like, s]);
   const cells = useMemo(() => cellsOf(bases, like, s), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const cell = cells[at];
+  /** cells made the same way are told apart by a number */
+  const names = cells.map((c, i) => {
+    const same = cells.filter((x) => x.label === c.label);
+    return same.length > 1 ? `${c.label} ${cells.slice(0, i + 1).filter((x) => x.label === c.label).length}` : c.label;
+  });
   const again = (patch: Parameters<typeof set>[0]) => {
     set({ path: [], ...patch });
     setAt(0);
@@ -63,13 +68,13 @@ export function VaryTool(p: PartProps) {
             className="cell"
             role="radio"
             aria-checked={i === at}
-            aria-label={`${c.label} ${i + 1}`}
+            aria-label={names[i]}
             onClick={() => setAt(i)}
           >
             {cellRamps(c, like).map((x, k) => (
               <Strip key={k} colours={x.steps.map((y) => y.oklch)} />
             ))}
-            <small>{c.label}</small>
+            <small>{names[i]}</small>
           </button>
         ))}
       </div>
@@ -99,7 +104,7 @@ export function VaryTool(p: PartProps) {
         )}
         <span className="grow" />
         <Btn disabled={!cell} onClick={use}>
-          Use
+          Save as palette
         </Btn>
       </Bar>
       {s.mode === 'colours' && (
