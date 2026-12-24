@@ -669,7 +669,19 @@ if (wanted('toasts')) {
   await remove();
   await remove();
   assert.deepEqual(await toasts(), ['Colours removedUndo'], 'one toast at a time, and no Ctrl+Z: that is the canvas');
+  const seen = page.evaluate(async () => {
+    let most = 0;
+    for (const end = performance.now() + 400; performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      const shown = [...document.querySelectorAll('.toasts > *')].filter(
+        (toast) => getComputedStyle(toast).visibility === 'visible',
+      );
+      most = Math.max(most, shown.length);
+    }
+    return most;
+  });
   await undo();
+  assert.equal(await seen, 1, 'nor does one on its way out lie over the one that shows');
   assert.equal(await rowCount(), 1);
   await undo();
   assert.equal(await rowCount(), 2, 'the one before is still to be had');

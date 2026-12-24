@@ -648,7 +648,8 @@ button {
 }
 
 /* one toast at a time: three would cover a small palette. The newest is in front; one behind it shows once that is gone */
-.toasts > :not([style*='--slot: 0']) {
+.toasts > :not([style*='--slot: 0']),
+.toasts:has(> :not([data-leaving])) > [data-leaving] {
   visibility: hidden;
 }
 /* what the status or a toast covers can be scrolled clear of it */
