@@ -62,31 +62,8 @@ function Popup({ open }: { open: OpenMenu }) {
   const keyHandler = useRef(onKey);
   keyHandler.current = onKey;
 
-  useEffect(() => {
-    const outside = (event: Event) => {
-      const target = event.target as Node;
-      if (!box.current?.contains(target) && !open.opts.owner?.contains(target)) menu.close();
-    };
-    const listen = (event: KeyboardEvent) => keyHandler.current(event);
-    const close = () => menu.close();
-    // the window is active for a moment on every press: only one that stays inactive was left
-    const left = () => setTimeout(() => !document.hasFocus() && menuStore.get() === open && menu.close(), 200);
-    addEventListener('keydown', listen, true);
-    addEventListener('pointerdown', outside, true);
-    addEventListener('scroll', outside, true);
-    addEventListener('blur', left);
-    addEventListener('resize', close);
-    return () => {
-      removeEventListener('keydown', listen, true);
-      removeEventListener('pointerdown', outside, true);
-      removeEventListener('scroll', outside, true);
-      removeEventListener('blur', left);
-      removeEventListener('resize', close);
-    };
-  }, []);
-
   // below what opened it, above where there is no room, and always whole inside the window
-  useLayoutEffect(() => {
+  const place = () => {
     const el = box.current!;
     const { anchor } = open;
     const below = anchor.bottom + EDGE;
@@ -95,7 +72,35 @@ function Popup({ open }: { open: OpenMenu }) {
     const inside = (at: number, size: number, room: number) => Math.max(EDGE, Math.min(at, room - EDGE - size));
     el.style.left = `${inside(anchor.left, el.offsetWidth, innerWidth)}px`;
     el.style.top = `${inside(fits || above < EDGE ? below : above, el.offsetHeight, innerHeight)}px`;
-    el.focus({ preventScroll: true });
+  };
+
+  // A row that comes in elsewhere (a colour settling in Recent) scrolls the page, and in Compact resizes the window. Only
+  // a hand's own scrolling closes the menu: the wheel here, a finger or the scroll bar with its press.
+  useEffect(() => {
+    const outside = (event: Event) => {
+      const target = event.target as Node;
+      if (!box.current?.contains(target) && !open.opts.owner?.contains(target)) menu.close();
+    };
+    const listen = (event: KeyboardEvent) => keyHandler.current(event);
+    // the window is active for a moment on every press: only one that stays inactive was left
+    const left = () => setTimeout(() => !document.hasFocus() && menuStore.get() === open && menu.close(), 200);
+    addEventListener('keydown', listen, true);
+    addEventListener('pointerdown', outside, true);
+    addEventListener('wheel', outside, true);
+    addEventListener('blur', left);
+    addEventListener('resize', place);
+    return () => {
+      removeEventListener('keydown', listen, true);
+      removeEventListener('pointerdown', outside, true);
+      removeEventListener('wheel', outside, true);
+      removeEventListener('blur', left);
+      removeEventListener('resize', place);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    place();
+    box.current!.focus({ preventScroll: true });
   }, [levels.length]);
   useLayoutEffect(() => {
     box.current!.querySelector(`[data-index="${level.hot}"]`)?.scrollIntoView({ block: 'nearest' });

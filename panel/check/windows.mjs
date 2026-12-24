@@ -63,6 +63,30 @@ assert.ok(
 assert.equal((await calls('typing')).at(-1), false, 'and the keyboard goes back');
 ok('a menu row is chosen although the focus moves during the click');
 
+// a row coming in above scrolls the page and may resize the window: the menu stays. The wheel closes it.
+await wait(800); // Recent colours has taken its first one in
+await click('Material');
+const menuBox = () =>
+  page.evaluate(() => {
+    const box = document.querySelector('[role=menu]')?.getBoundingClientRect();
+    return box && [box.left, box.top, innerWidth - box.right, innerHeight - box.bottom].map(Math.round);
+  });
+await page.evaluate(() => (document.querySelector('.body').scrollTop -= 30));
+await wait(100);
+assert.ok(await menuBox(), 'the menu stays when the page moves by itself');
+await page.setViewport({ width: 220, height: 420, deviceScaleFactor: 1 });
+await wait(100);
+assert.ok(
+  (await menuBox())?.every((room) => room >= 0),
+  `and when the window is resized, inside it: ${await menuBox()}`,
+);
+await page.setViewport({ width: 260, height: 520, deviceScaleFactor: 1 });
+await page.mouse.move(2, 2); // beside the menu
+await page.mouse.wheel({ deltaY: 100 });
+await wait(100);
+assert.equal(await menuBox(), undefined, 'the wheel closes it');
+ok('a menu stays open while the page moves under it');
+
 // 3. a submenu takes the menu's place, on a click only, and leads back
 await click('Palette menu');
 const [sx, sy] = await byWords('Style');
