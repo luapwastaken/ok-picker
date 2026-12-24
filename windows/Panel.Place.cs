@@ -93,9 +93,10 @@ namespace OkPicker
                 return;
             }
             int dx = (int)(x - fromX), dy = (int)(y - fromY);
+            var nudged = Math.Abs(dx) + Math.Abs(dy) < Px(10);
             if (settings.Docked)
             {
-                if (edge != "title" || Math.Abs(dx) + Math.Abs(dy) < Px(10)) return;
+                if (edge != "title" || nudged) return;
                 Undock();
                 from.X = (int)Math.Max(from.X, x - Width + Px(20)) - dx; // the title stays under the pointer
             }
@@ -104,7 +105,7 @@ namespace OkPicker
             {
                 // the size can change on the way: the contents in Compact, another screen
                 r = new Rectangle(from.X + dx, from.Y + dy, Width, Height);
-                var over = palettes?.Find(p => p.Bounds.Contains((int)x, (int)y));
+                var over = nudged ? null : palettes?.Find(p => p.Bounds.Contains((int)x, (int)y));
                 if (phase == "end")
                 {
                     ghost?.Hide();
