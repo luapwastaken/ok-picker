@@ -60,7 +60,7 @@ if (wanted('tabs')) {
   for (const q of ['', 'docked=1', 'compact=1', 'platform=android', 'platform=android&compact=1']) {
     const page = await open(browser, base, { q });
     assert.deepEqual(
-      await page.$$eval('[role=tab]', (e) => e.map((x) => x.textContent)),
+      await page.$$eval('[role=tab]', (tabs) => tabs.map((tab) => tab.textContent)),
       ['Ramp', 'Mix', 'Harmony', 'Light', 'Layers', 'Palette', 'Check', 'Vary'],
       q,
     );
@@ -88,7 +88,7 @@ if (wanted('tabs')) {
         gradient: { mode: 'ramp', material: 'skin', push: 1, rsteps: 7 },
       },
     });
-    const tabs = await page.$$eval('[role=tab]', (e) => e.map((x) => x.textContent));
+    const tabs = await page.$$eval('[role=tab]', (tabs) => tabs.map((tab) => tab.textContent));
     assert.ok(!tabs.includes('Ramp') && tabs.length === 7, 'the pinned ramp has no tab: ' + tabs);
     assert.equal((await chips(page, 'Ramp')).length, 7, 'the ramp keeps its steps');
     await press(page, 'Palette');
@@ -110,6 +110,31 @@ if (wanted('tabs')) {
     await done(page, `Recent ${layout}`);
   }
   ok('the tools stay where they are while Recent fills up');
+  const sizes = [
+    { width: 260, height: 900 },
+    { width: 400, height: 700 },
+    { q: 'docked=1', width: 300, height: 800 },
+  ];
+  const tabsStay = async (size, pickerStyle) => {
+    const context = await browser.createBrowserContext();
+    const page = await open(context, base, { ...size, saved: { settings: { pickerStyle } } });
+    const places = [];
+    for (const name of ['Mix', 'Light', 'Ramp', 'Curves', 'Check']) {
+      await press(page, name);
+      await wait(60);
+      const tabs = await page.evaluate(
+        () => document.querySelector('.tabs').getBoundingClientRect().top + document.querySelector('.body').scrollTop,
+      );
+      places.push(tabs);
+    }
+    const where = `the tabs stay in place whatever tool is open: ${pickerStyle} ${size.width}x${size.height} (${places.join(', ')})`;
+    assert.ok(Math.max(...places) - Math.min(...places) < 1, where);
+    await done(page, where);
+    await context.close();
+  };
+  for (const size of sizes)
+    await Promise.all(['wheel', 'square', 'oklch', 'sliders'].map((pickerStyle) => tabsStay(size, pickerStyle)));
+  ok('the tabs and the picker stay in place from tool to tool');
   {
     const page = await open(browser, base, { height: 480 });
     for (const colour of [
@@ -843,7 +868,7 @@ if (wanted('parts')) {
     await place('Mix', 'Off');
     await place('Ramp', 'Pinned');
     await press(page, 'Done');
-    assert.deepEqual(await page.$$eval('[role=tab]', (e) => e.map((x) => x.textContent)), [
+    assert.deepEqual(await page.$$eval('[role=tab]', (tabs) => tabs.map((tab) => tab.textContent)), [
       'Harmony',
       'Light',
       'Layers',

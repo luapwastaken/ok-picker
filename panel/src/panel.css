@@ -357,6 +357,14 @@ button {
   min-height: 200px;
   max-height: 100cqw;
 }
+.parea[data-style='square'] {
+  max-height: calc(100cqw + 40px);
+}
+/* with a tool open the height is the same whatever the tool needs: or the tabs and the picker would move at every click */
+.parts:has(#tool) .parea:not([data-style='sliders']) {
+  flex: none;
+  height: 33vh;
+}
 .parea[data-style='wheel'] > div {
   --wheel: var(--pwheel, 232px);
   --ring: calc(var(--wheel) * 0.0862);
