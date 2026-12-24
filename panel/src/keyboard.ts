@@ -68,10 +68,12 @@ function onKey(event: KeyboardEvent) {
   entered = null;
   if ((event.key !== 'Enter' && event.key !== 'Escape') || menu.isOpen() || !isText(event.target)) return;
   const field = event.target as HTMLInputElement;
-  setTimeout(() => {
+  const leave = () => {
     if (field.getAttribute('aria-invalid') !== 'true') field.blur();
     report();
-  }, 50);
+  };
+  // the field selects its value again in the next frame, which would put the caret back in it
+  requestAnimationFrame(() => setTimeout(leave));
 }
 
 export function watchKeyboard() {
