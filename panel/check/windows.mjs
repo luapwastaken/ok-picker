@@ -150,6 +150,16 @@ await page.mouse.click(tx, ty, { delay: 40 });
 await wait(150);
 assert.equal((await calls('typing')).at(-1), false, 'a press elsewhere hands it back');
 assert.equal(await page.$eval('.phex input', (el) => el.value.toLowerCase()), '#00ff88', 'and what was typed counts');
+const caret = await page.$eval('.phex input', async (field) => {
+  field.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  field.focus();
+  field.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+  field.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+  field.setSelectionRange(1, 1);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  return [field.selectionStart, field.selectionEnd];
+});
+assert.deepEqual(caret, [1, 1], 'typing that starts at once is not selected again, or the next digit would replace it');
 ok('typing ends with Enter or a press elsewhere, and what was typed counts');
 
 assert.deepEqual(page.errors, []);

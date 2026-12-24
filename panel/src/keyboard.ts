@@ -8,7 +8,7 @@ import { isText } from './window.ts';
 
 let has = false;
 let pressing = false;
-/** the field the press under way has put the caret in */
+/** the field the press has put the caret in, until something is typed in it */
 let entered: HTMLInputElement | null = null;
 
 function report() {
@@ -30,12 +30,12 @@ function pressStarts(event: PointerEvent) {
 function pressEnds() {
   if (!pressing) return;
   pressing = false;
-  const field = entered;
-  entered = null;
   // after the click, which may open a menu or a field
   setTimeout(() => {
     // the press put the caret in the middle of the value: typing is to replace it
+    const field = entered;
     if (field && field === document.activeElement && field.selectionStart === field.selectionEnd) field.select();
+    entered = null;
     report();
     bridge.press(false);
   });
@@ -43,6 +43,7 @@ function pressEnds() {
 
 /** Enter and Escape are the end of typing, unless the field has something to say about what was typed */
 function onKey(event: KeyboardEvent) {
+  entered = null;
   if ((event.key !== 'Enter' && event.key !== 'Escape') || menu.isOpen() || !isText(event.target)) return;
   const field = event.target as HTMLInputElement;
   setTimeout(() => {
