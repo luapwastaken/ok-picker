@@ -665,6 +665,9 @@
 [data-platform='android'] .khead .kx {
   height: 30px;
 }
+.khead + .field {
+  margin-bottom: 4px;
+}
 .field {
   display: flex;
   gap: var(--tg);
@@ -742,9 +745,7 @@
 }
 .cell small {
   margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
 }
 .cell[aria-checked='true'] small {
   color: var(--ink);

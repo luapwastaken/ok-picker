@@ -7,6 +7,7 @@ import {
   ListIcon,
   MinusIcon,
   PaletteIcon,
+  SquareIcon,
   XIcon,
 } from '@phosphor-icons/react';
 import { usePanelMenu } from './panel-menu.ts';
@@ -85,7 +86,7 @@ export function TitleBar({ win, grey }: { win: PanelWindow; grey: boolean }) {
           aria-label={minimized ? 'Restore' : 'Minimize'}
           onClick={() => win.setMin(!minimized)}
         >
-          <MinusIcon size={TITLE_ICON} />
+          {minimized ? <SquareIcon size={TITLE_ICON} /> : <MinusIcon size={TITLE_ICON} />}
         </button>
       )}
       {!docked && (

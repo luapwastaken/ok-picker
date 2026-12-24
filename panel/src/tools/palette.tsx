@@ -156,7 +156,7 @@ export function PaletteTool(p: PartProps) {
         submenu: LIGHTS.map((l) => ({
           label: l.label,
           strip: [cssColor(l.light), cssColor(l.shadow)],
-          onSelect: () => setLight(l.light, l.shadow),
+          onSelect: () => undoable(`${l.label} on every ramp`, () => setLight(l.light, l.shadow)),
         })),
       },
       ...(android
@@ -194,7 +194,7 @@ export function PaletteTool(p: PartProps) {
               label: 'Replace with current ramp',
               onSelect: () => {
                 const { follow: _, ...ramp } = { follow: false, ...rampAt(rampStore.get(), p.value) };
-                changeRow(r.id, { ramp });
+                undoable(`${r.name} replaced`, () => changeRow(r.id, { ramp }));
               },
             },
             { label: 'Hero ramp', checked: !!r.hero, onSelect: () => setHero(r.id, !r.hero) },
@@ -212,11 +212,25 @@ export function PaletteTool(p: PartProps) {
     openMenu(el, [
       {
         label: 'Set to current colour',
-        onSelect: () => changeRow(r.id, { colours: r.colours.map((c, k) => (k === i ? p.value : c)) }),
+        onSelect: () =>
+          undoable('Colour changed', () =>
+            changeRow(r.id, { colours: r.colours.map((c, k) => (k === i ? p.value : c)) }),
+          ),
       },
       { label: 'Rename', onSelect: () => setEntry({ what: 'colour', row: r, i, value: r.names?.[i] ?? '' }) },
       { label: 'Remove', danger: true, onSelect: () => removing('Colour', () => removeColour(r.id, i)) },
     ]);
+
+  /** the row being named, or one of its colours: the field comes up there */
+  const entryRow = entry?.what === 'row' ? entry.id : entry?.what === 'colour' ? entry.row.id : null;
+  const field = entry && (
+    <Field
+      entry={entry}
+      onChange={(value) => setEntry({ ...entry, value })}
+      onDone={done}
+      onCancel={() => setEntry(null)}
+    />
+  );
 
   return (
     <div className="tool">
@@ -261,14 +275,7 @@ export function PaletteTool(p: PartProps) {
           <DotsThreeIcon size={18} weight="bold" />
         </button>
       </div>
-      {entry && (
-        <Field
-          entry={entry}
-          onChange={(value) => setEntry({ ...entry, value })}
-          onDone={done}
-          onCancel={() => setEntry(null)}
-        />
-      )}
+      {!entryRow && field}
       {!has && <Note>No colours yet</Note>}
       {has && (
         <div
@@ -292,6 +299,7 @@ export function PaletteTool(p: PartProps) {
                   <DotsThreeIcon size={16} weight="bold" />
                 </button>
               </div>
+              {entryRow === r.id && field}
               <Chips
                 chips={coloursOf(pal, r).map((oklch, k) => ({ oklch, label: r.names?.[k] }))}
                 current={p.value}

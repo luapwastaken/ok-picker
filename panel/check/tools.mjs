@@ -110,6 +110,36 @@ if (wanted('tabs')) {
     await done(page, `Recent ${layout}`);
   }
   ok('the tools stay where they are while Recent fills up');
+  {
+    const page = await open(browser, base, { height: 480 });
+    for (const colour of [
+      [40, 90, 160],
+      [90, 140, 60],
+      [200, 40, 120],
+    ]) {
+      await csp(page, ...colour);
+      await wait(800);
+    }
+    const recent = () => chips(page, 'Recent colours');
+    const order = JSON.stringify(await recent());
+    const back = () => page.$eval('.prev', (el) => el.ariaLabel);
+    await page.click('[aria-label="Recent colours"] .chip:nth-child(3)');
+    await wait(900);
+    assert.equal(JSON.stringify(await recent()), order, 'a recent colour used again keeps its place');
+    assert.match(await back(), /#c82878/, 'the previous colour is the one before the click');
+    await page.click('.prev');
+    await wait(900);
+    assert.match(await back(), /#285aa0/, 'and going back swaps the two');
+    await press(page, 'Light');
+    await wait(150);
+    const [box, body] = await page.evaluate(() =>
+      ['.toolbox', '.body'].map((find) => document.querySelector(find).getBoundingClientRect().toJSON()),
+    );
+    const seen = Math.min(box.bottom, body.bottom) - Math.max(box.top, body.top);
+    assert.ok(seen > body.height * 0.9, `a tool opened in a low panel comes into view: ${Math.round(seen)}px of it`);
+    await done(page, 'recent and view');
+  }
+  ok('recent colours keep their places, going back swaps, an opened tool is in view');
 }
 
 // ── Ramp ──

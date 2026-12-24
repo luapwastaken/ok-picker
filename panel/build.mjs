@@ -54,6 +54,8 @@ const plugin = {
       [/8000 : 5000\)/, '8000 : 2500)'],
       [/show\(o: ToastOptions\): string \{/, "$&\n    if (o.kind !== 'error' && !o.undo) o = { key: 'notice', ...o };"],
     ]);
+    // a held track is marked, for the panel to draw it paler than one that moves
+    swap(/PickerChannel\.tsx$/, [[/data-track=\{label\}/, "$& data-held={locked ? '' : undefined}"]]);
     // CopyAs keeps its format in a module variable: its setter is exported here so the panel's menu can set it too
     swap(/CopyAs\.tsx$/, [], 'export { remember as setCopyFormat };');
     // pressing the button of the open menu again closes it (Match, Copy as)

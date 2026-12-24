@@ -1,7 +1,7 @@
 import './eyedropper.ts'; // first: Picker.tsx reads globalThis.EyeDropper when it loads
 import { StrictMode, useEffect, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { hexToOklch } from 'dt:shared/color/index.ts';
+import { hexToOklch, toHex } from 'dt:shared/color/index.ts';
 import { greyMatrix } from 'dt:shared/color/value.ts';
 import { toggleValueLock, usePickerStyle } from 'dt:renderer/ui/PickerStyles.tsx';
 import { Grip, TitleBar } from './title.tsx';
@@ -83,7 +83,10 @@ function App() {
   // what Match can take a value from: the sub colour, the last few used, and the palette
   const matchList = [
     ...(sub ? [{ name: 'Sub colour', oklch: hexToOklch(css(sub)) }] : []),
-    ...recentColours.slice(1, 5).map((h) => ({ name: `Recent ${h}`, oklch: hexToOklch(h) })),
+    ...recentColours
+      .filter((h) => h !== toHex(value).toLowerCase())
+      .slice(0, 4)
+      .map((h) => ({ name: `Recent ${h}`, oklch: hexToOklch(h) })),
     ...palette.rows.slice(0, 8).map((r) => ({ name: r.name, oklch: r.ramp ? r.ramp.base : coloursOf(palette, r)[0] })),
   ];
 

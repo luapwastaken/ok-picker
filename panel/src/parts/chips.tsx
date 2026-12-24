@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cssColor, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { menu } from 'dt:renderer/ui/menu.ts';
+import { android } from '../platform.ts';
 import './chips.css';
 
 export type Chip = { oklch: Oklch; label?: string; mark?: boolean };
@@ -69,7 +70,7 @@ export function Chips({ chips, current, onPick, onMenu, label, plain, min }: Pro
             data-on={hex === now || undefined}
             data-mark={c.mark || undefined}
             aria-label={name}
-            title={name}
+            title={onMenu && !android ? `${name}\nRight click for more` : name}
             style={{ background: cssColor(c.oklch) }}
             onClick={() => {
               if (!long.current) onPick(c.oklch, i);

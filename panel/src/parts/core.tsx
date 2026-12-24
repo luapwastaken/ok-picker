@@ -1,6 +1,6 @@
 // The 1.0 panel's pieces as parts, each in its Full and its Compact look, plus Sliders (A2). Composed from
 // Design Tools' exported picker pieces, as compact.tsx was.
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { ArrowCounterClockwiseIcon, LockSimpleIcon, LockSimpleOpenIcon, WarningIcon } from '@phosphor-icons/react';
 import { cssColor, hexToOklch, inSrgb, READOUT_TOL, toHex, toSrgbGamut, type Oklch } from 'dt:shared/color/index.ts';
 import { fromHex } from 'dt:shared/color/picker.ts';
@@ -35,7 +35,8 @@ import { pickFromScreen } from 'dt:renderer/ui/Picker.tsx';
 import s from 'dt:renderer/ui/Picker.module.css';
 import { ICON, Tap, tap } from '../platform.ts';
 import { openMenu } from '../tools/kit.tsx';
-import { useHistory } from './history.ts';
+import { usePrevious } from './history.ts';
+import { eyedropperArmed, subscribeEyedropper } from '../eyedropper.ts';
 import { useParts } from './store.ts';
 import type { PartProps } from './types.ts';
 
@@ -192,11 +193,7 @@ export function NumbersPart(p: PartProps) {
           />
         ))}
       </div>
-      {model === 'cmyk' && (
-        <p className={s.note}>
-          ≈ Estimate from sRGB, no ICC profile. Four inks have no flat plane, so the area stays saturation by brightness
-        </p>
-      )}
+      {model === 'cmyk' && <p className={s.note}>≈ Estimate from sRGB, no ICC profile</p>}
     </>
   );
 }
@@ -300,8 +297,7 @@ export function HoldsPart(p: PartProps) {
 
 /** C2: the colour before the last change; a tap goes back, a second tap swaps again */
 function Previous({ p }: { p: PartProps }) {
-  const now = toHex(p.value).toLowerCase();
-  const prev = useHistory().find((h) => h !== now);
+  const prev = usePrevious(toHex(p.value).toLowerCase());
   if (!prev) return null;
   return (
     <Tooltip content={`Previous colour: ${tap} to go back`}>
@@ -324,6 +320,7 @@ export function HexPart(p: PartProps) {
   const style = usePickerStyle();
   const { value } = p;
   const outside = !inSrgb(value, READOUT_TOL);
+  const armed = useSyncExternalStore(subscribeEyedropper, eyedropperArmed);
   const useSrgb = useSrgbOf(p);
   const pick = async () => {
     const got = await pickFromScreen();
@@ -343,7 +340,7 @@ export function HexPart(p: PartProps) {
             </Tooltip>
           )}
         </div>
-        <IconButton icon="colorize" size="sm" label="Eyedropper" onClick={() => void pick()} />
+        <IconButton icon="colorize" size="sm" label="Eyedropper" latched={armed} onClick={() => void pick()} />
         <IconButton
           icon="content_copy"
           size="sm"
@@ -358,7 +355,7 @@ export function HexPart(p: PartProps) {
       <div className={`${s.hexRow} phex`}>
         <Previous p={p} />
         <HexField value={value} steered className={s.hex} onBegin={p.g.onBegin} onChange={p.onChange} />
-        <IconButton icon="colorize" label="Eyedropper" onClick={() => void pick()} />
+        <IconButton icon="colorize" label="Eyedropper" latched={armed} onClick={() => void pick()} />
         <span className="copywide">
           <CopyAs value={value} />
         </span>

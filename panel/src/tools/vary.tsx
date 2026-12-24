@@ -96,7 +96,7 @@ export function VaryTool(p: PartProps) {
           <Btn
             onClick={() => {
               set({ path: s.path.slice(0, -1) });
-              setAt(0);
+              setAt(s.path.at(-1)! - 1); // the one these came from
             }}
           >
             Back

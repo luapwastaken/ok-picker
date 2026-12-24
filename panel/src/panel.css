@@ -439,6 +439,26 @@ button {
     flex-basis: 72px;
   }
 }
+/* a held track does not move, and looks it */
+[data-held] > i:first-child {
+  opacity: 0.35;
+}
+/* narrow: a track gets more of its row than its number, and the plane every other number under it */
+@container parts (max-width: 230px) {
+  .parts div:not(.crow):has(> [data-track]) {
+    grid-template-columns: minmax(0, 1fr) 68px;
+    gap: 6px;
+  }
+  .parts div[data-aside]:has(> [data-track]) {
+    grid-template-columns: minmax(0, 1fr) var(--ib-sm) 68px;
+  }
+  .parts div:not(.crow):has(> [data-track]) > :last-child {
+    width: 100% !important;
+  }
+  .parea[data-style='oklch'] > :first-child > :last-child span:nth-child(even) {
+    display: none;
+  }
+}
 /* very narrow: two number fields a row, and the hex row's buttons go under the field */
 @container parts (max-width: 195px) {
   .pnums[data-n] {
@@ -537,7 +557,11 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px 4px 14px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 10px 6px 14px;
+  background: var(--module);
   font-weight: 600;
 }
 .sheethead span {
