@@ -1,5 +1,5 @@
-// The ≡ menu under a pen (the S Pen reports hover): hovering a row must not open its submenu, a tap must.
-// A mouse still opens submenus on hover.
+// The ≡ menu under a pen (the S Pen reports hover) and a mouse: hovering a row must not open its submenu, which would land
+// under the pointer; a tap or a click must.
 import { launch, serve } from './lib.mjs';
 
 const { base, srv } = await serve();
@@ -48,10 +48,9 @@ for (const pointerType of ['pen', 'mouse']) {
   await settle();
 }
 console.log(results);
-const ok =
-  results['pen: hover opens Style'] === false &&
-  results['pen: tap opens Style'] === true &&
-  results['mouse: hover opens Style'] === true;
+const ok = ['pen', 'mouse'].every(
+  (pointer) => results[`${pointer}: hover opens Style`] === false && results[`${pointer}: tap opens Style`] === true,
+);
 console.log(ok ? 'PASS' : 'FAIL');
 await browser.close();
 srv.close();

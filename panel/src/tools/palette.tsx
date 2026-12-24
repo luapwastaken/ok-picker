@@ -350,7 +350,6 @@ function Field({
   useEffect(() => {
     el.current?.focus();
     el.current?.select();
-    bridge.typing(true);
   }, []);
   /** a pasted list comes in whole: an input field would join its lines */
   const onPaste = (e: ClipboardEvent) => {

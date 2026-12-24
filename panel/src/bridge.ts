@@ -69,7 +69,7 @@ export const bridge = {
     phase: Phase,
     e: { screenX: number; screenY: number; clientX: number; clientY: number },
   ) => {
-    if (!asAndroid) return call('drag', what, phase, e.screenX, e.screenY);
+    if (!asAndroid) return call('drag', what, phase, e.screenX, e.screenY, e.clientX, e.clientY);
     if (what === 'title') call('dragTitle', phase, e.clientX, e.clientY);
     else call('resize', what, phase, e.clientX, e.clientY);
   },
@@ -82,7 +82,9 @@ export const bridge = {
   ready: () => call('ready'),
 
   // Windows
-  /** a field needs the keyboard, or is done with it: the canvas has it the rest of the time */
+  /** a button or pen is down on the panel: the host leaves the focus alone until it is let go */
+  press: (on: boolean) => call('press', on),
+  /** a field or a menu needs the keyboard, or is done with it: the canvas has it the rest of the time */
   typing: (on: boolean) => call('typing', on),
   /** wait in the background from the Windows sign-in on, so the panel opens together with Clip Studio */
   auto: (on: boolean) => call('auto', on),

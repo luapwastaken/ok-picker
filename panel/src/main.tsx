@@ -23,6 +23,7 @@ import { eyedropperArmed, subscribeEyedropper } from './eyedropper.ts';
 import { bridge, type Display } from './bridge.ts';
 import { STATUS_TEXT, useProgram, type CspColor, type Status } from './program.ts';
 import { isText, useSize, useWindow, type Dock, type Skin } from './window.ts';
+import { watchKeyboard } from './keyboard.ts';
 import 'dt:renderer/styles/base.css';
 import './styles/csp-base.css';
 import './styles/csp-dark.css';
@@ -192,16 +193,4 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// Windows: the canvas keeps the keyboard: only a field that is clicked takes it, until it is done. (An inactive page gets no
-// focus events, so the click asks for it.)
-if (!android)
-  addEventListener('pointerup', (e) => {
-    if (isText(e.target)) bridge.typing(true);
-  });
-// (focusout also fires while the window itself is changing hands: only a field that was really left is done)
-if (!android)
-  addEventListener('focusout', () =>
-    setTimeout(() => {
-      if (!isText(document.activeElement)) bridge.typing(false);
-    }),
-  );
+if (!android) watchKeyboard();

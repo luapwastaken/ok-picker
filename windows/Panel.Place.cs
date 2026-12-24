@@ -38,15 +38,23 @@ namespace OkPicker
         }
 
         Rectangle from;
-        double fromX, fromY;
+        double fromX, fromY, originX, originY;
 
         /// <summary>
-        /// The page reports the pointer in screen coordinates, so a pen, a finger and a mouse all work the same.
+        /// The page reports the pointer in screen coordinates, so a pen, a finger and a mouse all work the same. Next to a
+        /// screen with another scale those start from somewhere else than Windows' own; where the pointer is in the page
+        /// (px, py) tells by how much, at the start, while the window stands still.
         /// </summary>
-        void Drag(string edge, string phase, double x, double y)
+        void Drag(string edge, string phase, double x, double y, double px, double py)
         {
-            x *= Dpi;
-            y *= Dpi;
+            if (phase == "start")
+            {
+                var page = web.PointToScreen(Point.Empty);
+                originX = page.X + (px - x) * Dpi;
+                originY = page.Y + (py - y) * Dpi;
+            }
+            x = originX + x * Dpi;
+            y = originY + y * Dpi;
             if (phase == "start")
             {
                 from = Bounds;

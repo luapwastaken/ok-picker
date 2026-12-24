@@ -10,7 +10,8 @@ import {
 } from 'dt:renderer/ui/PickerStyles.tsx';
 // @ts-expect-error build.mjs adds the setter
 import { useCopyFormat, setCopyFormat } from 'dt:renderer/ui/CopyAs.tsx';
-import { menu, type MenuItem } from 'dt:renderer/ui/menu.ts';
+import type { MenuItem } from 'dt:renderer/ui/menu.ts';
+import { openMenu } from './tools/kit.tsx';
 import { bridge } from './bridge.ts';
 import { android, photoshop } from './platform.ts';
 import type { PanelWindow } from './window.ts';
@@ -98,9 +99,6 @@ export function usePanelMenu(win: PanelWindow): (event: PointerEvent<HTMLButtonE
               },
             ]),
       );
-    menu.open(event.currentTarget.getBoundingClientRect(), items, {
-      owner: event.currentTarget,
-      width: android ? 220 : 180,
-    });
+    openMenu(event.currentTarget, items, android ? 220 : 180);
   };
 }

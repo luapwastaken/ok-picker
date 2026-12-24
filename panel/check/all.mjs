@@ -21,6 +21,7 @@ const CHECKS = [
   'types.mjs',
   'framework.mjs',
   'penmenu.mjs',
+  'windows.mjs',
   'photoshop.mjs',
   ...TOOLS.map((part) => `tools.mjs ${part}`),
 ];

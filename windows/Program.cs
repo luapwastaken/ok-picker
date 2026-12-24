@@ -15,7 +15,9 @@ namespace OkPicker
         {
             if (args.Contains("--check")) { Check.Run(); return; }
             // one copy per Windows session: starting it again shows the panel of the one that is running
-            var suffix = Environment.GetEnvironmentVariable("OKPICKER_DATA") == null ? "" : "-test";
+            // (and one more for each folder of test data)
+            var testData = Environment.GetEnvironmentVariable("OKPICKER_DATA");
+            var suffix = testData == null ? "" : "-test-" + testData.GetHashCode().ToString("x");
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "OkPickerForCsp-show" + suffix, out var first))
             {
                 if (!first) { show.Set(); return; }

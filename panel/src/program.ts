@@ -55,7 +55,8 @@ export function useProgram() {
   /** a colour has come from CSP or from a hand here: before that, the black placeholder is nobody's colour */
   const known = useRef(false);
 
-  // the last colour CSP reported, so a repeat (its busy flag flips at every stroke) changes nothing on screen
+  // the last colour CSP reported, so a repeat changes nothing on screen: its busy flag flips at every stroke, and at every
+  // colour sent, with the old colour still in place. Taking that for a new one would pull a slider back under the hand.
   const lastIn = useRef('');
   // Echo rule, widened: while the panel is dragged, CSP is polled every 30 ms and can report any colour sent in the
   // last moments, not only the newest. Each one counts as ours, or the picker jumps back a step (the jittery line).
@@ -68,7 +69,6 @@ export function useProgram() {
     const l = lastSent.current;
     if (l && l[0] === rgb[0] && l[1] === rgb[1] && l[2] === rgb[2]) return;
     lastSent.current = rgb;
-    lastIn.current = '';
     recent.current.set(rgb.join(','), performance.now());
     bridge.setColor(rgb[0], rgb[1], rgb[2]);
   }, []);
@@ -111,10 +111,10 @@ export function useProgram() {
       lastIn.current = key;
       const now = performance.now();
       for (const [k, at] of recent.current) if (now - at > ECHO_MS) recent.current.delete(k);
-      if (recent.current.has(key)) {
-        // an echo of something we sent: keep our own OKLCH
-        const l = lastSent.current;
-        if (l && key === l.join(',')) setMain({ r: c.r, g: c.g, b: c.b }); // the swatch shows only the newest
+      const newest = lastSent.current?.join(',');
+      if (key === newest || recent.current.has(key)) {
+        // an echo of something we sent (the newest however late: CSP may have been busy): keep our own OKLCH
+        if (key === newest) setMain({ r: c.r, g: c.g, b: c.b }); // the swatch shows only the newest
         return;
       }
       setMain({ r: c.r, g: c.g, b: c.b });

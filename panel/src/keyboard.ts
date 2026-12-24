@@ -1,0 +1,64 @@
+// Who has the keyboard. On Windows the canvas keeps it, so Clip Studio's shortcuts work: the panel has it only while a
+// field is being typed in or a menu is open. A press gives the panel the focus whatever the host does, and the host
+// hands it back when the press is over. Never during one: that would end a drag halfway and close the menu under the
+// pointer.
+import { menu, menuStore } from 'dt:renderer/ui/menu.ts';
+import { bridge } from './bridge.ts';
+import { isText } from './window.ts';
+
+let has = false;
+let pressing = false;
+/** the field the press under way has put the caret in */
+let entered: HTMLInputElement | null = null;
+
+function report() {
+  const needs = menu.isOpen() || isText(document.activeElement);
+  if (needs === has) return;
+  has = needs;
+  bridge.typing(needs);
+}
+
+function pressStarts(event: PointerEvent) {
+  pressing = true;
+  bridge.press(true);
+  const field = document.activeElement;
+  // a press anywhere else is the end of typing; most controls keep the focus where it is, so the field is left by hand
+  if (isText(field) && field !== event.target) (field as HTMLElement).blur();
+  entered = isText(event.target) && field !== event.target ? (event.target as HTMLInputElement) : null;
+}
+
+function pressEnds() {
+  if (!pressing) return;
+  pressing = false;
+  const field = entered;
+  entered = null;
+  // after the click, which may open a menu or a field
+  setTimeout(() => {
+    // the press put the caret in the middle of the value: typing is to replace it
+    if (field && field === document.activeElement && field.selectionStart === field.selectionEnd) field.select();
+    report();
+    bridge.press(false);
+  });
+}
+
+/** Enter and Escape are the end of typing, unless the field has something to say about what was typed */
+function onKey(event: KeyboardEvent) {
+  if ((event.key !== 'Enter' && event.key !== 'Escape') || menu.isOpen() || !isText(event.target)) return;
+  const field = event.target as HTMLInputElement;
+  setTimeout(() => {
+    if (field.getAttribute('aria-invalid') !== 'true') field.blur();
+    report();
+  }, 50);
+}
+
+export function watchKeyboard() {
+  addEventListener('pointerdown', pressStarts, true);
+  addEventListener('pointerup', pressEnds, true);
+  addEventListener('pointercancel', pressEnds, true);
+  // the release happened where the page could not see it
+  addEventListener('pointermove', (event) => event.buttons === 0 && pressEnds(), true);
+  addEventListener('keydown', onKey, true);
+  // (focusout also fires while the window itself changes hands, with the field still the active element)
+  for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(() => !pressing && report()));
+  menuStore.subscribe(report);
+}

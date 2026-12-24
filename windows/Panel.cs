@@ -29,7 +29,9 @@ namespace OkPicker
         CspClient client;
         CspColor? last;
         string status = "connecting", statusDetail;
-        bool ready, typing, minimized, destroyed;
+        bool ready, typing, pressing, minimized, destroyed;
+        /// <summary>Gives the page time to say that a press or a field is why the panel became active.</summary>
+        readonly Timer handBack = new Timer { Interval = 200 };
         int fitCss, titleCss = 18;
         bool lookingForCode;
 
@@ -48,6 +50,7 @@ namespace OkPicker
             ActiveControl = web;
             follow.Tick += (s, e) => Follow();
             follow.Start();
+            handBack.Tick += (s, e) => { handBack.Stop(); HandBack(); };
             // Clip Studio's window being dragged: go along at once, not at the next tick
             onMove = (hook, ev, h, obj, child, thread, time) => { if (h == csp && obj == 0 && home != null) Later(MoveAlong); };
             moveHook = Native.SetWinEventHook(
@@ -80,6 +83,7 @@ namespace OkPicker
             {
                 client?.Close();
                 follow.Dispose();
+                handBack.Dispose();
                 ghost?.Dispose();
                 Native.UnhookWinEvent(moveHook);
             }
@@ -134,6 +138,7 @@ namespace OkPicker
                 client.IdlePollMs = !Visible ? 2000 : Native.Pid(Native.GetForegroundWindow()) == cspPid || typing ? 100 : 1000;
             if (status == "unpaired" && !lookingForCode) LookForCode();
             ShowOrHide(); // along with Clip Studio when it is minimised
+            HandBack();
         }
 
         /// <summary>Asked for from the tray. If the palette it covers is not on screen, it floats instead.</summary>
@@ -231,13 +236,14 @@ namespace OkPicker
                 case "save": SaveFile((string)a[1], (string)a[3]); break;
                 case "auto": Settings.OpenWithClipStudio = (bool)a[1]; break;
                 case "typing": SetTyping((bool)a[1]); break;
+                case "press": pressing = (bool)a[1]; HandBack(); break;
                 case "frame": Frame((string)a[1]); break;
-                case "drag": Drag((string)a[1], (string)a[2], N(3), N(4)); break;
+                case "drag": Drag((string)a[1], (string)a[2], N(3), N(4), N(5), N(6)); break;
             }
         }
 
         /// <summary>
-        /// A field needs the keyboard, so the panel takes it for that long and then hands it back to the canvas.
+        /// A field or a menu needs the keyboard, so the panel takes it for that long and then hands it back to the canvas.
         /// </summary>
         void SetTyping(bool on)
         {
@@ -247,7 +253,17 @@ namespace OkPicker
             Native.SetWindowLongPtr(Handle, Native.GWL_EXSTYLE,
                 (IntPtr)(on ? ex & ~Native.WS_EX_NOACTIVATE : ex | Native.WS_EX_NOACTIVATE));
             if (on) Activate(Handle); // the form passes the focus on to the page, which keeps its focused field
-            else if (Native.GetActiveWindow() == Handle) Activate(csp);
+            else HandBack();
+        }
+
+        /// <summary>
+        /// The browser inside takes the focus on every press, whatever WM_MOUSEACTIVATE says. Clip Studio gets it back, so
+        /// its shortcuts keep working, but only once the press is over: taking the focus away under a held button ends
+        /// the drag and closes the menu being clicked.
+        /// </summary>
+        void HandBack()
+        {
+            if (!typing && !pressing && Native.GetActiveWindow() == Handle) Activate(csp);
         }
 
         /// <summary>
@@ -295,10 +311,8 @@ namespace OkPicker
         {
             if (m.Msg == 0x21 /* WM_MOUSEACTIVATE */ && !typing) { m.Result = (IntPtr)3 /* MA_NOACTIVATE */; return; }
             base.WndProc(ref m);
-            // The browser inside takes the focus on every press, whatever WM_MOUSEACTIVATE says. Hand it straight back,
-            // so Clip Studio's shortcuts keep working, even while a colour is being dragged here.
             if (m.Msg != 0x06 /* WM_ACTIVATE */) return;
-            if (((long)m.WParam & 0xFFFF) != 0) Later(() => { if (!typing) Activate(csp); });
+            if (((long)m.WParam & 0xFFFF) != 0) handBack.Start();
             else if (typing) Later(() => { if (Native.GetActiveWindow() != Handle) Page("onLeft", null); });
         }
     }

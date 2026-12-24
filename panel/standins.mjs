@@ -4,4 +4,5 @@ export const STANDINS = [
   'renderer/shell/core/settings.ts',
   'renderer/shell/core/ipc.ts',
   'renderer/ui/Tooltip.tsx',
+  'renderer/ui/Menu.tsx',
 ];

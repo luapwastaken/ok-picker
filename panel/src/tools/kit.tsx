@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { cssColor, hexToOklch, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { greyOf, valueOf } from 'dt:shared/color/value.ts';
-import { menu, type MenuItem } from 'dt:renderer/ui/menu.ts';
+import { menu, menuStore, type MenuItem } from 'dt:renderer/ui/menu.ts';
 import { Slider } from 'dt:renderer/ui/Slider.tsx';
 import type { ComponentProps } from 'react';
 import { css } from '../boxes.tsx';
@@ -12,8 +12,11 @@ import type { PartProps, Rgb } from '../parts/types.ts';
 import './tools.css';
 
 export const fromRgb = (c: Rgb): Oklch => hexToOklch(css(c));
+/** opens a menu at the button that was pressed; pressing it again closes the menu */
 export const openMenu = (el: HTMLElement, items: MenuItem[], width = 200): void =>
-  menu.open(el.getBoundingClientRect(), items, { owner: el, width });
+  menuStore.get()?.opts.owner === el
+    ? menu.close()
+    : menu.open(el.getBoundingClientRect(), items, { owner: el, width });
 
 /** a colour taken from the current, main or sub colour */
 export const sourceItems = (p: PartProps, take: (c: Oklch) => void): MenuItem[] => [

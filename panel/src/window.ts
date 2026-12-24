@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { bridge, type Display, type Edge } from './bridge.ts';
 import type { LayoutId } from './parts/store.ts';
 import { android } from './platform.ts';
+import { menu } from 'dt:renderer/ui/menu.ts';
 import { asked, keep, pick, stored } from './stored.ts';
 
 export type Theme = 'dark' | 'light';
@@ -116,8 +117,9 @@ export function useWindow() {
       }))
         root.setProperty(name, v);
     },
-    // the canvas was clicked while a field had the keyboard: the field takes what was typed
+    // the canvas was clicked while a field or a menu had the keyboard: the field takes what was typed
     onLeft: () => {
+      menu.close();
       if (isText(document.activeElement)) (document.activeElement as HTMLElement).blur();
     },
   };
