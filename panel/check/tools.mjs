@@ -943,6 +943,13 @@ if (wanted('small')) {
       all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
     );
     assert.deepEqual(hidden, [], `Panel parts at ${width}px`);
+    const clear = await page.evaluate(() => {
+      document.querySelector('.sheet').scrollTo(0, 400);
+      const row = document.querySelector('[data-part="numbers"]');
+      row.scrollIntoView({ block: 'nearest' });
+      return row.getBoundingClientRect().top - document.querySelector('.sheethead').getBoundingClientRect().bottom;
+    });
+    assert.ok(clear >= 0, `a row that comes into view is not under the head of Panel parts (${clear})`);
     await done(page, `small ${width}`);
   }
   ok('menus and Panel parts in a small docked palette');

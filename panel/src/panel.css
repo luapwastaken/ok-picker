@@ -559,6 +559,8 @@ button {
   flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* a row that comes into view by itself stops clear of the head, also when its words take two lines */
+  scroll-padding-top: calc(var(--ctl) + 28px);
   background: var(--module);
 }
 .sheethead {
@@ -663,4 +665,8 @@ button {
   content: '';
   display: block;
   height: var(--covered, 0px);
+}
+/* and what comes into view by itself (a tool just opened) stops clear of it */
+.body {
+  scroll-padding-bottom: var(--covered, 0px);
 }
