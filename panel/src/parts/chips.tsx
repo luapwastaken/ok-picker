@@ -69,7 +69,8 @@ export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
             {...(onMenu && {
               onContextMenu: (e) => {
                 e.preventDefault();
-                onMenu(i, e.currentTarget);
+                // Windows makes a right click of a pen's long press as well: the menu is open by then, and asking again closes it
+                if (!long.current) onMenu(i, e.currentTarget);
               },
               onPointerDown: (e) => {
                 long.current = false;
