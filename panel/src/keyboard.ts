@@ -32,6 +32,7 @@ function pressEnds() {
   pressing = false;
   // after the click, which may open a menu or a field
   setTimeout(() => {
+    if (pressing) return; // the next press is already under way, and its end is what counts
     // the press put the caret in the middle of the value: typing is to replace it
     const field = entered;
     if (field && field === document.activeElement && field.selectionStart === field.selectionEnd) field.select();

@@ -162,6 +162,21 @@ const caret = await page.$eval('.phex input', async (field) => {
 assert.deepEqual(caret, [1, 1], 'typing that starts at once is not selected again, or the next digit would replace it');
 ok('typing ends with Enter or a press elsewhere, and what was typed counts');
 
+// 6. the page was busy, so the next press came before the first was reported over: the host must not take that for its end
+await forget();
+await page.evaluate(async () => {
+  const press = (type) => document.body.dispatchEvent(new PointerEvent(type, { bubbles: true, buttons: 1 }));
+  press('pointerdown');
+  press('pointerup');
+  press('pointerdown');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+});
+assert.equal((await calls('press')).at(-1), true, 'a press that follows at once is not reported over while it is held');
+await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+await wait(50);
+assert.equal((await calls('press')).at(-1), false);
+ok('two presses in a row: the second one is not ended by the first');
+
 assert.deepEqual(page.errors, []);
 await browser.close();
 srv.close();
