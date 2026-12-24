@@ -90,13 +90,21 @@ button {
 .frame[data-min] .tab {
   background: var(--module-head);
 }
+/* rolled up to its title the window has no room for a menu, and nothing to turn grey */
+[data-platform='windows'] .frame[data-min] .title > .tb:is(:first-child, .tg) {
+  visibility: hidden;
+}
 
 .body {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 8px 10px 10px;
+  /* the scroll bar keeps its place while there is nothing to scroll (Compact's height follows its width, and would change it
+     back and forth), and stays clear of the grip on the window's edge */
+  scrollbar-gutter: stable;
+  margin-right: 4px;
+  padding: 8px 0 10px 10px;
 }
 
 /* only when there is something to say, over the bottom of the panel: nothing moves */
@@ -191,10 +199,11 @@ button {
 
 /* ── compact mode: the active style's control, then one strip. Everything scales from the body's width. ── */
 .frame[data-compact] .body {
-  padding: 8px 10px;
+  padding-bottom: 8px;
 }
 .frame[data-docked] .body {
-  padding: 6px 8px;
+  margin-right: 0;
+  padding: 6px 0 6px 8px;
 }
 .cmain {
   container-type: inline-size;
@@ -393,7 +402,7 @@ button {
   }
 }
 /* very narrow: two number fields a row, and the hex row's buttons go under the field */
-@container parts (max-width: 199px) {
+@container parts (max-width: 195px) {
   .parts div[data-n='3'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -425,7 +434,7 @@ button {
   flex: none;
   gap: 3px;
 }
-.frame[data-docked] .cbtn {
+.frame[data-docked] .chold .cbtn {
   flex: none;
   width: 24px;
   min-width: 0;
@@ -511,6 +520,9 @@ button {
   gap: 6px;
   padding: 4px 14px 8px;
 }
+.presets .cbtn {
+  min-width: max-content;
+}
 .plist {
   display: flex;
   flex-direction: column;
@@ -551,10 +563,11 @@ button {
   align-items: center;
   gap: 8px;
   min-height: var(--ctl);
+  flex-wrap: wrap;
 }
 .ptool > span {
   flex: 1;
-  min-width: 0;
+  min-width: max-content;
 }
 .ptool .gswitch {
   flex: none;

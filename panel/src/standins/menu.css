@@ -1,5 +1,6 @@
 /* over Design Tools' Menu.module.css: never wider than the panel */
 .pmenu.pmenu {
+  min-width: min(184px, 100vw - 8px);
   max-width: calc(100vw - 8px);
   transition: none;
 }
