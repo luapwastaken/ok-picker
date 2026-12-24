@@ -32,10 +32,13 @@ function report() {
 function pressStarts(event: PointerEvent) {
   pressing = true;
   bridge.press(true);
+  entered = isText(event.target) && document.activeElement !== event.target ? (event.target as HTMLInputElement) : null;
+}
+
+/** A press anywhere else is the end of typing; most controls keep the focus where it is, so the field is left by hand */
+function leaveField(event: PointerEvent) {
   const field = document.activeElement;
-  // a press anywhere else is the end of typing; most controls keep the focus where it is, so the field is left by hand
   if (isText(field) && field !== event.target) (field as HTMLElement).blur();
-  entered = isText(event.target) && field !== event.target ? (event.target as HTMLInputElement) : null;
 }
 
 function pressEnds() {
@@ -74,6 +77,8 @@ function onKey(event: KeyboardEvent) {
 
 export function watchKeyboard() {
   addEventListener('pointerdown', pressStarts, true);
+  // on the document, so after the window's listeners: a number field being left has to know of the press by then
+  document.addEventListener('pointerdown', leaveField, true);
   addEventListener('pointerup', pressEnds, true);
   addEventListener('pointercancel', pressEnds, true);
   addEventListener('lostpointercapture', pressEnds, true);

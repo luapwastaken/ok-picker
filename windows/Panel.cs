@@ -78,7 +78,10 @@ namespace OkPicker
         double Dpi => settings.Dpi / 96.0;
         int Px(double css) => (int)Math.Round(css * Dpi);
 
-        /// <summary>False once Clip Studio's window is gone: Windows destroys this one with it.</summary>
+        /// <summary>
+        /// False once Clip Studio's window is gone (Windows destroys this one with it) or the browser inside has died. The
+        /// host makes a new panel then, as soon as there is a Clip Studio.
+        /// </summary>
         public bool Alive => !destroyed && Native.IsWindow(csp);
 
         protected override void OnHandleDestroyed(EventArgs e) { destroyed = true; base.OnHandleDestroyed(e); }
@@ -132,6 +135,11 @@ namespace OkPicker
             core.WebMessageReceived += (s, e) =>
             {
                 if (json.DeserializeObject(e.WebMessageAsJson) is object[] m && m.Length > 0) OnPage(m[0] as string, m);
+            };
+            core.ProcessFailed += (s, e) =>
+            {
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited
+                    || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) destroyed = true;
             };
             core.SetVirtualHostNameToFolderMapping(
                 "okpicker.local",

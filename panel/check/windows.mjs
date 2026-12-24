@@ -142,23 +142,32 @@ assert.equal((await calls('typing')).at(-1), false, 'a press elsewhere hands it 
 assert.equal(await page.$eval('.phex input', (el) => el.value.toLowerCase()), '#00ff88', 'and what was typed counts');
 ok('typing ends with Enter or a press elsewhere, and what was typed counts');
 
-// 6. a text that is no colour: the message goes after the click that leaves the field, not from under it
+// 6. an entry that is refused: the message goes after the click that leaves the field, not from under it
 const hexText = () => page.$eval('.phex input', (el) => el.value.toLowerCase());
-const typeHex = async (text) => {
-  [fx, fy] = await fieldAt();
-  await page.mouse.click(fx, fy, { delay: 40 });
+const typeInto = async (field, text) => {
+  const [left, top] = await middle((find) => document.querySelector(find), field);
+  await page.mouse.click(left, top, { delay: 40 });
   await wait(80);
   await page.keyboard.type(text);
   await page.keyboard.press('Enter');
   await wait(120);
 };
 const isOpen = (tab) => page.$eval(`#tab-${tab}`, (el) => el.getAttribute('aria-selected') === 'true');
-await typeHex('zzz');
+await typeInto('.phex input', 'zzz');
 assert.ok(await page.$('.phex [role=alert]'), 'it says what is wrong');
 await click('Mix');
 assert.ok(await isOpen('mix'), 'the tab that was clicked opens');
 assert.equal(await page.$('.phex [role=alert]'), null, 'and the message is gone');
 assert.equal(await hexText(), '#00ff88', 'the colour is as it was');
+await typeInto('[aria-label="Value"]', '400');
+await page.mouse.move(...(await byWords('Harmony')).slice(0, 2));
+await page.mouse.down();
+await wait(80);
+assert.ok(await page.$('[role=alert]'), 'what is wrong with a number stays until the button is let go');
+await page.mouse.up();
+await wait(80);
+assert.ok(await isOpen('harmony'), 'and that click counts, too');
+assert.equal(await page.$('[role=alert]'), null);
 ok('a click while a field shows an error does what it was meant to do');
 
 // 7. Clip Studio is busy for a moment after every colour: nothing is said about that, only about a long wait
@@ -263,10 +272,37 @@ assert.equal(phases.at(-1), 'end');
 assert.equal((await calls('press')).at(-1), false, 'and so is the press');
 await page.mouse.up();
 ok('losing the mouse ends the drag of the window');
+
+// 12. a tooltip comes whole, and not once its control has been used: it would cover what the click opened
+const tip = () =>
+  page.evaluate(() => {
+    const box = document.querySelector('.tip')?.getBoundingClientRect();
+    return box && [box.left, box.top, innerWidth - box.right, innerHeight - box.bottom].map(Math.round);
+  });
+const hover = async (field) => {
+  const [left, top] = await middle((find) => document.querySelector(find), field);
+  await page.mouse.move(2, 2);
+  await page.mouse.move(left, top);
+  return [left, top];
+};
+for (const field of ['[aria-label="Value"]', '.copynarrow button']) {
+  await hover(field);
+  await wait(800);
+  assert.ok(
+    (await tip())?.every((room) => room >= 0),
+    `the tooltip of ${field} is inside the window: ${await tip()}`,
+  );
+}
+await page.mouse.click(...(await hover('[aria-label="Value"]')), { delay: 40 });
+await wait(900);
+assert.equal(await tip(), undefined, 'none over a field being typed in');
+await page.keyboard.press('Escape');
+await wait(100);
+ok('tooltips are whole, and stay away from what was clicked');
 assert.deepEqual(page.errors, []);
 await page.close();
 
-// 12. nothing is cut off: the four number fields in a narrow panel, and Compact needs no scroll bar
+// 13. nothing is cut off: the four number fields in a narrow panel, and Compact needs no scroll bar
 const narrow = await open(browser, base, {
   saved: { settings: { pickerStyle: 'square', pickerModel: 'cmyk' } },
   main: [0, 0, 0],
