@@ -166,8 +166,8 @@ button {
 .tip {
   position: fixed;
   z-index: 1000;
-  transform: translateX(-50%);
-  max-width: 240px;
+  width: max-content;
+  max-width: min(240px, 100vw - 8px);
   padding: 4px 7px;
   border-radius: 2px;
   background: var(--tip);

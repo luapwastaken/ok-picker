@@ -265,10 +265,37 @@ assert.equal(phases.at(-1), 'end');
 assert.equal((await calls('press')).at(-1), false, 'and so is the press');
 await page.mouse.up();
 ok('losing the mouse ends the drag of the window');
+
+// 12. a tooltip comes whole, and not once its control has been used: it would cover what the click opened
+const tip = () =>
+  page.evaluate(() => {
+    const box = document.querySelector('.tip')?.getBoundingClientRect();
+    return box && [box.left, box.top, innerWidth - box.right, innerHeight - box.bottom].map(Math.round);
+  });
+const hover = async (field) => {
+  const [left, top] = await middle((find) => document.querySelector(find), field);
+  await page.mouse.move(2, 2);
+  await page.mouse.move(left, top);
+  return [left, top];
+};
+for (const field of ['[aria-label="Value"]', '.copynarrow button']) {
+  await hover(field);
+  await wait(800);
+  assert.ok(
+    (await tip())?.every((room) => room >= 0),
+    `the tooltip of ${field} is inside the window: ${await tip()}`,
+  );
+}
+await page.mouse.click(...(await hover('[aria-label="Value"]')), { delay: 40 });
+await wait(900);
+assert.equal(await tip(), undefined, 'none over a field being typed in');
+await page.keyboard.press('Escape');
+await wait(100);
+ok('tooltips are whole, and stay away from what was clicked');
 assert.deepEqual(page.errors, []);
 await page.close();
 
-// 12. nothing is cut off: the four number fields in a narrow panel, and Compact needs no scroll bar
+// 13. nothing is cut off: the four number fields in a narrow panel, and Compact needs no scroll bar
 const narrow = await open(browser, base, {
   saved: { settings: { pickerStyle: 'square', pickerModel: 'cmyk' } },
   main: [0, 0, 0],
