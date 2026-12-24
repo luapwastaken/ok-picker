@@ -23,6 +23,7 @@ const plugin = {
       const to = standin(norm(path.relative(SRC, path.join(a.resolveDir, a.path))));
       return to ? { path: to } : undefined;
     });
+    /** a Design Tools file with a few words changed, and `more` at its end */
     const swap = (filter, swaps, more = '') =>
       b.onLoad({ filter }, (a) => {
         let code = readFileSync(a.path, 'utf8');
@@ -51,11 +52,17 @@ const plugin = {
       [/(hold\(id: string \| null, reason: string\) \{)/, "$1\n    if (reason === 'blur') return;"],
     ]);
     // CopyAs keeps its format in a module variable: its setter is exported here so the panel's menu can set it too
-    b.onLoad({ filter: /CopyAs\.tsx$/ }, (a) => ({
-      contents: readFileSync(a.path, 'utf8') + '\nexport { remember as setCopyFormat };\n',
-      loader: 'tsx',
-      resolveDir: path.dirname(a.path),
-    }));
+    swap(/CopyAs\.tsx$/, [], 'export { remember as setCopyFormat };');
+    // pressing the button of the open menu again closes it (Match, Copy as)
+    swap(/ui[\\/]menu\.ts$/, [
+      [/^  open\(anchor.*\{$/m, '$&\n    if (opts.owner && opts.owner === current?.opts.owner) return menu.close();'],
+    ]);
+    // the message about a text that is no colour goes after the click that ends the typing, not under it
+    swap(
+      /HexField\.tsx$/,
+      [[/tryCommit\(\) \|\| revert\(\)/, 'tryCommit() || afterPress(revert)']],
+      `import { afterPress } from '${norm(path.join(here, 'src/keyboard.ts'))}';`,
+    );
   },
 };
 

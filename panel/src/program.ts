@@ -5,7 +5,7 @@ import { hexToOklch, rgb255, toHex, type Oklch } from 'dt:shared/color/index.ts'
 import { fromRgb255 } from 'dt:shared/color/picker.ts';
 import { usePickerColour } from 'dt:renderer/ui/pickerModels.ts';
 import { bridge } from './bridge.ts';
-import { observeCspColor } from './eyedropper.ts';
+import { cancelEyedropper, observeCspColor } from './eyedropper.ts';
 import { settle, SETTLE_MS } from './parts/history.ts';
 import { android } from './platform.ts';
 import { asked } from './stored.ts';
@@ -24,6 +24,8 @@ export type CspColor = {
 
 /** how long a sent colour still counts as ours when CSP reports it back */
 const ECHO_MS = 1500;
+/** a colour that waits this long for CSP to be free says so: CSP is busy for a moment after every colour it gets */
+const WAITING_MS = 800;
 
 export const STATUS_TEXT: Record<Status['state'], string> = android
   ? {
@@ -49,8 +51,8 @@ export function useProgram() {
   const [status, setStatus] = useState<Status>({ state: (asked.get('status') as Status['state']) ?? 'connected' });
 
   const lastSent = useRef<[number, number, number] | null>(null);
-  const live = useRef({ value, csp });
-  live.current = { value, csp };
+  const live = useRef({ value, csp, status });
+  live.current = { value, csp, status };
   const canSet = useRef(true);
   /** a colour has come from CSP or from a hand here: before that, the black placeholder is nobody's colour */
   const known = useRef(false);
@@ -62,19 +64,35 @@ export function useProgram() {
   // last moments, not only the newest. Each one counts as ours, or the picker jumps back a step (the jittery line).
   const recent = useRef(new Map<string, number>());
   const [waiting, setWaiting] = useState(false);
-  const send = useCallback((v: Oklch) => {
-    // sent even while CSP is busy: native holds the latest colour until CSP frees up (docs/PROTOCOL.md)
-    if (!canSet.current) setWaiting(true);
-    const rgb = rgb255(v);
-    const l = lastSent.current;
-    if (l && l[0] === rgb[0] && l[1] === rgb[1] && l[2] === rgb[2]) return;
-    lastSent.current = rgb;
-    recent.current.set(rgb.join(','), performance.now());
-    bridge.setColor(rgb[0], rgb[1], rgb[2]);
+  const waitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const waits = useCallback(() => {
+    waitTimer.current ??= setTimeout(() => setWaiting(true), WAITING_MS);
   }, []);
+  const waitsNoMore = () => {
+    clearTimeout(waitTimer.current);
+    waitTimer.current = undefined;
+    setWaiting(false);
+  };
+  /** an older colour of ours, reported back: takes over if CSP stays on it */
+  const overtaken = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const send = useCallback(
+    (v: Oklch) => {
+      // sent even while CSP is busy: native holds the latest colour until CSP frees up (docs/PROTOCOL.md)
+      if (!canSet.current) waits();
+      const rgb = rgb255(v);
+      const l = lastSent.current;
+      if (l && l[0] === rgb[0] && l[1] === rgb[1] && l[2] === rgb[2]) return;
+      lastSent.current = rgb;
+      recent.current.set(rgb.join(','), performance.now());
+      clearTimeout(overtaken.current);
+      bridge.setColor(rgb[0], rgb[1], rgb[2]);
+    },
+    [waits],
+  );
 
   const onChange = useCallback(
     (v: Oklch) => {
+      cancelEyedropper(); // a colour chosen here: none is wanted from the canvas any more
       known.current = true;
       setValue(v);
       send(v);
@@ -91,6 +109,15 @@ export function useProgram() {
     return () => clearTimeout(timer);
   }, [value]);
 
+  /** a colour from CSP itself */
+  const take = (c: CspColor) => {
+    setMain({ r: c.r, g: c.g, b: c.b });
+    lastSent.current = null; // the next send is never a repeat of an older one
+    recent.current.clear();
+    known.current = true;
+    setValue((old) => fromRgb255([c.r, c.g, c.b], old[2]));
+  };
+
   const calls: ProgramCalls = {
     onCspColor(c: CspColor) {
       const next: Csp = { index: c.index ?? 0, transparent: !!c.transparent, canSet: c.canSet !== false };
@@ -98,14 +125,16 @@ export function useProgram() {
       // canSet flips at every stroke and nothing on screen shows it, so it stays out of state: a stroke re-renders nothing
       const wasFree = canSet.current;
       canSet.current = next.canSet;
-      if (c.held) setWaiting(true);
-      if (next.canSet && !wasFree) setWaiting(false); // CSP is free: native has sent the held colour
+      if (c.held) waits();
+      if (next.canSet && !wasFree) waitsNoMore(); // CSP is free: native has sent the held colour
       if (prev.index !== next.index || prev.transparent !== next.transparent) {
         setCsp(next);
         live.current.csp = next;
       }
-      if (next.transparent) return;
-      observeCspColor(c);
+      if (next.transparent) {
+        lastSent.current = null; // the colour before it can be asked for again
+        return;
+      }
       const key = `${c.r},${c.g},${c.b}`;
       if (key === lastIn.current) return; // same colour again: nothing to redraw
       lastIn.current = key;
@@ -115,18 +144,27 @@ export function useProgram() {
       if (key === newest || recent.current.has(key)) {
         // an echo of something we sent (the newest however late: CSP may have been busy): keep our own OKLCH
         if (key === newest) setMain({ r: c.r, g: c.g, b: c.b }); // the swatch shows only the newest
+        observeCspColor(c, true);
+        clearTimeout(overtaken.current);
+        if (key !== newest)
+          overtaken.current = setTimeout(() => lastIn.current === key && canSet.current && take(c), ECHO_MS);
         return;
       }
-      setMain({ r: c.r, g: c.g, b: c.b });
-      lastSent.current = null; // a colour from CSP itself: the next send is never a repeat of an older one
-      recent.current.clear();
-      known.current = true;
-      setValue((old) => fromRgb255([c.r, c.g, c.b], old[2]));
+      observeCspColor(c, false);
+      take(c);
     },
     // sent with every state change (each stroke flips CSP's busy flag): the same sub colour must not re-render
     onSubColor: (c) =>
       setSub((old) => (old && old.r === c.r && old.g === c.g && old.b === c.b ? old : { r: c.r, g: c.g, b: c.b })),
-    onStatus: (st) => setStatus(st),
+    onStatus(next) {
+      if (next.state === 'connected' && live.current.status.state !== 'connected') {
+        // what was chosen here in the meantime may never have arrived: CSP's own colour counts, and all can be sent again
+        lastIn.current = '';
+        lastSent.current = null;
+      }
+      live.current.status = next;
+      setStatus(next);
+    },
   };
   return { value, colour, onChange, csp, main, sub, status, waiting, calls };
 }

@@ -20,7 +20,7 @@ import { takeFile, takeText } from './tools/palette.tsx';
 import { useHistory } from './parts/history.ts';
 import { android, photoshop, platform, Tap } from './platform.ts';
 import type { PartProps } from './parts/types.ts';
-import { eyedropperArmed, subscribeEyedropper } from './eyedropper.ts';
+import { canvasPicked, eyedropperArmed, subscribeEyedropper } from './eyedropper.ts';
 import { bridge, type Display } from './bridge.ts';
 import { STATUS_TEXT, useProgram, type CspColor, type Status } from './program.ts';
 import { isText, useSize, useWindow, type Dock, type Skin } from './window.ts';
@@ -55,6 +55,7 @@ function App() {
           Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)),
         ),
       onPaste: takeText,
+      onPicked: canvasPicked,
     };
     bridge.ready();
   }, []);
@@ -183,6 +184,7 @@ declare global {
       onLayout(l: { dock?: Dock; display?: Display; minimized?: boolean }): void;
       onFile(name: string, base64: string): void;
       onPaste(text: string): void;
+      onPicked(x?: null): void;
     };
   }
 }

@@ -32,6 +32,10 @@ namespace OkPicker
         bool ready, typing, pressing, minimized, destroyed;
         /// <summary>Gives the page time to say that a press or a field is why the panel became active.</summary>
         readonly Timer handBack = new Timer { Interval = 200 };
+        /// <summary>Runs while Alt is held for the eyedropper: the page cannot see a pick of the colour there already is.</summary>
+        readonly Timer watchPick = new Timer { Interval = 30 };
+        bool picking;
+        IntPtr activeBefore;
         int fitCss, titleCss = 18;
         bool lookingForCode;
 
@@ -51,6 +55,7 @@ namespace OkPicker
             follow.Tick += (s, e) => Follow();
             follow.Start();
             handBack.Tick += (s, e) => { handBack.Stop(); HandBack(); };
+            watchPick.Tick += (s, e) => WatchPick();
             // Clip Studio's window being dragged: go along at once, not at the next tick
             onMove = (hook, ev, h, obj, child, thread, time) => { if (h == csp && obj == 0 && home != null) Later(MoveAlong); };
             moveHook = Native.SetWinEventHook(
@@ -69,7 +74,8 @@ namespace OkPicker
             }
         }
 
-        double Dpi => DeviceDpi / 96.0;
+        /// <summary>Of the screen it is on. (WinForms' own DeviceDpi is that of the main screen.)</summary>
+        double Dpi => settings.Dpi / 96.0;
         int Px(double css) => (int)Math.Round(css * Dpi);
 
         /// <summary>False once Clip Studio's window is gone: Windows destroys this one with it.</summary>
@@ -84,6 +90,7 @@ namespace OkPicker
                 client?.Close();
                 follow.Dispose();
                 handBack.Dispose();
+                watchPick.Dispose();
                 ghost?.Dispose();
                 Native.UnhookWinEvent(moveHook);
             }
@@ -96,6 +103,8 @@ namespace OkPicker
         {
             var h = Handle;
             Native.SetWindowLongPtr(h, Native.GWLP_HWNDPARENT, csp);
+            Rescale(Native.GetDpiForWindow(h));
+            Bounds = FirstBounds();
             Connect(settings.SavedPairing());
             try
             {
@@ -145,6 +154,7 @@ namespace OkPicker
         public void Reveal()
         {
             if (settings.Docked && home == null) Undock();
+            Fit();
             ShowOrHide();
         }
 
@@ -229,7 +239,7 @@ namespace OkPicker
                     ShowOrHide();
                     break;
                 case "setColor": client?.SetColor((int)N(1), (int)N(2), (int)N(3)); break;
-                case "eyedropper": client?.HoldAlt((bool)a[1]); break;
+                case "eyedropper": HoldAlt((bool)a[1]); break;
                 case "copy": try { Clipboard.SetText((string)a[1]); } catch (Exception) { } break;
                 case "paste": try { Page("onPaste", Clipboard.GetText()); } catch (Exception) { } break;
                 case "save": SaveFile((string)a[1], (string)a[3]); break;
@@ -239,6 +249,28 @@ namespace OkPicker
                 case "frame": Frame((string)a[1]); break;
                 case "drag": Drag((string)a[1], (string)a[2], N(3), N(4), N(5), N(6)); break;
             }
+        }
+
+        void HoldAlt(bool on)
+        {
+            client?.HoldAlt(on);
+            picking = false;
+            watchPick.Enabled = on;
+        }
+
+        void WatchPick()
+        {
+            var pressed = CanvasPressed();
+            if (picking && !pressed) Page("onPicked", null);
+            picking = pressed;
+        }
+
+        /// <summary>The mouse or pen is down on one of Clip Studio's windows, and not to move the canvas.</summary>
+        bool CanvasPressed()
+        {
+            if (Native.GetAsyncKeyState(4 /* VK_MBUTTON */) < 0) return false;
+            if (Native.Pid(Native.MouseOwner(csp)) == cspPid) return true;
+            return Native.GetAsyncKeyState(1 /* VK_LBUTTON */) < 0 && Native.Pid(Native.WindowFromPoint(Cursor.Position)) == cspPid;
         }
 
         /// <summary>
@@ -262,7 +294,9 @@ namespace OkPicker
         /// </summary>
         void HandBack()
         {
-            if (!typing && !pressing && Native.GetActiveWindow() == Handle) Activate(csp);
+            if (typing || pressing || Native.GetActiveWindow() != Handle) return;
+            // behind an open dialog the main window is disabled: the keyboard is the dialog's
+            Activate(!Native.IsWindowEnabled(csp) && Native.IsWindowEnabled(activeBefore) ? activeBefore : csp);
         }
 
         /// <summary>
@@ -310,8 +344,14 @@ namespace OkPicker
         {
             if (m.Msg == 0x21 /* WM_MOUSEACTIVATE */ && !typing) { m.Result = (IntPtr)3 /* MA_NOACTIVATE */; return; }
             base.WndProc(ref m);
+            if (m.Msg == 0x2E0 /* WM_DPICHANGED */) Rescale((int)((long)m.WParam & 0xFFFF));
+            if (m.Msg == 0x7E /* WM_DISPLAYCHANGE */) Later(Fit);
             if (m.Msg != 0x06 /* WM_ACTIVATE */) return;
-            if (((long)m.WParam & 0xFFFF) != 0) handBack.Start();
+            if (((long)m.WParam & 0xFFFF) != 0)
+            {
+                activeBefore = m.LParam;
+                handBack.Start();
+            }
             else if (typing) Later(() => { if (Native.GetActiveWindow() != Handle) Page("onLeft", null); });
         }
     }
