@@ -24,7 +24,7 @@ const plugin = {
       return to ? { path: to } : undefined;
     });
     /** a Design Tools file with a few words changed, and `more` at its end */
-    const swap = (filter, swaps, more) =>
+    const swap = (filter, swaps, more = '') =>
       b.onLoad({ filter }, (a) => {
         let code = readFileSync(a.path, 'utf8');
         for (const [was, now] of swaps) {
@@ -51,6 +51,10 @@ const plugin = {
     ]);
     // CopyAs keeps its format in a module variable: its setter is exported here so the panel's menu can set it too
     swap(/CopyAs\.tsx$/, [], 'export { remember as setCopyFormat };');
+    // pressing the button of the open menu again closes it (Match, Copy as)
+    swap(/ui[\\/]menu\.ts$/, [
+      [/^  open\(anchor.*\{$/m, '$&\n    if (opts.owner && opts.owner === current?.opts.owner) return menu.close();'],
+    ]);
     // the message about a text that is no colour goes after the click that ends the typing, not under it
     swap(
       /HexField\.tsx$/,

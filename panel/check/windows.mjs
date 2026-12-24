@@ -80,6 +80,11 @@ await click('Style');
 assert.ok((await menus())[0].includes('Panel parts'), 'its top row leads back');
 await click('Palette menu');
 assert.equal((await menus()).length, 0, 'the button that opened it closes it');
+await page.evaluate(() => window.cspPicker.onSubColor({ r: 0, g: 128, b: 255 }));
+await click('Match');
+assert.ok((await menus())[0].includes('Sub colour'));
+await click('Match');
+assert.equal((await menus()).length, 0, 'also that of Match');
 ok('submenus open on a click, in place, and lead back');
 
 // 4. a slider does not go back while Clip Studio still reports the old colour, busy or not
