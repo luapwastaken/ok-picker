@@ -29,9 +29,9 @@ Coming from version 1: replace the folder with the new one. Your layout, recent 
 | Resize when docked | Resize the palette in Clip Studio, as always. |
 | Tools | Click a tab to open it, again to close it. |
 | Eyedropper | Uses Clip Studio's own: click the button, then click the canvas. |
-| Value | The grey of the colour (Rec. 709). Type one, or match another colour's with **Match** (**=**). |
-| **V** / **H** | Hold value, hold hue. |
-| **G** | Shows the picker in grey, to judge values. |
+| Value | The grey of the colour (Rec. 709). Type one, or take another colour's with **Match**. |
+| Locks | The one beside Value holds the value while you change the colour, the one on **Hue** holds the hue. |
+| Half circle in the title | Shows the picker in grey, to judge values. |
 | ≡ > Panel parts… | Choose what the panel shows and in what order. Docked, full and compact each remember their own. |
 | × | Hides it. Click its icon next to the clock to bring it back. |
 
