@@ -514,6 +514,32 @@ if (wanted('check')) {
     assert.equal(some.length, 5);
     await press(page, 'New');
     assert.notDeepEqual(await chips(page, 'Suggested'), some);
+    // whose hues it follows: offered only with the styles where the choice changes something
+    const pick = (label) =>
+      page.evaluate(
+        (start) => [...document.querySelectorAll('.pickbtn')].find((b) => b.ariaLabel.startsWith(start)).click(),
+        label,
+      );
+    for (let style = 0; style < 6; style++) {
+      await csp(page, 20, 200, 60);
+      await pick('Style: ');
+      await wait(80);
+      await page.click(`.pmenu [data-index="${style}"]`);
+      await wait(80);
+      const offered = await page.$eval('.pickbtn[aria-label^="Hues from"]', (button) => !button.disabled);
+      const follows = [];
+      for (const from of offered ? [1, 0] : []) {
+        await pick('Hues from: ');
+        await wait(80);
+        await page.click(`.pmenu [data-index="${from}"]`);
+        await wait(80);
+        follows.push((await chips(page, 'Suggested')).join());
+      }
+      assert.ok(!offered || follows[0] !== follows[1], `Hues from changes nothing in style ${style}`);
+    }
+    await pick('Style: ');
+    await page.click('.pmenu [data-index="0"]');
+    await wait(80);
     await press(page, 'Add all');
     assert.equal((await got()).length, n + 5);
     // a swatch's menu
