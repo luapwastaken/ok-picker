@@ -104,10 +104,6 @@
   font-weight: 600;
   font-size: var(--fs-title);
 }
-[data-platform='android'] .tb.tg {
-  font-weight: 700;
-  font-size: 13px;
-}
 @container (max-width: 239px) {
   [data-platform='android'] .tab span {
     display: none;

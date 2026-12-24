@@ -4,12 +4,6 @@
   grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr));
   gap: 3px;
 }
-.pswatch .chips {
-  grid-template-columns: repeat(var(--n), minmax(0, 46px));
-}
-.frame[data-compact] .pswatch {
-  margin-top: 8px;
-}
 .chip {
   min-width: 0;
   height: 28px;
@@ -19,9 +13,8 @@
 }
 .chip[data-on] {
   box-shadow:
-    0 0 0 2px var(--module),
-    0 0 0 3.5px var(--ink);
-  z-index: 1;
+    inset 0 0 0 2px var(--cross),
+    inset 0 0 0 3px var(--cross-halo);
 }
 .chip:active {
   transform: scale(0.94);
@@ -38,15 +31,4 @@
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
-}
-.phead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 22px;
-  margin: 10px 0 4px;
-}
-.phead .plabel {
-  flex: 1;
-  min-width: 0;
 }

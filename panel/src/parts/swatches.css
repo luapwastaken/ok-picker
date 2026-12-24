@@ -1,3 +1,35 @@
+/* a row with its name beside it, as the sliders have */
+.pswatch {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+[data-platform='android'] .pswatch {
+  grid-template-columns: 54px minmax(0, 1fr);
+}
+.pswatch .chip {
+  height: 18px;
+}
+[data-platform='android'] .pswatch .chip {
+  height: 28px;
+}
+/* as many as the row holds; the older ones go first */
+.recent .chips {
+  grid-template-columns: repeat(auto-fill, minmax(18px, 1fr));
+  grid-template-rows: 18px;
+  grid-auto-rows: 0;
+  row-gap: 0;
+  overflow: hidden;
+}
+[data-platform='android'] .recent .chips {
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  grid-template-rows: 28px;
+}
+.recent .chip:nth-child(n) {
+  min-height: 0;
+}
 .hrows {
   display: grid;
   gap: 4px;

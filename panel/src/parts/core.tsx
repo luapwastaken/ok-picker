@@ -1,11 +1,11 @@
 // The 1.0 panel's pieces as parts, each in its Full and its Compact look, plus Sliders (A2). Composed from
 // Design Tools' exported picker pieces, as compact.tsx was.
-import { useLayoutEffect, useRef } from 'react';
-import { ArrowCounterClockwiseIcon, EqualsIcon, EyedropperIcon, WarningIcon } from '@phosphor-icons/react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { ArrowCounterClockwiseIcon, LockSimpleIcon, LockSimpleOpenIcon, WarningIcon } from '@phosphor-icons/react';
 import { cssColor, hexToOklch, inSrgb, READOUT_TOL, toHex, toSrgbGamut, type Oklch } from 'dt:shared/color/index.ts';
 import { fromHex } from 'dt:shared/color/picker.ts';
 import { valueOf } from 'dt:shared/color/value.ts';
-import type { PickerModel } from 'dt:shared/types.ts';
+import type { PickerModel, PickerStyle } from 'dt:shared/types.ts';
 import { COPY_FORMATS } from 'dt:shared/color/format.ts';
 import { HexField } from 'dt:renderer/ui/HexField.tsx';
 import { IconButton } from 'dt:renderer/ui/IconButton.tsx';
@@ -15,9 +15,9 @@ import { PickerChannel, channelProps } from 'dt:renderer/ui/PickerChannel.tsx';
 import { PickerPlane } from 'dt:renderer/ui/PickerPlane.tsx';
 import { PickerSquare } from 'dt:renderer/ui/PickerSquare.tsx';
 import { PickerWheel } from 'dt:renderer/ui/PickerWheel.tsx';
-import { PickerNumbers, PickerSliders } from 'dt:renderer/ui/PickerNumbers.tsx';
+import { PickerModelSelect, PickerSliders } from 'dt:renderer/ui/PickerNumbers.tsx';
 import { Gamut, PickerOklch, SrgbFix } from 'dt:renderer/ui/PickerOklch.tsx';
-import { HUE_HELD, PickerHold, VALUE_HELD } from 'dt:renderer/ui/PickerHold.tsx';
+import { HUE_HELD, VALUE_HELD } from 'dt:renderer/ui/PickerHold.tsx';
 import {
   PickerStyles,
   toggleHueLock,
@@ -29,19 +29,22 @@ import {
 } from 'dt:renderer/ui/PickerStyles.tsx';
 import { NumberField } from 'dt:renderer/ui/NumberField.tsx';
 import { CopyAs, copyColour, useCopyFormat } from 'dt:renderer/ui/CopyAs.tsx';
-import { menu } from 'dt:renderer/ui/menu.ts';
+import type { MenuItem } from 'dt:renderer/ui/menu.ts';
 import { roundTo } from 'dt:renderer/ui/scrub.ts';
 import { pickFromScreen } from 'dt:renderer/ui/Picker.tsx';
 import s from 'dt:renderer/ui/Picker.module.css';
 import { ICON, Tap, tap } from '../platform.ts';
+import { openMenu } from '../tools/kit.tsx';
 import { useHistory } from './history.ts';
 import { useParts } from './store.ts';
 import type { PartProps } from './types.ts';
 
 const MODEL_NAME: Record<PickerModel, string> = { hsb: 'HSB', rgb: 'RGB', hsl: 'HSL', oklch: 'OKLCH', cmyk: '≈CMYK' };
 const WARN = 'Outside sRGB: shown clipped, and kept until you change it. ' + `${Tap} to use the sRGB colour`;
-const HOLD_VALUE = "Keeps this colour's value (its grey, Rec. 709) while hue and chroma move. Applies to every picker.";
-const HOLD_HUE = 'Keeps the hue while you drag.';
+const VALUE_TIP = 'How light the colour looks in grey';
+const HOLD_VALUE = 'Hold value: the grey stays the same while you change hue and chroma';
+const HOLD_HUE = 'Hold hue: the hue stays the same while you drag';
+const hasModels = (style: PickerStyle) => style === 'square' || style === 'wheel';
 
 const useSrgbOf = (p: PartProps) => () => {
   p.g.onBegin();
@@ -74,10 +77,14 @@ function ChannelRows({ p, model, bare }: { p: PartProps; model: PickerModel; bar
   );
 }
 
+/** the four styles, and the model of the ones whose area can show several */
 export function StylesPart() {
+  const style = usePickerStyle();
+  const model = usePickerModel();
   return (
-    <div className={s.top}>
+    <div className="ptop">
       <PickerStyles />
+      {hasModels(style) && <PickerModelSelect model={model} />}
     </div>
   );
 }
@@ -154,14 +161,37 @@ export function AreaPart(p: PartProps) {
   );
 }
 
-/** the model menu and its fields, under Square and Wheel */
+/** the model's numbers, under Square and Wheel; its menu too where the style row, which has it, is off */
 export function NumbersPart(p: PartProps) {
   const style = usePickerStyle();
   const model = usePickerModel();
-  if (style !== 'square' && style !== 'wheel') return null;
+  const parts = useParts();
+  if (!hasModels(style)) return null;
+  const channels = p.colour.channels(model);
   return (
     <>
-      <PickerNumbers model={model} channels={p.colour.channels(model)} {...p.g} />
+      {!parts[p.layout].on.includes('styles') && (
+        <div className="pmodel">
+          <PickerModelSelect model={model} />
+        </div>
+      )}
+      <div className="pnums" data-n={channels.length}>
+        {channels.map((ch) => (
+          <NumberField
+            key={ch.label}
+            label={ch.label}
+            value={ch.value}
+            min={ch.min}
+            max={ch.max}
+            step={ch.step}
+            precision={ch.precision}
+            unit={ch.unit}
+            wrap={ch.wrap}
+            {...p.g}
+            onChange={ch.type ?? ch.set}
+          />
+        ))}
+      </div>
       {model === 'cmyk' && (
         <p className={s.note}>
           ≈ Estimate from sRGB, no ICC profile. Four inks have no flat plane, so the area stays saturation by brightness
@@ -186,83 +216,83 @@ export function SlidersPart(p: PartProps) {
   );
 }
 
-/** Hold value, Value, Hold hue, Match: Design Tools' row in Full, buttons in Compact */
+/** a hold: a lock beside what it holds, closed and lit while it is on */
+function Hold({
+  label,
+  tip,
+  on,
+  onToggle,
+  children,
+}: {
+  label: string;
+  tip: string;
+  on: boolean;
+  onToggle(): void;
+  children?: ReactNode;
+}) {
+  return (
+    <Tooltip content={tip}>
+      <button type="button" className="cbtn" aria-label={label} aria-pressed={on} onClick={onToggle}>
+        {on ? <LockSimpleIcon size={ICON} weight="fill" /> : <LockSimpleOpenIcon size={ICON} />}
+        {children}
+      </button>
+    </Tooltip>
+  );
+}
+
+/** the colour's Value with its hold, the hue's hold, and Match */
 export function HoldsPart(p: PartProps) {
   const hueHeld = useHueLock();
   const valueHeld = useValueLock();
-  const matchBtn = useRef<HTMLButtonElement>(null);
   const { colour, value } = p;
-  if (p.layout === 'full') return <PickerHold value={value} colour={colour} match={p.match} {...p.g} />;
   const setValue = (t: number) => {
     colour.begin();
     colour.setValue(t);
   };
-  const openMatch = () => {
-    const el = matchBtn.current!;
-    menu.open(
-      el.getBoundingClientRect(),
-      [
-        { header: 'Match the value of' },
-        ...p.match!.map((m) => ({
-          label: m.name,
-          swatch: cssColor(m.oklch),
-          hint: (valueOf(m.oklch) * 100).toFixed(1),
-          onSelect: () => setValue(valueOf(m.oklch)),
-        })),
-      ],
-      { owner: el, width: 260 },
-    );
-  };
-  const dropper = async () => {
-    const got = await pickFromScreen();
-    if (got) p.set(fromHex(got, value[2]));
-  };
+  const matches = (): MenuItem[] => [
+    { header: 'Match the value of' },
+    ...p.match!.map((m) => ({
+      label: m.name,
+      swatch: cssColor(m.oklch),
+      hint: (valueOf(m.oklch) * 100).toFixed(1),
+      onSelect: () => setValue(valueOf(m.oklch)),
+    })),
+  ];
   return (
     <div className="chold" role="group" aria-label="Hold">
-      <div className="chold1">
-        <Tooltip content={HOLD_VALUE}>
+      <div className="cvalue">
+        <Tooltip content={VALUE_TIP}>
+          <span>
+            <NumberField
+              label="Value"
+              value={roundTo((colour.target ?? valueOf(value)) * 100, 1)}
+              min={0}
+              max={100}
+              step={0.5}
+              precision={1}
+              onBegin={colour.begin}
+              onChange={(x) => colour.setValue(x / 100)}
+            />
+          </span>
+        </Tooltip>
+        <Hold label="Hold value" tip={HOLD_VALUE} on={valueHeld} onToggle={toggleValueLock} />
+      </div>
+      <Hold label="Hold hue" tip={HOLD_HUE} on={hueHeld} onToggle={toggleHueLock}>
+        Hue
+      </Hold>
+      {p.match && p.match.length > 0 && (
+        <Tooltip content="Match the value of another colour">
           <button
             type="button"
             className="cbtn"
-            aria-label="Hold value"
-            aria-pressed={valueHeld}
-            onClick={toggleValueLock}
+            aria-label="Match value"
+            aria-haspopup="menu"
+            onClick={(event) => openMenu(event.currentTarget, matches(), 260)}
           >
-            V
+            Match
           </button>
         </Tooltip>
-        <Tooltip content={HOLD_HUE}>
-          <button type="button" className="cbtn" aria-label="Hold hue" aria-pressed={hueHeld} onClick={toggleHueLock}>
-            H
-          </button>
-        </Tooltip>
-        {p.match && p.match.length > 0 && (
-          <Tooltip content="Match the value of another colour">
-            <button ref={matchBtn} type="button" className="cbtn" aria-label="Match value" onClick={openMatch}>
-              <EqualsIcon size={ICON} />
-            </button>
-          </Tooltip>
-        )}
-        <Tooltip content={`Eyedropper: ${tap} a colour on the canvas`}>
-          <button type="button" className="cbtn" aria-label="Eyedropper" onClick={() => void dropper()}>
-            <EyedropperIcon size={ICON} />
-          </button>
-        </Tooltip>
-      </div>
-      <Tooltip content="Rec. 709 luma: the grey a greyscale view shows. L and C change while this is held.">
-        <span className="cvalue">
-          <NumberField
-            label="Value"
-            value={roundTo((colour.target ?? valueOf(value)) * 100, 1)}
-            min={0}
-            max={100}
-            step={0.5}
-            precision={1}
-            onBegin={colour.begin}
-            onChange={(x) => colour.setValue(x / 100)}
-          />
-        </span>
-      </Tooltip>
+      )}
       {valueHeld && colour.target === null && <span className="cnote">Nothing to hold at black or white</span>}
     </div>
   );
@@ -295,6 +325,10 @@ export function HexPart(p: PartProps) {
   const { value } = p;
   const outside = !inSrgb(value, READOUT_TOL);
   const useSrgb = useSrgbOf(p);
+  const pick = async () => {
+    const got = await pickFromScreen();
+    if (got && got !== toHex(value)) p.set(fromHex(got, value[2]));
+  };
   if (p.layout !== 'full') {
     return (
       <div className="crow1">
@@ -309,6 +343,7 @@ export function HexPart(p: PartProps) {
             </Tooltip>
           )}
         </div>
+        <IconButton icon="colorize" size="sm" label="Eyedropper" onClick={() => void pick()} />
         <IconButton
           icon="content_copy"
           size="sm"
@@ -318,10 +353,6 @@ export function HexPart(p: PartProps) {
       </div>
     );
   }
-  const pick = async () => {
-    const got = await pickFromScreen();
-    if (got && got !== toHex(value)) p.set(fromHex(got, value[2]));
-  };
   return (
     <>
       <div className={`${s.hexRow} phex`}>

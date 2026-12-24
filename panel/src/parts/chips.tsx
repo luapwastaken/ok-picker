@@ -1,7 +1,7 @@
 // A row of colour swatches to pick from, shared by every part and tool. The one equal to the current colour is ringed
 // (a ring all round: never a bar on one edge). A row too narrow for MIN-wide swatches splits into even rows (12 become
 // 6 + 6), so every swatch stays big enough for a finger. A right click or a long press opens a swatch's menu, if it has one.
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { cssColor, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import './chips.css';
 
@@ -10,21 +10,21 @@ const MIN = 28;
 const GAP = 3;
 
 /** how many swatches fit a row of `n`, so the rows come out even */
-export function useCols(n: number) {
+export function useCols(n: number, min = MIN) {
   const ref = useRef<HTMLDivElement>(null);
   const [cols, setCols] = useState(n);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
-      const rows = Math.max(1, Math.ceil((n * (MIN + GAP) - GAP) / Math.max(1, el.clientWidth)));
+      const rows = Math.max(1, Math.ceil((n * (min + GAP) - GAP) / Math.max(1, el.clientWidth)));
       setCols(Math.max(1, Math.ceil(n / rows)));
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     fit();
     return () => ro.disconnect();
-  }, [n]);
+  }, [n, min]);
   return { ref, cols };
 }
 
@@ -35,11 +35,12 @@ type Props = {
   onMenu?: (i: number, el: HTMLElement) => void;
   label: string;
   /** already split into rows */ plain?: boolean;
+  /** the narrowest a swatch gets before the row splits */ min?: number;
 };
 
-export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
+export function Chips({ chips, current, onPick, onMenu, label, plain, min }: Props) {
   const now = current ? toHex(current) : '';
-  const { ref, cols } = useCols(chips.length);
+  const { ref, cols } = useCols(chips.length, min);
   const held = useRef(0);
   const long = useRef(false);
   return (
@@ -87,16 +88,6 @@ export function Chips({ chips, current, onPick, onMenu, label, plain }: Props) {
           />
         );
       })}
-    </div>
-  );
-}
-
-/** a part's small heading, with room for a control on the right */
-export function PartHead({ children, right }: { children: ReactNode; right?: ReactNode }) {
-  return (
-    <div className="phead">
-      <span className="plabel">{children}</span>
-      {right}
     </div>
   );
 }

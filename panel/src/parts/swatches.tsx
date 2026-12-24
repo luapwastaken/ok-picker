@@ -2,7 +2,8 @@
 import { hexToOklch } from 'dt:shared/color/index.ts';
 import { fitChroma } from 'dt:shared/palette/space.ts';
 import { baseFor, useAnchors } from '../model/anchor.ts';
-import { Chips, PartHead } from './chips.tsx';
+import { android } from '../platform.ts';
+import { Chips } from './chips.tsx';
 import { useHistory } from './history.ts';
 import type { PartProps } from './types.ts';
 import './swatches.css';
@@ -13,9 +14,10 @@ export function RecentPart(p: PartProps) {
   const hist = useHistory().slice(0, 12); // already distinct, newest first
   if (!hist.length) return null;
   return (
-    <div className="pswatch">
-      {p.layout === 'full' && <PartHead>Recent</PartHead>}
+    <div className="pswatch recent">
+      <span className="hlbl">Recent</span>
       <Chips
+        plain
         label="Recent colours"
         chips={hist.map((h) => ({ oklch: hexToOklch(h) }))}
         current={p.value}
@@ -33,9 +35,10 @@ export function TintsPart(p: PartProps) {
   const chroma = base[1] < GREY ? 0 : base[1];
   return (
     <div className="pswatch">
-      {p.layout === 'full' && <PartHead>Tints</PartHead>}
+      <span className="hlbl">Tints</span>
       <Chips
         label="Tints"
+        min={android ? undefined : 16}
         chips={LEVELS.map((l) => ({ oklch: fitChroma([l, chroma, base[2]]) }))}
         current={p.value}
         onPick={(c) => p.take('tints', base, c)}

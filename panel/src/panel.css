@@ -239,7 +239,6 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
   margin-top: 8px;
 }
 .chex {
@@ -275,40 +274,48 @@ button {
   display: none;
 }
 
-/* compact hold row: V / H latched by a background change, Match, eyedropper, then the Value field */
+/* the hold row: Value with its lock joined to it, the hue's lock, Match */
 .chold {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-top: 8px;
 }
-.chold1 {
+.cvalue {
   display: flex;
-  gap: 6px;
+  flex: 1 1 96px;
+  gap: 1px;
+  min-width: 0;
+}
+.cvalue > span {
+  flex: 1;
+  min-width: 0;
 }
 .cbtn {
-  display: grid;
-  place-items: center;
-  flex: 1 1 0;
-  min-width: 32px;
-  height: calc(var(--ctl) - 2px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: var(--ctl);
+  height: var(--ctl);
+  padding: 0 7px;
   border-radius: var(--r-ctl);
   background: var(--well);
-  color: var(--ink-2);
-  font-weight: 600;
-  font-size: var(--fs-base);
+  color: var(--ink);
+  font-size: var(--fs-meta);
 }
-.cbtn:active {
-  background: var(--raise);
+.cvalue .cbtn {
+  flex: none;
+  width: var(--ctl);
+  padding: 0;
 }
+.cbtn:hover {
+  background: var(--well-hover);
+}
+.cbtn:active,
 .cbtn[aria-pressed='true'] {
   background: var(--raise-hover);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--tick-strong);
-}
-.cvalue {
-  display: block;
-  min-width: 0;
 }
 .cnote {
   color: var(--ink-3);
@@ -338,7 +345,7 @@ button {
 /* the wheel: --pwheel is the smaller of the area's width and height (core.tsx measures it) */
 .parea[data-style='wheel'] {
   min-height: 200px;
-  justify-content: center;
+  max-height: 100cqw;
 }
 .parea[data-style='wheel'] > div {
   --wheel: var(--pwheel, 232px);
@@ -375,16 +382,32 @@ button {
 .copynarrow {
   display: none;
 }
-/* a narrow panel: the number fields wrap under the model menu, and copy is one button (≡ → Copy as picks the format) */
+/* the styles, and beside them the model */
+.ptop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ptop > button {
+  flex: none;
+  width: 84px;
+}
+.pnums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+.pnums[data-n='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pmodel {
+  display: grid;
+  margin-top: 8px;
+}
+/* a narrow panel: copy is one button (≡ → Copy as picks the format) */
 @container parts (max-width: 259px) {
-  .parts div[data-n='3'] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-flow: row;
-  }
-  .parts div[data-n='3'] > :first-child {
-    grid-column: 1 / -1;
-    width: auto;
-  }
   .copywide {
     display: none;
   }
@@ -392,10 +415,27 @@ button {
     display: contents;
   }
 }
+@container parts (max-width: 215px) {
+  .chold .cbtn {
+    padding: 0 5px;
+  }
+  .cvalue {
+    flex-basis: 72px;
+  }
+}
 /* very narrow: two number fields a row, and the hex row's buttons go under the field */
 @container parts (max-width: 199px) {
-  .parts div[data-n='3'] {
+  .pnums[data-n] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ptop {
+    flex-wrap: wrap;
+  }
+  .cvalue {
+    flex-basis: 100%;
+  }
+  .chold > .cbtn {
+    flex: 1;
   }
   .phex {
     flex-wrap: wrap;
@@ -417,25 +457,11 @@ button {
 .frame[data-docked] .parea[data-style='wheel'] {
   min-height: 90px;
 }
-.frame[data-docked] .chold {
-  flex-flow: row wrap;
-  margin-top: 6px;
-}
-.frame[data-docked] .chold1 {
-  flex: none;
-  gap: 3px;
-}
-.frame[data-docked] .cbtn {
-  flex: none;
-  width: 24px;
-  min-width: 0;
-}
-.frame[data-docked] .cvalue {
-  flex: 1 1 80px;
+.frame[data-docked] :is(.chold, .pnums, .pswatch) {
+  margin-top: 5px;
 }
 .frame[data-docked] .crow1 {
   margin-top: 5px;
-  min-height: 0;
 }
 
 /* the previous colour, left of the hex field; a tap goes back */
@@ -459,10 +485,6 @@ button {
 /* G greys the panel body with the value measure (Rec. 709 luma of the shown sRGB) */
 .body[data-grey] {
   filter: url(#okp-grey);
-}
-.tb.tg {
-  font-weight: 600;
-  font-size: 11px;
 }
 .tb.tg[aria-pressed='true'] {
   background: var(--raise-hover);
@@ -510,6 +532,9 @@ button {
   display: flex;
   gap: 6px;
   padding: 4px 14px 8px;
+}
+.presets .cbtn {
+  flex: 1;
 }
 .plist {
   display: flex;

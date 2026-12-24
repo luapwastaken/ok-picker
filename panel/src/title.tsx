@@ -3,6 +3,7 @@ import { useRef, type PointerEvent } from 'react';
 import {
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
+  CircleHalfIcon,
   ListIcon,
   MinusIcon,
   PaletteIcon,
@@ -61,7 +62,7 @@ export function TitleBar({ win, grey }: { win: PanelWindow; grey: boolean }) {
       <span className="grow" />
       <Tooltip content="Grey check: the panel in grey, to judge values">
         <button type="button" className="tb tg" aria-label="Grey check" aria-pressed={grey} onClick={toggleGrey}>
-          G
+          <CircleHalfIcon size={TITLE_ICON} weight={grey ? 'fill' : 'regular'} />
         </button>
       </Tooltip>
       {!docked && (
