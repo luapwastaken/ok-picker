@@ -31,6 +31,23 @@ async function type(page, label, v) {
   await page.keyboard.press('Enter');
   await wait(100);
 }
+/** where a place in an element is on the page, 0 to 1 each way */
+const placeIn = (page, sel) =>
+  page
+    .$eval(sel, (el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const box = el.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height];
+    })
+    .then(([left, top, width, height]) => (x, y) => [left + width * x, top + height * y]);
+const drag = async (page, from, to, button = 'left') => {
+  await page.mouse.move(...from);
+  await page.mouse.down({ button });
+  await page.mouse.move(...to, { steps: 5 });
+  await page.mouse.up({ button });
+  await wait(100);
+};
+const menuRows = (page) => page.$$eval('.pmenu [data-index]', (rows) => rows.length);
 const wanted = (part) => !process.argv[2] || process.argv[2] === part;
 const done = async (page, what) => {
   assert.deepEqual(page.errors, [], what + ': no page errors');
@@ -194,6 +211,75 @@ if (wanted('ramp')) {
     );
     await done(page, 'ramp base');
   }
+  {
+    // what a hand does to it on Windows, where the window of the panel is hardly ever the active one
+    const page = await open(browser, base, { width: 260, height: 900 });
+    await page.evaluate(() => {
+      document.hasFocus = () => false;
+      dispatchEvent(new Event('blur'));
+    });
+    await press(page, 'Add to palette');
+    const said = () => text(page, '[aria-live=polite]');
+    assert.match(await said(), /^Ramp added to /);
+    await wait(2800);
+    assert.equal(await said(), '', 'the message goes away again, though the window is not active');
+
+    // a swatch's menu: the right button always opens it, a click on the swatch closes it
+    const swatch = await placeIn(page, '[role=group][aria-label="Ramp"] .chip:nth-child(2)');
+    const at = swatch(0.5, 0.5);
+    for (const time of ['first', 'second']) {
+      await page.mouse.click(...at, { button: 'right' });
+      await wait(100);
+      assert.equal(await menuRows(page), 3, `the ${time} right click shows the menu`);
+    }
+    await page.mouse.click(...at);
+    await wait(100);
+    assert.equal(await menuRows(page), 0, 'a click on the swatch closes its menu');
+
+    // a temperature stays as it was typed, and a wrong one is told in the panel's width
+    for (const kelvin of [9000, 12000, 1000, 5432]) {
+      await type(page, 'Temperature', kelvin);
+      assert.equal(await page.$eval('.kelvin input', (field) => Number(field.value)), kelvin);
+    }
+    for (const [label, wrong] of [
+      ['Temperature', 50],
+      ['Push', 999],
+    ]) {
+      await type(page, label, wrong);
+      const [width, body] = await page.$eval('.tool [role=alert]', (message) => [
+        message.offsetWidth,
+        [document.querySelector('.body').scrollWidth, document.querySelector('.body').clientWidth],
+      ]);
+      assert.ok(width > 200, `${label}: the message has the panel's width (${width}px)`);
+      assert.equal(...body, `${label}: nothing runs off the side`);
+      await page.keyboard.press('Escape');
+    }
+
+    // the curves: only the left button drags, and the base's hue point goes along with the hand
+    await press(page, 'Curves');
+    const curve = await placeIn(page, '.curves svg');
+    const was = await chips(page, 'Ramp');
+    await drag(page, curve(0.3, 0.5), curve(0.3, 0.1), 'right');
+    assert.deepEqual(await chips(page, 'Ramp'), was, 'the right button drags no point');
+    await page.mouse.move(...curve(0.3, 0.5));
+    await page.mouse.down();
+    await page.evaluate(() => {
+      const svg = document.querySelector('.curves svg');
+      svg.onpointermove = (event) => svg.releasePointerCapture(event.pointerId);
+    });
+    await page.mouse.move(...curve(0.3, 0.55));
+    const lost = await chips(page, 'Ramp');
+    await page.mouse.move(...curve(0.3, 0.1), { steps: 5 });
+    assert.deepEqual(await chips(page, 'Ramp'), lost, 'a drag whose pointer was taken away is over');
+    await page.mouse.up();
+    await page.evaluate(() => (document.querySelector('.curves svg').onpointermove = null));
+    await press(page, 'Hue');
+    await drag(page, curve(0.5, 0.5), curve(0.5, 0.8));
+    const point = await page.$eval('.curves circle[data-step="0"]', (dot) => Number(dot.getAttribute('cy')) / 130);
+    assert.ok(Math.abs(point - 0.8) < 0.02, `the base's hue point is under the hand (${point})`);
+    await done(page, 'ramp by hand');
+  }
+  ok('Ramp by hand: messages go, a swatch’s menu, typed temperatures, the curves');
   ok('Ramp: follow, pin, push, hue shift, saturation, steps, material, light, temperature, curves, same value');
 }
 
@@ -211,17 +297,28 @@ if (wanted('mix')) {
     assert.equal(paint[0], lab[0]);
     assert.equal(paint.at(-1), lab.at(-1));
     assert.notEqual(paint[2], lab[2], 'paint mixes its own way');
-    const bar = await page.$eval('.gbar', (e) => {
-      const b = e.getBoundingClientRect();
-      return [b.x, b.y + b.height / 2, b.width];
-    });
-    await page.mouse.move(bar[0] + bar[2] * 0.2, bar[1]);
+    await wait(1000); // Recent colours takes its first one in, which moves everything under it
+    const bar = await placeIn(page, '.gbar');
+    await page.mouse.move(...bar(0.2, 0.5));
     await page.mouse.down();
-    await page.mouse.move(bar[0] + bar[2] * 0.7, bar[1], { steps: 6 });
+    for (let step = 1; step <= 6; step++) {
+      await page.mouse.move(...bar(0.2 + step / 12, 0.5));
+      await wait(20); // moves that reach the page within one frame count as one
+    }
     await page.mouse.up();
     await wait(80);
     assert.ok((await calls(page, 'setColor')).length >= 4, 'dragging the bar mixes live');
     assert.deepEqual(await chips(page, 'Gradient'), paint, 'and the ends stay');
+    const mixed = await sent(page);
+    for (const [sel, what] of [
+      ['.gbar', 'bar'],
+      ['.gmid', 'midpoint'],
+    ]) {
+      const place = await placeIn(page, sel);
+      await drag(page, place(0.8, 0.5), place(0.3, 0.5), 'right');
+      assert.equal(await sent(page), mixed, `the right button mixes nothing on the ${what}`);
+      assert.deepEqual(await chips(page, 'Gradient'), paint, `and leaves the ${what} where it is`);
+    }
     await press(page, 'Paint recipe');
     await press(page, '3 paints');
     await wait(3500);
@@ -259,6 +356,14 @@ if (wanted('light')) {
     await page.evaluate(() => document.querySelectorAll('.zone')[3].click());
     await wait(80);
     assert.equal(await zone(3), core, 'picking a zone leaves the light where it is');
+    const marked = () =>
+      page.$$eval('.zone', (all) => all.flatMap((zone, at) => (zone.ariaPressed === 'true' ? [at] : [])));
+    assert.deepEqual(await marked(), [3], 'and marks it');
+    const zoneSent = await sent(page);
+    const ball = await placeIn(page, '.ball');
+    await page.mouse.click(...ball(0.4, 0.35), { button: 'right' });
+    await wait(80);
+    assert.equal(await sent(page), zoneSent, 'the right button takes nothing from the ball');
     await type(page, 'Fill', 90);
     assert.notEqual(await zone(3), core, 'more fill lifts the core shadow');
     await press(page, 'Reset strengths');

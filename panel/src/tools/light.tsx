@@ -1,6 +1,6 @@
 // Light: what a painter puts on a form of the ramp's colour under its light: seven zones, worked out from four lights.
 import { useEffect, useMemo, useRef, type PointerEvent } from 'react';
-import { cssColor, rgb255, type Oklch } from 'dt:shared/color/index.ts';
+import { cssColor, rgb255, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { MATERIALS } from 'dt:shared/palette/ramp.ts';
 import { DEFAULT_STRENGTHS, GROUND, RANGE, rigOf, ZONES, zonesOf, type ZoneId } from 'dt:shared/palette/zones.ts';
 
@@ -74,7 +74,13 @@ export function LightTool(p: PartProps) {
             />
             <div className="zones" role="group" aria-label="Light zones">
               {ZONES.map((z) => (
-                <button key={z} type="button" className="zone" onClick={() => pick(zones[z])}>
+                <button
+                  key={z}
+                  type="button"
+                  className="zone"
+                  aria-pressed={toHex(zones[z]) === toHex(p.value)}
+                  onClick={() => pick(zones[z])}
+                >
                   <i className="dot" style={{ background: cssColor(zones[z]) }} />
                   {ZONE_TEXT[z].name}
                 </button>
@@ -184,6 +190,7 @@ function Ball({
     ctx.putImageData(img, 0, 0);
   }, [map, key]); // eslint-disable-line react-hooks/exhaustive-deps
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
     const b = e.currentTarget.getBoundingClientRect();
     const at = (v: number, size: number) => Math.min(PREVIEW - 1, Math.max(0, Math.floor((v / size) * PREVIEW)));
     const id = map.px[at(e.clientY - b.top, b.height) * PREVIEW + at(e.clientX - b.left, b.width)];

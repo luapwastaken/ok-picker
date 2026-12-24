@@ -24,7 +24,7 @@ import { paintStill, SIZE, type Show } from '../model/still.ts';
 import { current, usePalettes } from '../model/palettes.ts';
 import { useRamp } from '../model/ramp.ts';
 import type { PartProps } from '../parts/types.ts';
-import { Bar, Btn, Note, openMenu, Switch } from './kit.tsx';
+import { Bar, Btn, Note, openMenu, Problem, Switch } from './kit.tsx';
 
 const set = layerStore.set;
 const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -145,14 +145,9 @@ export function LayersTool(p: PartProps) {
                 </small>
               </span>
               {mine ? (
-                <NumberField
-                  label={`${x.name} opacity`}
-                  hideLabel
+                <Opacity
+                  name={x.name}
                   value={x.pct}
-                  min={0}
-                  max={100}
-                  unit="%"
-                  width={58}
                   onChange={(v) => set(x.key === 'rim' ? { rim: v } : { mood: v })}
                 />
               ) : (
@@ -189,6 +184,26 @@ export function LayersTool(p: PartProps) {
         </Btn>
       </Bar>
     </div>
+  );
+}
+
+function Opacity({ name, value, onChange }: { name: string; value: number; onChange(v: number): void }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <>
+      <NumberField
+        label={`${name} opacity`}
+        hideLabel
+        value={value}
+        min={0}
+        max={100}
+        unit="%"
+        width={58}
+        onChange={onChange}
+        onError={setProblem}
+      />
+      <Problem text={problem} />
+    </>
   );
 }
 

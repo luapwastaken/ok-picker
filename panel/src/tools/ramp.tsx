@@ -1,7 +1,7 @@
 // Ramp: the current colour from highlight to deep shadow under a light, as Design Tools' Illustration makes it.
-import { useRef, useState, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { cssColor, type Oklch } from 'dt:shared/color/index.ts';
-import { colourToKelvin, KELVIN, kelvinToColour } from 'dt:shared/color/kelvin.ts';
+import { KELVIN, kelvinToColour } from 'dt:shared/color/kelvin.ts';
 import { MATERIALS } from 'dt:shared/palette/ramp.ts';
 import { wrapHue } from 'dt:shared/palette/space.ts';
 import { LIGHTS, presetOf, SUBJECTS } from 'dt:renderer/tools/illustration/scene.ts';
@@ -10,10 +10,11 @@ import type { MenuItem } from 'dt:renderer/ui/menu.ts';
 import { toast } from 'dt:renderer/ui/toast.ts';
 import { addRow, current, rampRow } from '../model/palettes.ts';
 import { hold } from '../model/anchor.ts';
+import { kelvinOf } from '../model/kelvin.ts';
 import { rampStore, stepsOf, useRamp, type RampDef, type Step } from '../model/ramp.ts';
 import { sameValue } from '../model/vary.ts';
 import { useSize } from './size.ts';
-import { Bar, Btn, openMenu, Pick, Slide, sourceItems, Steps, Strip, useOpen } from './kit.tsx';
+import { Bar, Btn, dragOn, openMenu, Pick, Problem, Slide, sourceItems, Steps, Strip, useOpen } from './kit.tsx';
 import type { PartProps } from '../parts/types.ts';
 
 const set = rampStore.set;
@@ -27,45 +28,50 @@ export function rebase(p: PartProps, r: { follow: boolean }, c: Oklch, more: Par
 
 /** the scene's light, shared by Ramp and Light: a preset, its two colours, and the light's temperature */
 export function LightRow({ p, r }: { p: PartProps; r: RampDef }) {
-  const { k } = colourToKelvin(r.light);
+  const k = useMemo(() => kelvinOf(r.light), [r.light]);
+  const [problem, setProblem] = useState<string | null>(null);
   return (
-    <div className="picks" data-n="light">
-      <Pick
-        label="Light"
-        value={presetOf(r)?.label ?? 'Custom'}
-        items={() =>
-          LIGHTS.map((l) => ({
-            label: l.label,
-            strip: [cssColor(l.light), cssColor(l.shadow)],
-            checked: presetOf(r)?.id === l.id,
-            onSelect: () => set({ light: l.light, shadow: l.shadow }),
-          }))
-        }
-      />
-      <Pick
-        label="Lit"
-        colour={r.light}
-        items={() => [{ header: 'Light colour' }, ...sourceItems(p, (light) => set({ light }))]}
-      />
-      <Pick
-        label="Shade"
-        colour={r.shadow}
-        items={() => [{ header: 'Shadow colour' }, ...sourceItems(p, (shadow) => set({ shadow }))]}
-      />
-      <div className="kelvin">
-        <NumberField
-          label="Temperature"
-          hideLabel
-          value={k}
-          min={KELVIN.min}
-          max={KELVIN.max}
-          step={50}
-          precision={0}
-          unit="K"
-          onChange={(v) => set({ light: kelvinToColour(v, r.light[0]) })}
+    <>
+      <div className="picks" data-n="light">
+        <Pick
+          label="Light"
+          value={presetOf(r)?.label ?? 'Custom'}
+          items={() =>
+            LIGHTS.map((l) => ({
+              label: l.label,
+              strip: [cssColor(l.light), cssColor(l.shadow)],
+              checked: presetOf(r)?.id === l.id,
+              onSelect: () => set({ light: l.light, shadow: l.shadow }),
+            }))
+          }
         />
+        <Pick
+          label="Lit"
+          colour={r.light}
+          items={() => [{ header: 'Light colour' }, ...sourceItems(p, (light) => set({ light }))]}
+        />
+        <Pick
+          label="Shade"
+          colour={r.shadow}
+          items={() => [{ header: 'Shadow colour' }, ...sourceItems(p, (shadow) => set({ shadow }))]}
+        />
+        <div className="kelvin">
+          <NumberField
+            label="Temperature"
+            hideLabel
+            value={k}
+            min={KELVIN.min}
+            max={KELVIN.max}
+            step={50}
+            precision={0}
+            unit="K"
+            onChange={(v) => set({ light: kelvinToColour(v, r.light[0]) })}
+            onError={setProblem}
+          />
+        </div>
       </div>
-    </div>
+      <Problem text={problem} />
+    </>
   );
 }
 
@@ -259,27 +265,30 @@ function Curves({ r, steps }: { r: RampDef; steps: Step[] }) {
   const H = 130;
   const x = (i: number) => ((i + 0.5) / steps.length) * width;
   const y = (u: number) => PAD + (1 - clamp(u, 0, 1)) * (H - 2 * PAD);
-  const drag = useRef<{ step: number; start: Oklch; base: Oklch } | null>(null);
+  // the hue line is drawn around the base's hue. While the base's own point is dragged that hue stays put, or the line
+  // would move under a point that never does
+  const centre = useRef(r.base);
+  const dragged = useRef(r.base);
+  if (String(r.base) !== String(dragged.current)) {
+    centre.current = r.base;
+    dragged.current = r.base;
+  }
+  const drag = useRef({ step: 0, start: r.base });
   const move = (e: PointerEvent<SVGSVGElement>) => {
-    const d = drag.current;
-    if (!d) return;
     const top = e.currentTarget.getBoundingClientRect().top;
-    edit(
-      rampStore.get().follow ? r : rampStore.get(),
-      d.step,
-      withUnit(ch, d.start, d.base, clamp(1 - (e.clientY - top - PAD) / (H - 2 * PAD), 0, 1)),
-    );
+    const { step, start } = drag.current;
+    const to = withUnit(ch, start, centre.current, clamp(1 - (e.clientY - top - PAD) / (H - 2 * PAD), 0, 1));
+    if (step === 0) dragged.current = to;
+    edit(rampStore.get().follow ? r : rampStore.get(), step, to);
   };
   /** the whole column over a step takes the drag, so a finger needs no aim */
-  const down = (e: PointerEvent<SVGSVGElement>) => {
+  const begin = (e: PointerEvent<SVGSVGElement>) => {
     const i = clamp(
       Math.floor(((e.clientX - e.currentTarget.getBoundingClientRect().left) / width) * steps.length),
       0,
       steps.length - 1,
     );
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { step: steps[i].step, start: steps[i].oklch, base: r.base };
-    move(e);
+    drag.current = { step: steps[i].step, start: steps[i].oklch };
   };
   return (
     <div className="curves">
@@ -292,16 +301,7 @@ function Curves({ r, steps }: { r: RampDef; steps: Step[] }) {
         ))}
       </div>
       <div ref={ref}>
-        <svg
-          width={width}
-          height={H}
-          role="group"
-          aria-label="Ramp curves"
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
-        >
+        <svg width={width} height={H} role="group" aria-label="Ramp curves" {...dragOn(move, begin)}>
           {[0, 0.5, 1].map((u) => (
             <line key={u} className="grid" x1={0} x2={width} y1={y(u)} y2={y(u)} />
           ))}
@@ -310,7 +310,7 @@ function Curves({ r, steps }: { r: RampDef; steps: Step[] }) {
               key={l.ch}
               className={l.cls}
               data-on={l.ch === ch || undefined}
-              points={steps.map((s, i) => `${x(i)},${y(unitOf(l.ch, s.oklch, r.base))}`).join(' ')}
+              points={steps.map((s, i) => `${x(i)},${y(unitOf(l.ch, s.oklch, centre.current))}`).join(' ')}
             />
           ))}
           {steps.map((s, i) => (
@@ -319,7 +319,7 @@ function Curves({ r, steps }: { r: RampDef; steps: Step[] }) {
               data-step={s.step}
               data-edited={s.edited || undefined}
               cx={x(i)}
-              cy={y(unitOf(ch, s.oklch, r.base))}
+              cy={y(unitOf(ch, s.oklch, centre.current))}
               r={5}
               style={{ fill: cssColor(s.oklch) }}
             />

@@ -53,6 +53,7 @@ export function ObjectView({
     ctx.putImageData(img, 0, 0);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
     const b = e.currentTarget.getBoundingClientRect();
     const [x, y] = [((e.clientX - b.left) / b.width) * SIZE, ((e.clientY - b.top) / b.height) * SIZE].map((v) =>
       Math.min(SIZE - 1, Math.max(0, Math.floor(v))),
