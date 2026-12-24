@@ -688,9 +688,12 @@ if (wanted('toasts')) {
   await remove();
   await remove();
   await undo();
-  await page.click('[aria-label="Match value"]');
+  await page.evaluate(() => document.querySelector('.body').scrollTo(0, 1e5));
+  await wait(100);
+  await page.click('[aria-label="Palette options"]', { delay: 60 });
   await wait(300);
   assert.deepEqual(await toasts(), [], 'going on with something else after an Undo, the offer before it is gone');
+  assert.ok(await page.$('[role=menu]'), 'and the menu that was opened stays, although the room for the offer goes');
   await page.keyboard.press('Escape');
   await wait(200);
   await remove();

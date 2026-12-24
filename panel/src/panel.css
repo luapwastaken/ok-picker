@@ -659,7 +659,7 @@ button {
 [data-platform='android'] .frame {
   --covered: 0px;
 }
-.frame:has(.toasts > *) {
+:root[data-message] .frame {
   --covered: calc(var(--toast-h) + 12px);
 }
 .body::after {
