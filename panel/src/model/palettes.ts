@@ -71,6 +71,7 @@ function first(): State {
 const store = makeStore<State>('cspPicker.palettes', first(), clean);
 
 export const usePalettes = store.use;
+export const watchPalettes = store.subscribe;
 export const current = (s: State = store.get()): Palette => s.list.find((p) => p.id === s.at) ?? s.list[0];
 const put = (p: Palette) => store.set({ list: store.get().list.map((x) => (x.id === p.id ? p : x)) });
 
@@ -91,7 +92,7 @@ export function removePalette(): void {
   if (!list.length) list.push(newPalette('Palette 1'));
   store.set({ list, at: list[Math.min(i, list.length - 1)].id });
 }
-/** what the palette held before the last removal or change of many rows, to put back */
+/** all palettes as they were, to put back (undo.ts) */
 export const restore = (s: State): void => store.set(s);
 export const snapshot = (): State => store.get();
 

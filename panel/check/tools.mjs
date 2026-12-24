@@ -9,7 +9,7 @@ import { chips, launch, open, pickChip, press, sent, serve, wait } from './lib.m
 
 const { srv, base } = await serve();
 const browser = await launch();
-const ok = (m) => console.log('ok  ', m);
+const ok = (what) => console.log('ok  ', what);
 const calls = (page, fn) => page.evaluate((f) => window.__bridgeCalls.filter((c) => c.fn === f).map((c) => c.args), fn);
 const kept = (page, key) =>
   wait(300).then(() => page.evaluate((k) => JSON.parse(localStorage.getItem('cspPicker.' + k)), key));
@@ -31,6 +31,24 @@ async function type(page, label, v) {
   await page.keyboard.press('Enter');
   await wait(100);
 }
+/** where a place in an element is on the page, 0 to 1 each way */
+const placeIn = (page, sel) =>
+  page
+    .$eval(sel, (el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const box = el.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height];
+    })
+    .then(([left, top, width, height]) => (x, y) => [left + width * x, top + height * y]);
+const drag = async (page, from, to, button = 'left') => {
+  await page.mouse.move(...from);
+  await page.mouse.down({ button });
+  await page.mouse.move(...to, { steps: 5 });
+  await page.mouse.up({ button });
+  await wait(100);
+};
+const topOf = (page, sel) => page.$eval(sel, (el) => Math.round(el.getBoundingClientRect().top));
+const menuRows = (page) => page.$$eval('.pmenu [data-index]', (rows) => rows.length);
 const wanted = (part) => !process.argv[2] || process.argv[2] === part;
 const done = async (page, what) => {
   assert.deepEqual(page.errors, [], what + ': no page errors');
@@ -78,6 +96,20 @@ if (wanted('tabs')) {
     await done(page, 'migration');
   }
   ok('eight tabs in every layout; a 1.x layout, its ramp and its kept rows carry over');
+  for (const layout of ['', 'compact=1']) {
+    const page = await open(browser, base, { q: layout });
+    const start = await topOf(page, '.tabs');
+    for (const colour of [
+      [40, 90, 160],
+      [90, 140, 60],
+    ]) {
+      await csp(page, ...colour);
+      await wait(900); // Recent takes a colour in once it has rested
+      assert.equal(await topOf(page, '.tabs'), start, `the tools stay put while Recent fills up: ${layout}`);
+    }
+    await done(page, `Recent ${layout}`);
+  }
+  ok('the tools stay where they are while Recent fills up');
 }
 
 // ── Ramp ──
@@ -194,6 +226,91 @@ if (wanted('ramp')) {
     );
     await done(page, 'ramp base');
   }
+  {
+    // what a hand does to it on Windows, where the window of the panel is hardly ever the active one
+    const page = await open(browser, base, { width: 260, height: 900 });
+    await page.evaluate(() => {
+      document.hasFocus = () => false;
+      dispatchEvent(new Event('blur'));
+    });
+    await press(page, 'Add to palette');
+    const said = () => text(page, '[aria-live=polite]');
+    assert.match(await said(), /^Ramp added to /);
+    await wait(2800);
+    assert.equal(await said(), '', 'the message goes away again, though the window is not active');
+
+    // a swatch's menu: the right button always opens it, a click on the swatch closes it
+    const swatch = await placeIn(page, '[role=group][aria-label="Ramp"] .chip:nth-child(2)');
+    const at = swatch(0.5, 0.5);
+    for (const time of ['first', 'second']) {
+      await page.mouse.click(...at, { button: 'right' });
+      await wait(100);
+      assert.equal(await menuRows(page), 3, `the ${time} right click shows the menu`);
+    }
+    await page.mouse.click(...at);
+    await wait(100);
+    assert.equal(await menuRows(page), 0, 'a click on the swatch closes its menu');
+
+    // a temperature stays as it was typed, and a wrong one is told in the panel's width
+    for (const kelvin of [9000, 12000, 1000, 5432]) {
+      await type(page, 'Temperature', kelvin);
+      assert.equal(await page.$eval('.kelvin input', (field) => Number(field.value)), kelvin);
+    }
+    for (const [label, wrong] of [
+      ['Temperature', 50],
+      ['Push', 999],
+    ]) {
+      await type(page, label, wrong);
+      const [width, body] = await page.$eval('.tool [role=alert]', (message) => [
+        message.offsetWidth,
+        [document.querySelector('.body').scrollWidth, document.querySelector('.body').clientWidth],
+      ]);
+      assert.ok(width > 200, `${label}: the message has the panel's width (${width}px)`);
+      assert.equal(...body, `${label}: nothing runs off the side`);
+      await page.keyboard.press('Escape');
+    }
+
+    // the word about a wrong number goes after the click elsewhere: under it, it would take the button away
+    await type(page, 'Push', 'abc');
+    assert.ok(await page.$('.slide [role=alert]'), 'Push says what is wrong');
+    await page.evaluate(() => {
+      window.curves = [...document.querySelectorAll('.tool button')].find((button) => button.textContent === 'Curves');
+      window.curves.scrollIntoView({ block: 'center' });
+    });
+    const curvesAt = await page.evaluate(() => {
+      const { x, y, width } = window.curves.getBoundingClientRect();
+      return [x + width / 2, y + 3];
+    });
+    await page.mouse.click(...curvesAt, { delay: 40 });
+    await wait(100);
+    assert.ok(await page.$('.curves'), 'the button that was clicked does its work');
+    assert.equal(await page.$('.slide [role=alert]'), null, 'and the word is gone');
+    await press(page, 'Curves');
+    // the curves: only the left button drags, and the base's hue point goes along with the hand
+    await press(page, 'Curves');
+    const curve = await placeIn(page, '.curves svg');
+    const was = await chips(page, 'Ramp');
+    await drag(page, curve(0.3, 0.5), curve(0.3, 0.1), 'right');
+    assert.deepEqual(await chips(page, 'Ramp'), was, 'the right button drags no point');
+    await page.mouse.move(...curve(0.3, 0.5));
+    await page.mouse.down();
+    await page.evaluate(() => {
+      const svg = document.querySelector('.curves svg');
+      svg.onpointermove = (event) => svg.releasePointerCapture(event.pointerId);
+    });
+    await page.mouse.move(...curve(0.3, 0.55));
+    const lost = await chips(page, 'Ramp');
+    await page.mouse.move(...curve(0.3, 0.1), { steps: 5 });
+    assert.deepEqual(await chips(page, 'Ramp'), lost, 'a drag whose pointer was taken away is over');
+    await page.mouse.up();
+    await page.evaluate(() => (document.querySelector('.curves svg').onpointermove = null));
+    await press(page, 'Hue');
+    await drag(page, curve(0.5, 0.5), curve(0.5, 0.8));
+    const point = await page.$eval('.curves circle[data-step="0"]', (dot) => Number(dot.getAttribute('cy')) / 130);
+    assert.ok(Math.abs(point - 0.8) < 0.02, `the base's hue point is under the hand (${point})`);
+    await done(page, 'ramp by hand');
+  }
+  ok('Ramp by hand: messages go, a swatch’s menu, typed temperatures, the curves');
   ok('Ramp: follow, pin, push, hue shift, saturation, steps, material, light, temperature, curves, same value');
 }
 
@@ -211,23 +328,48 @@ if (wanted('mix')) {
     assert.equal(paint[0], lab[0]);
     assert.equal(paint.at(-1), lab.at(-1));
     assert.notEqual(paint[2], lab[2], 'paint mixes its own way');
-    const bar = await page.$eval('.gbar', (e) => {
-      const b = e.getBoundingClientRect();
-      return [b.x, b.y + b.height / 2, b.width];
-    });
-    await page.mouse.move(bar[0] + bar[2] * 0.2, bar[1]);
+    const bar = await placeIn(page, '.gbar');
+    await page.mouse.move(...bar(0.2, 0.5));
     await page.mouse.down();
-    await page.mouse.move(bar[0] + bar[2] * 0.7, bar[1], { steps: 6 });
+    for (let step = 1; step <= 6; step++) {
+      await page.mouse.move(...bar(0.2 + step / 12, 0.5));
+      await wait(20); // moves that reach the page within one frame count as one
+    }
     await page.mouse.up();
     await wait(80);
     assert.ok((await calls(page, 'setColor')).length >= 4, 'dragging the bar mixes live');
     assert.deepEqual(await chips(page, 'Gradient'), paint, 'and the ends stay');
+    const mixed = await sent(page);
+    for (const [sel, what] of [
+      ['.gbar', 'bar'],
+      ['.gmid', 'midpoint'],
+    ]) {
+      const place = await placeIn(page, sel);
+      await drag(page, place(0.8, 0.5), place(0.3, 0.5), 'right');
+      assert.equal(await sent(page), mixed, `the right button mixes nothing on the ${what}`);
+      assert.deepEqual(await chips(page, 'Gradient'), paint, `and leaves the ${what} where it is`);
+    }
     await press(page, 'Paint recipe');
     await press(page, '3 paints');
     await wait(3500);
     assert.ok((await page.$$('.recipe')).length >= 1, 'paint recipes for the colour');
     assert.match(await text(page, '.recipe'), /\d+ [A-Z].*ΔE/);
+    const tubes = await topOf(page, '.tubes');
+    while (await page.$('.tubes [aria-pressed=true]'))
+      await page.$eval('.tubes [aria-pressed=true]', (el) => el.click());
+    await wait(500);
+    assert.equal((await page.$$('.recipe')).length, 0, 'no paints, no recipes');
+    assert.equal(await topOf(page, '.tubes'), tubes, 'the paints stay under the pointer when the recipes change');
     await done(page, 'mix');
+  }
+  {
+    const page = await open(browser, base, {});
+    await page.click('.phex input');
+    await page.keyboard.type('2040ff');
+    await page.keyboard.press('Enter');
+    await press(page, 'Mix');
+    assert.equal((await chips(page, 'Gradient'))[0], '#2040ff', 'it starts at the colour on the wheel');
+    await done(page, 'mix from a colour the program has not reported yet');
   }
   ok('Mix: screen and paint gradients, live bar, paint recipes');
 }
@@ -243,7 +385,14 @@ if (wanted('harmony')) {
     assert.deepEqual(await chips(page, 'Triad'), triad, 'the harmony stays on its base');
     await done(page, 'harmony');
   }
-  ok('Harmony: picks, and stays on its base');
+  {
+    const page = await open(browser, base, { width: 180 });
+    await press(page, 'Harmony');
+    const widths = await page.$$eval('.hrow .chip', (all) => all.map((chip) => chip.getBoundingClientRect().width));
+    assert.ok(Math.min(...widths) >= 24, `a swatch is wide enough to hit in a narrow panel: ${Math.min(...widths)}`);
+    await done(page, 'harmony, narrow');
+  }
+  ok('Harmony: picks, stays on its base, wide enough to hit');
 }
 
 // ── Light ──
@@ -259,10 +408,36 @@ if (wanted('light')) {
     await page.evaluate(() => document.querySelectorAll('.zone')[3].click());
     await wait(80);
     assert.equal(await zone(3), core, 'picking a zone leaves the light where it is');
+    const marked = () =>
+      page.$$eval('.zone', (all) => all.flatMap((zone, at) => (zone.ariaPressed === 'true' ? [at] : [])));
+    assert.deepEqual(await marked(), [3], 'and marks it');
+    const zoneSent = await sent(page);
+    const ball = await placeIn(page, '.ball');
+    await page.mouse.click(...ball(0.4, 0.35), { button: 'right' });
+    await wait(80);
+    assert.equal(await sent(page), zoneSent, 'the right button takes nothing from the ball');
     await type(page, 'Fill', 90);
     assert.notEqual(await zone(3), core, 'more fill lifts the core shadow');
     await press(page, 'Reset strengths');
     assert.equal(await zone(3), core);
+    // Cloth takes a while to light: the button must not wait for it
+    await press(page, 'Object');
+    const shown = await page.evaluate(async () => {
+      let drawn = false;
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      CanvasRenderingContext2D.prototype.putImageData = function (...image) {
+        drawn = true;
+        put.apply(this, image);
+      };
+      const cloth = [...document.querySelectorAll('.tool button')].find((button) => button.textContent === 'Cloth');
+      cloth.click();
+      await new Promise(requestAnimationFrame);
+      const first = { chosen: cloth.ariaChecked, drawn };
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return { first, drawn };
+    });
+    assert.deepEqual(shown.first, { chosen: 'true', drawn: false }, 'the button shows the press before the picture');
+    assert.ok(shown.drawn, 'and the picture follows');
     await done(page, 'light');
   }
   ok('Light: seven zones, the ball, strengths');
@@ -400,6 +575,72 @@ if (wanted('palette')) {
   ok('Check, Vary and Layers over a palette');
 }
 
+// ── toasts in a palette: the canvas has the focus, so nothing about them may wait for it ──
+if (wanted('toasts')) {
+  const page = await open(browser, base, { width: 260, height: 520, dsf: 1 });
+  await page.evaluate(() => {
+    Document.prototype.hasFocus = () => false;
+    dispatchEvent(new Event('blur'));
+  });
+  const toasts = () =>
+    page.$$eval('.toasts > :not([data-leaving])', (all) =>
+      all.filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => el.textContent),
+    );
+  const undo = async () => {
+    await page.evaluate(() => {
+      const shown = [...document.querySelectorAll('.toasts button')].filter(
+        (button) => button.textContent === 'Undo' && getComputedStyle(button).visibility === 'visible',
+      );
+      shown[0].click();
+    });
+    await wait(150);
+  };
+  const rowCount = () => page.$$eval('.krow', (all) => all.length);
+  const remove = async () => {
+    await page.$eval('.krow .kx', (button) => button.click());
+    await wait(80);
+    await press(page, 'Remove');
+  };
+  await press(page, 'Add to palette');
+  await press(page, 'Palette');
+  for (const colour of [
+    [10, 90, 200],
+    [200, 90, 10],
+  ]) {
+    await csp(page, ...colour);
+    await press(page, 'Add colour');
+  }
+  await remove();
+  await remove();
+  assert.deepEqual(await toasts(), ['Colours removedUndo'], 'one toast at a time, and no Ctrl+Z: that is the canvas');
+  await undo();
+  assert.equal(await rowCount(), 1);
+  await undo();
+  assert.equal(await rowCount(), 2, 'the one before is still to be had');
+  await remove();
+  await csp(page, 90, 200, 10);
+  await press(page, 'Add colour');
+  await wait(150);
+  assert.ok(
+    !(await toasts()).some((words) => words.includes('Undo')),
+    'Undo would take the colour added since along: it is no longer offered',
+  );
+
+  await remove();
+  const covered = () =>
+    page.evaluate(() => {
+      document.querySelector('.body').scrollTo(0, 1e5);
+      const button = [...document.querySelectorAll('.tool .gbtn')].at(-1).getBoundingClientRect();
+      return button.bottom > document.querySelector('.toasts > :last-child').getBoundingClientRect().top;
+    });
+  await wait(200);
+  assert.equal((await toasts()).length, 1);
+  assert.equal(await covered(), false, 'the last button can be scrolled clear of a toast');
+  await wait(8400);
+  assert.deepEqual(await toasts(), [], 'it goes by itself although the window is not active');
+  await done(page, 'toasts');
+  ok('toasts: one at a time, gone after 8 s without the focus, Undo only while nothing else has changed');
+}
 // ── Check on a palette, Suggest, and what a colour can be told ──
 if (wanted('check')) {
   {
@@ -448,6 +689,32 @@ if (wanted('check')) {
     assert.equal(some.length, 5);
     await press(page, 'New');
     assert.notDeepEqual(await chips(page, 'Suggested'), some);
+    // whose hues it follows: offered only with the styles where the choice changes something
+    const pick = (label) =>
+      page.evaluate(
+        (start) => [...document.querySelectorAll('.pickbtn')].find((b) => b.ariaLabel.startsWith(start)).click(),
+        label,
+      );
+    for (let style = 0; style < 6; style++) {
+      await csp(page, 20, 200, 60);
+      await pick('Style: ');
+      await wait(80);
+      await page.click(`.pmenu [data-index="${style}"]`);
+      await wait(80);
+      const offered = await page.$eval('.pickbtn[aria-label^="Hues from"]', (button) => !button.disabled);
+      const follows = [];
+      for (const from of offered ? [1, 0] : []) {
+        await pick('Hues from: ');
+        await wait(80);
+        await page.click(`.pmenu [data-index="${from}"]`);
+        await wait(80);
+        follows.push((await chips(page, 'Suggested')).join());
+      }
+      assert.ok(!offered || follows[0] !== follows[1], `Hues from changes nothing in style ${style}`);
+    }
+    await pick('Style: ');
+    await page.click('.pmenu [data-index="0"]');
+    await wait(80);
     await press(page, 'Add all');
     assert.equal((await got()).length, n + 5);
     // a swatch's menu
@@ -558,6 +825,83 @@ if (wanted('parts')) {
     await done(page, 'sheet');
   }
   ok('Panel parts: a tool off, a tab, or pinned');
+}
+
+// ── a docked palette can be as small as this: menus stay whole, names and buttons stay readable ──
+if (wanted('small')) {
+  const openFrom = async (page, start) => {
+    await page.$eval(`button[aria-label^="${start}"]`, (button) => button.click());
+    await wait(80);
+  };
+  for (const width of [180, 200, 240]) {
+    const page = await open(browser, base, { q: 'docked=1', width, height: 180, dsf: 1 });
+    const sideways = () => page.$eval('.pmenu', (el) => [el.getBoundingClientRect().right, innerWidth]);
+    const escape = async () => {
+      await page.keyboard.press('Escape');
+      await wait(50);
+    };
+    await press(page, 'Palette');
+    await press(page, 'Add colour');
+    for (const button of ['Palette: ', 'Save as', 'Palette options', 'Match value', 'Colours options']) {
+      await openFrom(page, button);
+      const [right, room] = await sideways();
+      assert.ok(right <= room, `${button} at ${width}px: the menu ends at ${right}`);
+      await escape();
+    }
+
+    // the tail of a scroll that was still running at the click does not close the menu; scrolling its button away does
+    await openFrom(page, 'Palette options');
+    await page.$eval('.body', (body) => body.dispatchEvent(new Event('scroll')));
+    await wait(50);
+    assert.ok(await page.$('.pmenu'), 'the menu stays although a scroll is just ending');
+    await page.$eval('.body', (body) => body.scrollBy(0, body.scrollTop > 100 ? -100 : 100));
+    await wait(150);
+    assert.ok(!(await page.$('.pmenu')), 'the menu goes with its button');
+
+    // the last row in sight is half cut off: the list must not move away under a pointer on its way to it
+    await openFrom(page, 'Palette menu');
+    await press(page, 'Copy as');
+    const edge = await page.$eval('.pmenu', (el) => {
+      const bottom = el.getBoundingClientRect().bottom - 6;
+      const cutOff = [...el.querySelectorAll('[data-index]')].find(
+        (row) => row.getBoundingClientRect().bottom > bottom,
+      );
+      el.scrollTop += cutOff.getBoundingClientRect().top - bottom + 6;
+      return bottom - 2;
+    });
+    const under = () =>
+      page.evaluate((top) => document.elementFromPoint(90, top).closest('[data-index]').textContent, edge);
+    const aimedAt = await under();
+    await page.mouse.move(90, edge - 3);
+    await page.mouse.move(90, edge);
+    await wait(80);
+    assert.equal(await under(), aimedAt, 'the row under the pointer stays there');
+    await escape();
+    await escape();
+
+    // Panel parts: a tool's name beside its switch, and whole words on the buttons
+    await openFrom(page, 'Palette menu');
+    await press(page, 'Panel parts');
+    await press(page, 'Sliders');
+    const hidden = await page.$$eval('.sheet .ptool > span, .sheet .cbtn', (all) =>
+      all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+    );
+    assert.deepEqual(hidden, [], `Panel parts at ${width}px`);
+    await done(page, `small ${width}`);
+  }
+  ok('menus and Panel parts in a small docked palette');
+
+  // floating, the scroll bar and the grip on the window's edge are both to be had
+  const page = await open(browser, base, { width: 260, height: 400, dsf: 1 });
+  const SCROLL_BAR = 8;
+  const inBar = await page.evaluate((bar) => {
+    const box = document.querySelector('.body').getBoundingClientRect();
+    return document.elementFromPoint(box.right - bar / 2, box.top + 60).className;
+  }, SCROLL_BAR);
+  assert.equal(inBar, 'body', 'the middle of the scroll bar is not under the grip');
+  assert.equal(await page.evaluate(() => document.elementFromPoint(innerWidth - 2, 200).className), 'grip');
+  await done(page, 'scroll bar');
+  ok('the scroll bar is clear of the grip');
 }
 
 // ── nothing runs off the side at the narrowest widths ──

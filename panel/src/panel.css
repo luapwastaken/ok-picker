@@ -90,13 +90,22 @@ button {
 .frame[data-min] .tab {
   background: var(--module-head);
 }
+/* rolled up to its title the window has no room for a menu, and nothing to turn grey */
+[data-platform='windows'] .frame[data-min] .title > .tb:is(:first-child, .tg) {
+  visibility: hidden;
+}
 
 .body {
   flex: 1 1 0;
   min-height: 0;
-  overflow-y: auto;
+  /* sideways nothing is out of reach: a marker at the end of its track may reach past the edge */
+  overflow: hidden auto;
   overscroll-behavior: contain;
-  padding: 8px 10px 10px;
+  /* the scroll bar keeps its place while there is nothing to scroll (Compact's height follows its width, and would change it
+     back and forth), and stays clear of the grip on the window's edge */
+  scrollbar-gutter: stable;
+  margin-right: 4px;
+  padding: 8px 0 10px 10px;
 }
 
 /* only when there is something to say, over the bottom of the panel: nothing moves */
@@ -165,8 +174,8 @@ button {
 .tip {
   position: fixed;
   z-index: 1000;
-  transform: translateX(-50%);
-  max-width: 240px;
+  width: max-content;
+  max-width: min(240px, 100vw - 8px);
   padding: 4px 7px;
   border-radius: 2px;
   background: var(--tip);
@@ -191,10 +200,11 @@ button {
 
 /* ── compact mode: the active style's control, then one strip. Everything scales from the body's width. ── */
 .frame[data-compact] .body {
-  padding: 8px 10px;
+  padding-bottom: 8px;
 }
 .frame[data-docked] .body {
-  padding: 6px 8px;
+  margin-right: 0;
+  padding: 6px 0 6px 8px;
 }
 .cmain {
   container-type: inline-size;
@@ -406,6 +416,12 @@ button {
   display: grid;
   margin-top: 8px;
 }
+/* four number fields in a row leave no room for a "100" and its unit */
+@container parts (max-width: 319px) {
+  .pnums[data-n='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 /* a narrow panel: copy is one button (≡ → Copy as picks the format) */
 @container parts (max-width: 259px) {
   .copywide {
@@ -424,7 +440,7 @@ button {
   }
 }
 /* very narrow: two number fields a row, and the hex row's buttons go under the field */
-@container parts (max-width: 199px) {
+@container parts (max-width: 195px) {
   .pnums[data-n] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -469,8 +485,8 @@ button {
   display: grid;
   place-items: center;
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: var(--ctl);
+  height: var(--ctl);
   border-radius: var(--r-ctl);
   color: rgba(255, 255, 255, 0.85);
   box-shadow: inset 0 0 0 1px var(--edge);
@@ -535,6 +551,7 @@ button {
 }
 .presets .cbtn {
   flex: 1;
+  min-width: max-content;
 }
 .plist {
   display: flex;
@@ -576,10 +593,11 @@ button {
   align-items: center;
   gap: 8px;
   min-height: var(--ctl);
+  flex-wrap: wrap;
 }
 .ptool > span {
   flex: 1;
-  min-width: 0;
+  min-width: max-content;
 }
 .ptool .gswitch {
   flex: none;
@@ -593,4 +611,24 @@ button {
   padding: 0 10px;
   height: var(--btn-xs);
   font-size: var(--fs-meta);
+}
+
+/* one toast at a time: three would cover a small palette. The newest is in front; one behind it shows once that is gone */
+.toasts > :not([style*='--slot: 0']) {
+  visibility: hidden;
+}
+/* what the status or a toast covers can be scrolled clear of it */
+.frame:has(> .status) {
+  --covered: 26px;
+}
+[data-platform='android'] .frame {
+  --covered: 0px;
+}
+.frame:has(.toasts > *) {
+  --covered: calc(var(--toast-h) + 12px);
+}
+.body::after {
+  content: '';
+  display: block;
+  height: var(--covered, 0px);
 }

@@ -113,6 +113,8 @@
   }
 }
 [data-platform='android'] .body {
+  scrollbar-gutter: auto;
+  margin-right: 0;
   padding: 10px 26px 14px;
 }
 [data-platform='android'] .frame[data-compact] .body {

@@ -1,11 +1,13 @@
 // The pieces every tool is built from.
-import { useState, type ReactNode } from 'react';
+import { useState, type PointerEvent, type ReactNode } from 'react';
 import { cssColor, hexToOklch, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { greyOf, valueOf } from 'dt:shared/color/value.ts';
 import { menu, menuStore, type MenuItem } from 'dt:renderer/ui/menu.ts';
+import { FieldError } from 'dt:renderer/ui/FieldError.tsx';
 import { Slider } from 'dt:renderer/ui/Slider.tsx';
 import type { ComponentProps } from 'react';
 import { css } from '../boxes.tsx';
+import { afterPress } from '../keyboard.ts';
 import { android } from '../platform.ts';
 import { Chips, useCols, type Chip } from '../parts/chips.tsx';
 import type { PartProps, Rgb } from '../parts/types.ts';
@@ -17,6 +19,25 @@ export const openMenu = (el: HTMLElement, items: MenuItem[], width = 200): void 
   menuStore.get()?.opts.owner === el
     ? menu.close()
     : menu.open(el.getBoundingClientRect(), items, { owner: el, width });
+
+/**
+ * Pointer handlers for a drag on an element: `begin` at the press, `move` from then on until it is let go, past the
+ * element's edges too. The browser ends the capture whichever way the button comes up, also where nobody saw it.
+ */
+export const dragOn = <T extends Element>(
+  move: (event: PointerEvent<T>) => void,
+  begin?: (event: PointerEvent<T>) => void,
+) => ({
+  onPointerDown: (event: PointerEvent<T>) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    begin?.(event);
+    move(event);
+  },
+  onPointerMove: (event: PointerEvent<T>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event);
+  },
+});
 
 /** a colour taken from the current, main or sub colour */
 export const sourceItems = (p: PartProps, take: (c: Oklch) => void): MenuItem[] => [
@@ -32,12 +53,14 @@ export function Pick({
   colour,
   items,
   width,
+  disabled,
 }: {
   label: string;
   value?: string;
   colour?: Oklch;
   items(): MenuItem[];
   width?: number;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -45,6 +68,7 @@ export function Pick({
       className="pickbtn"
       aria-label={value ? `${label}: ${value}` : label}
       aria-haspopup="menu"
+      disabled={disabled}
       onClick={(e) => openMenu(e.currentTarget, items(), width)}
     >
       <small>{label}</small>
@@ -60,12 +84,27 @@ export const Btn = ({ on, className = '', ...rest }: ComponentProps<'button'> & 
   <button type="button" className={`gbtn ${className}`} aria-pressed={on} {...rest} />
 );
 
+/**
+ * What is wrong with a typed number, to be shown under the row (the fields here are too narrow for a sentence), and the
+ * number field's onError. The words go after the click that ends the typing: under it, they would take its button away.
+ */
+export function useProblem() {
+  const [problem, setProblem] = useState<string | null>(null);
+  const tell = (text: string | null) => (text ? setProblem(text) : afterPress(() => setProblem(null)));
+  return [problem && <FieldError>{problem}</FieldError>, tell] as const;
+}
+
 /** Design Tools' slider in the panel's width */
-export const Slide = (p: ComponentProps<typeof Slider>) => (
-  <div className="slide">
-    <Slider fieldWidth={android ? 62 : 52} {...p} />
-  </div>
-);
+export function Slide(p: ComponentProps<typeof Slider>) {
+  const [problem, tell] = useProblem();
+  const forField = { onError: tell }; // the slider hands its props on to its number field
+  return (
+    <div className="slide">
+      <Slider fieldWidth={android ? 62 : 52} {...p} {...forField} />
+      {problem}
+    </div>
+  );
+}
 
 /** two or more choices, one of them on */
 export function Switch<T extends string>({

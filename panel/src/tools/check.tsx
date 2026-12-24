@@ -6,20 +6,15 @@ import { cssColor, hexToOklch, inSrgb, toHex, toSrgbGamut, type Oklch } from 'dt
 import { greyOf, valueOf } from 'dt:shared/color/value.ts';
 import { printInfo } from 'dt:shared/palette/checks.ts';
 import type { Swatch } from 'dt:shared/types.ts';
-import { toast } from 'dt:renderer/ui/toast.ts';
 import { asSeen, checksOf, checkStore, type Problem } from '../model/checks.ts';
-import { current, recolour, restore, snapshot, swatchesOf, usePalettes } from '../model/palettes.ts';
+import { current, recolour, swatchesOf, usePalettes } from '../model/palettes.ts';
 import { stepsOf, useRamp } from '../model/ramp.ts';
+import { undoable } from '../model/undo.ts';
 import { Chips } from '../parts/chips.tsx';
 import type { PartProps } from '../parts/types.ts';
 import { Bar, Btn, Slide, Switch } from './kit.tsx';
 
-/** palette colours moved, with Undo */
-function move(message: string, changes: Record<string, Oklch>) {
-  const was = snapshot();
-  recolour(changes);
-  toast.show({ message, undo: () => restore(was) });
-}
+const move = (message: string, changes: Record<string, Oklch>) => undoable(message, () => recolour(changes));
 
 export function CheckTool(p: PartProps) {
   const r = useRamp(p.value);

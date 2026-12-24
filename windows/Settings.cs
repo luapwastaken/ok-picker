@@ -15,9 +15,10 @@ namespace OkPicker
         static readonly string FilePath = Path.Combine(Folder, "settings.json");
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "OK Picker";
 
-        // floating place and size, in screen pixels
+        // floating place and size, in screen pixels at the scale Dpi
         public int X = int.MinValue, Y, W = 260, H = 640;
         public int CompactW = 220;
+        public int Dpi = 96;
         public bool Compact, Hidden;
         // docked: on which of Clip Studio's palettes, measured from its window's left (or right) and top
         public bool Docked, DockRight;
@@ -39,7 +40,7 @@ namespace OkPicker
                 Directory.CreateDirectory(Folder);
                 File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this));
             }
-            catch (IOException) { }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
 
         public Pairing SavedPairing()

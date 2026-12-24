@@ -8,8 +8,19 @@ import { isText } from './window.ts';
 
 let has = false;
 let pressing = false;
-/** the field the press under way has put the caret in */
+/** the field the press has put the caret in, until something is typed in it */
 let entered: HTMLInputElement | null = null;
+/** what waits for the press under way to be over */
+const waiting: (() => void)[] = [];
+
+/**
+ * Something that moves what is under the pointer, after the press under way if there is one: between press and release it
+ * would lose the click.
+ */
+export function afterPress(then: () => void) {
+  if (pressing) waiting.push(then);
+  else then();
+}
 
 function report() {
   const needs = menu.isOpen() || isText(document.activeElement);
@@ -21,42 +32,61 @@ function report() {
 function pressStarts(event: PointerEvent) {
   pressing = true;
   bridge.press(true);
+  entered = isText(event.target) && document.activeElement !== event.target ? (event.target as HTMLInputElement) : null;
+}
+
+/** A press anywhere else is the end of typing; most controls keep the focus where it is, so the field is left by hand */
+function leaveField(event: PointerEvent) {
   const field = document.activeElement;
-  // a press anywhere else is the end of typing; most controls keep the focus where it is, so the field is left by hand
   if (isText(field) && field !== event.target) (field as HTMLElement).blur();
-  entered = isText(event.target) && field !== event.target ? (event.target as HTMLInputElement) : null;
 }
 
 function pressEnds() {
   if (!pressing) return;
   pressing = false;
-  const field = entered;
-  entered = null;
   // after the click, which may open a menu or a field
   setTimeout(() => {
+    if (pressing) return; // the next press is already under way, and its end is what counts
     // the press put the caret in the middle of the value: typing is to replace it
+    const field = entered;
     if (field && field === document.activeElement && field.selectionStart === field.selectionEnd) field.select();
+    entered = null;
+    for (const then of waiting.splice(0)) then();
     report();
     bridge.press(false);
   });
 }
 
+/** The release happened where the page could not see it: what is being dragged is told now, or it would stick to the mouse */
+function releasedElsewhere(event: PointerEvent) {
+  if (!pressing || event.buttons !== 0) return;
+  event.stopPropagation();
+  const dragged = event.target as Element;
+  dragged.dispatchEvent(new PointerEvent('pointerup', event));
+  if (dragged.hasPointerCapture(event.pointerId)) dragged.releasePointerCapture(event.pointerId);
+}
+
 /** Enter and Escape are the end of typing, unless the field has something to say about what was typed */
 function onKey(event: KeyboardEvent) {
+  entered = null;
   if ((event.key !== 'Enter' && event.key !== 'Escape') || menu.isOpen() || !isText(event.target)) return;
   const field = event.target as HTMLInputElement;
-  setTimeout(() => {
+  const leave = () => {
     if (field.getAttribute('aria-invalid') !== 'true') field.blur();
     report();
-  }, 50);
+  };
+  // the field selects its value again in the next frame, which would put the caret back in it
+  requestAnimationFrame(() => setTimeout(leave));
 }
 
 export function watchKeyboard() {
   addEventListener('pointerdown', pressStarts, true);
+  // on the document, so after the window's listeners: a number field being left has to know of the press by then
+  document.addEventListener('pointerdown', leaveField, true);
   addEventListener('pointerup', pressEnds, true);
   addEventListener('pointercancel', pressEnds, true);
-  // the release happened where the page could not see it
-  addEventListener('pointermove', (event) => event.buttons === 0 && pressEnds(), true);
+  addEventListener('lostpointercapture', pressEnds, true);
+  addEventListener('pointermove', releasedElsewhere, true);
   addEventListener('keydown', onKey, true);
   // (focusout also fires while the window itself changes hands, with the field still the active element)
   for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(() => !pressing && report()));

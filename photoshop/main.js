@@ -40,8 +40,8 @@ function report(again) {
   const now = JSON.stringify([main, sub, blocked, held]);
   if (now === last && !again) return;
   last = now;
-  tell('onSubColor', sub);
   tell('onCspColor', Object.assign({ index: 0, canSet: !blocked, held: blocked && held }, main));
+  tell('onSubColor', sub); // last: with it the panel knows both
 }
 
 // ── changes to Photoshop: only the newest colour and tool wait, however fast the panel sends them ──

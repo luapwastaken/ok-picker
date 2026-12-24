@@ -33,11 +33,12 @@ const EXES = [
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
 ].filter(Boolean);
-export const launch = () =>
+export const launch = (options) =>
   puppeteer.launch({
     executablePath: EXES.find(existsSync),
     headless: true,
     args: ['--no-first-run', '--disable-gpu-vsync'],
+    ...options,
   });
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));

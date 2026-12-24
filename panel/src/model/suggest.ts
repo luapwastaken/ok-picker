@@ -11,6 +11,10 @@ export type SuggestState = {
   count: number;
   seed: number;
 };
+/** these styles bring their own hues: the palette's and the current colour's change nothing in them */
+const OWN_HUES = ['warm', 'cool', 'editorial', 'tech'];
+export const hasOwnHues = (style: string) => OWN_HUES.includes(style);
+
 export const suggestStore = makeStore<SuggestState>('cspPicker.suggest', {
   style: PRESETS[0].id,
   from: 'all',

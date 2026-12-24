@@ -16,7 +16,20 @@ const run = (what) =>
       done(code === 0 ? null : what);
     });
   });
-const TOOLS = ['tabs', 'ramp', 'mix', 'harmony', 'light', 'palette', 'check', 'pictures', 'parts', 'widths'];
+const TOOLS = [
+  'tabs',
+  'ramp',
+  'mix',
+  'harmony',
+  'light',
+  'palette',
+  'toasts',
+  'check',
+  'pictures',
+  'parts',
+  'small',
+  'widths',
+];
 const CHECKS = [
   'types.mjs',
   'framework.mjs',

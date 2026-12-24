@@ -12,6 +12,7 @@ const at = (sel, text) =>
   page.evaluate(
     (s, t) => {
       const e = [...document.querySelectorAll(s)].find((x) => !t || x.textContent.trim().startsWith(t));
+      e.scrollIntoView({ block: 'nearest' });
       const b = e.getBoundingClientRect();
       return [b.x + b.width / 2, b.y + b.height / 2];
     },
@@ -47,10 +48,29 @@ for (const pointerType of ['pen', 'mouse']) {
   await page.keyboard.press('Escape');
   await settle();
 }
-console.log(results);
-const ok = ['pen', 'mouse'].every(
-  (pointer) => results[`${pointer}: hover opens Style`] === false && results[`${pointer}: tap opens Style`] === true,
+
+// a pen held on a palette's swatch: its menu opens, and stays when Windows sends the right click that goes with it
+await tap(await at('[role=tab]', 'Palette'), 'mouse');
+await settle();
+await tap(await at('.tool button', 'Add colour'), 'mouse');
+await settle();
+const swatch = await at('.krow .chip');
+await send('mouseMoved', swatch, 'pen');
+await send('mousePressed', swatch, 'pen', { button: 'left', clickCount: 1 });
+await new Promise((done) => setTimeout(done, 700));
+await page.$eval('.krow .chip', (chip) =>
+  chip.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
 );
+await send('mouseReleased', swatch, 'pen', { button: 'left', clickCount: 1 });
+await settle();
+results['pen: a held swatch keeps its menu'] = await page.evaluate(() => !!document.querySelector('.pmenu'));
+
+console.log(results);
+const ok =
+  results['pen: a held swatch keeps its menu'] &&
+  ['pen', 'mouse'].every(
+    (pointer) => results[`${pointer}: hover opens Style`] === false && results[`${pointer}: tap opens Style`] === true,
+  );
 console.log(ok ? 'PASS' : 'FAIL');
 await browser.close();
 srv.close();

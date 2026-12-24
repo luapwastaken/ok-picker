@@ -100,8 +100,8 @@ namespace OkPicker
         const int FastPollMs = 30, BurstMs = 1500;
         static readonly string[] Refusals = { "VersionMismatch", "PasswordMismatch", "ServerUnready" };
 
-        /// <summary>State in the panel's words (connected, disconnected, unpaired), and a detail or null.</summary>
-        public event Action<string, string> Status;
+        /// <summary>State in the panel's words: connected, disconnected, unpaired.</summary>
+        public event Action<string> Status;
         public event Action<CspColor> Color;
         /// <summary>A first pairing worked: save this to reconnect without a QR code.</summary>
         public event Action<Pairing> Paired;
@@ -112,19 +112,31 @@ namespace OkPicker
         volatile bool running = true;
         TcpClient tcp;
         int[] wantColor;
-        object wantAlt;
+        volatile bool wantAlt;
+        volatile bool altIsDown;
+        Thread worker;
         long serial;
 
         /// <summary>Time between reads while nothing changes. While the colour moves it reads every 30 ms.</summary>
         public volatile int IdlePollMs = 100;
 
         public CspClient(Pairing p) { pairing = p; }
-        public void Start() => new Thread(Run) { IsBackground = true, Name = "csp" }.Start();
+        public void Start()
+        {
+            worker = new Thread(Run) { IsBackground = true, Name = "csp" };
+            worker.Start();
+        }
         /// <summary>One in flight, the latest wins.</summary>
         public void SetColor(int r, int g, int b) { Volatile.Write(ref wantColor, new[] { r, g, b }); wake.Set(); }
         /// <summary>Holds or releases Alt inside Clip Studio, which turns a brush into its eyedropper.</summary>
-        public void HoldAlt(bool down) { Volatile.Write(ref wantAlt, down); wake.Set(); }
-        public void Close() { running = false; try { tcp?.Close(); } catch { } wake.Set(); }
+        public void HoldAlt(bool down) { wantAlt = down; wake.Set(); }
+        public void Close()
+        {
+            running = false;
+            wake.Set();
+            if (altIsDown) worker.Join(300); // it lets go of Alt first, or Clip Studio would go on picking colours
+            try { tcp?.Close(); } catch { }
+        }
 
         static long Now => System.Diagnostics.Stopwatch.GetTimestamp() * 1000 / System.Diagnostics.Stopwatch.Frequency;
 
@@ -145,26 +157,34 @@ namespace OkPicker
                         if (refused == null)
                         {
                             backoff = 300;
-                            Status?.Invoke("connected", null);
+                            Status?.Invoke("connected");
                             Session(io);
                         }
-                        else if (refused != "ServerUnready")
+                        else if (IsFinal(refused))
                         {
-                            if (running) Status?.Invoke("unpaired", null);
+                            if (running) Status?.Invoke("unpaired");
                             return;
                         }
                     }
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
-                    // "refused" only means Clip Studio isn't listening yet: no detail worth showing
-                    if (running) Status?.Invoke("disconnected", e is SocketException ? null : e.Message);
+                    // not listening yet, busy for too long, closed: all the same to the person, and all tried again
+                    if (running) Status?.Invoke("disconnected");
                 }
                 if (!running) return;
                 Thread.Sleep(backoff);
                 backoff = Math.Min(backoff * 2, 3000);
             }
         }
+
+        /// <summary>
+        /// A pairing that has worked is given up only when Clip Studio says that its password is no longer good. A code just
+        /// read is given up at once: the next look at it, or at a newer one, tries again.
+        /// </summary>
+        bool IsFinal(string refused) =>
+            refused == "PasswordMismatch" || refused == "VersionMismatch"
+            || (pairing.SavedPassword == null && refused != "ServerUnready");
 
         static void Write(Stream io, byte[] b) { io.Write(b, 0, b.Length); }
 
@@ -257,22 +277,20 @@ namespace OkPicker
             while (running)
             {
                 // setters are refused mid-stroke and under dialogs: hold the latest colour until Clip Studio is free
-                var c = canSet ? Interlocked.Exchange(ref wantColor, null) : null;
-                if (c != null) Request(io, "SetCurrentColor", new Dictionary<string, object>
+                var c = canSet ? Volatile.Read(ref wantColor) : null;
+                if (c != null)
                 {
-                    { "IsColorTransparent", false },
-                    { "RGBColorR", c[0] },
-                    { "RGBColorG", c[1] },
-                    { "RGBColorB", c[2] }
-                });
-                var alt = Interlocked.Exchange(ref wantAlt, null);
-                if (alt != null) Request(io, "DoModeChange", new Dictionary<string, object>
-                {
-                    { "FlagShift", false },
-                    { "FlagControl", false },
-                    { "FlagAlt", true },
-                    { "ProxyKeyboardEventKind", (bool)alt ? "KeyDown" : "KeyUp" }
-                });
+                    var taken = SendColor(c).Type == Wire.Ok;
+                    // forgotten only now, unless a newer one has come: a stroke just begun or a lost connection must not
+                    // swallow the last colour of a drag
+                    if (taken) Interlocked.CompareExchange(ref wantColor, null, c);
+                    else
+                    {
+                        canSet = false;
+                        nextPoll = Now + IdlePollMs;
+                    }
+                }
+                if (wantAlt != altIsDown) Alt(wantAlt);
                 var now = Now;
                 if (now >= nextBeat) { Request(io, "TellHeartbeat", null); nextBeat = now + 1000; }
                 if (now >= nextPoll)
@@ -285,10 +303,31 @@ namespace OkPicker
                     }
                     nextPoll = now + (now - changedAt < BurstMs ? FastPollMs : IdlePollMs);
                 }
-                if ((Volatile.Read(ref wantColor) == null || !canSet) && Volatile.Read(ref wantAlt) == null)
+                if ((Volatile.Read(ref wantColor) == null || !canSet) && wantAlt == altIsDown)
                     wake.WaitOne((int)Math.Max(1, Math.Min(nextBeat, nextPoll) - Now));
             }
+            if (altIsDown) Alt(false);
         }
+
+        void Alt(bool down)
+        {
+            Request(io, "DoModeChange", new Dictionary<string, object>
+            {
+                { "FlagShift", false },
+                { "FlagControl", false },
+                { "FlagAlt", true },
+                { "ProxyKeyboardEventKind", down ? "KeyDown" : "KeyUp" }
+            });
+            altIsDown = down;
+        }
+
+        Wire.Frame SendColor(int[] c) => Request(io, "SetCurrentColor", new Dictionary<string, object>
+        {
+            { "IsColorTransparent", false },
+            { "RGBColorR", c[0] },
+            { "RGBColorG", c[1] },
+            { "RGBColorB", c[2] }
+        });
 
         CspColor? ReadColor()
         {
