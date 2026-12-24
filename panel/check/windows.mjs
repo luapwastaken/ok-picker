@@ -163,16 +163,30 @@ assert.equal(await page.$eval('.phex input', (el) => el.value.toLowerCase()), '#
 // frames come late while the page draws something big: the field must not take the keyboard again after Enter
 await page.evaluate(() => {
   const frame = window.requestAnimationFrame;
-  window.requestAnimationFrame = (draw) => frame(() => setTimeout(draw, 100));
+  window.requestAnimationFrame = (draw) => frame(() => setTimeout(draw, 300));
   window.framesInTime = () => (window.requestAnimationFrame = frame);
 });
 await page.mouse.click(...(await fieldAt()).slice(0, 2), { delay: 40 });
 await wait(80);
 await page.keyboard.type('#00ff88');
 await page.keyboard.press('Enter');
-await wait(400);
-await page.evaluate(() => window.framesInTime());
+await wait(600);
 assert.ok(!(await page.evaluate(() => document.activeElement.matches('input'))), 'Enter leaves the field for good');
+// ...but a click back into the field after Enter counts, even before the page has caught up
+const field = (await fieldAt()).slice(0, 2);
+await page.mouse.click(...field, { delay: 40 });
+await wait(80);
+await page.keyboard.type('#00ff88');
+await page.keyboard.press('Enter');
+await page.mouse.click(...field, { delay: 40 });
+await wait(600);
+assert.ok(
+  await page.evaluate(() => document.activeElement.matches('input')),
+  'a click after Enter puts the caret back',
+);
+await page.keyboard.press('Escape');
+await wait(600);
+await page.evaluate(() => window.framesInTime());
 const caret = await page.$eval('.phex input', async (field) => {
   field.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   field.focus();

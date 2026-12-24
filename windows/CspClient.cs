@@ -273,6 +273,7 @@ namespace OkPicker
         {
             CspColor? last = null;
             var canSet = true;
+            var refused = false; // the colour wanted, the last time it was sent
             long nextBeat = 0, nextPoll = 0, changedAt = 0;
             while (running)
             {
@@ -283,6 +284,7 @@ namespace OkPicker
                     var taken = SendColor(c).Type == Wire.Ok;
                     // forgotten only now, unless a newer one has come: a stroke just begun or a lost connection must not
                     // swallow the last colour of a drag
+                    refused = !taken;
                     if (taken) Interlocked.CompareExchange(ref wantColor, null, c);
                     else
                     {
@@ -295,11 +297,14 @@ namespace OkPicker
                 if (now >= nextBeat) { Request(io, "TellHeartbeat", null); nextBeat = now + 1000; }
                 if (now >= nextPoll)
                 {
-                    var st = ReadColor();
-                    if (st != null)
+                    var read = ReadColor();
+                    if (read != null)
                     {
-                        canSet = st.Value.CanSet;
-                        if (!st.Equals(last)) { last = st; changedAt = now; Color?.Invoke(st.Value); }
+                        var st = read.Value;
+                        canSet = st.CanSet;
+                        // the panel would take the old colour for Clip Studio's choice while the new one still waits here
+                        st.CanSet &= !refused;
+                        if (!st.Equals(last)) { last = st; changedAt = now; Color?.Invoke(st); }
                     }
                     nextPoll = now + (now - changedAt < BurstMs ? FastPollMs : IdlePollMs);
                 }
