@@ -24,7 +24,7 @@ import { paintStill, SIZE, type Show } from '../model/still.ts';
 import { current, usePalettes } from '../model/palettes.ts';
 import { useRamp } from '../model/ramp.ts';
 import type { PartProps } from '../parts/types.ts';
-import { Bar, Btn, Note, openMenu, Problem, Switch } from './kit.tsx';
+import { Bar, Btn, Note, openMenu, Switch, useProblem } from './kit.tsx';
 import { usePicture } from './picture.ts';
 
 const set = layerStore.set;
@@ -189,7 +189,7 @@ export function LayersTool(p: PartProps) {
 }
 
 function Opacity({ name, value, onChange }: { name: string; value: number; onChange(v: number): void }) {
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, tell] = useProblem();
   return (
     <>
       <NumberField
@@ -201,9 +201,9 @@ function Opacity({ name, value, onChange }: { name: string; value: number; onCha
         unit="%"
         width={58}
         onChange={onChange}
-        onError={setProblem}
+        onError={tell}
       />
-      <Problem text={problem} />
+      {problem}
     </>
   );
 }

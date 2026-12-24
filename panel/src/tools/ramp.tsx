@@ -14,7 +14,7 @@ import { kelvinOf } from '../model/kelvin.ts';
 import { rampStore, stepsOf, useRamp, type RampDef, type Step } from '../model/ramp.ts';
 import { sameValue } from '../model/vary.ts';
 import { useSize } from './size.ts';
-import { Bar, Btn, dragOn, openMenu, Pick, Problem, Slide, sourceItems, Steps, Strip, useOpen } from './kit.tsx';
+import { Bar, Btn, dragOn, openMenu, Pick, Slide, sourceItems, Steps, Strip, useOpen, useProblem } from './kit.tsx';
 import type { PartProps } from '../parts/types.ts';
 
 const set = rampStore.set;
@@ -29,7 +29,7 @@ export function rebase(p: PartProps, r: { follow: boolean }, c: Oklch, more: Par
 /** the scene's light, shared by Ramp and Light: a preset, its two colours, and the light's temperature */
 export function LightRow({ p, r }: { p: PartProps; r: RampDef }) {
   const k = useMemo(() => kelvinOf(r.light), [r.light]);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, tell] = useProblem();
   return (
     <>
       <div className="picks" data-n="light">
@@ -66,11 +66,11 @@ export function LightRow({ p, r }: { p: PartProps; r: RampDef }) {
             precision={0}
             unit="K"
             onChange={(v) => set({ light: kelvinToColour(v, r.light[0]) })}
-            onError={setProblem}
+            onError={tell}
           />
         </div>
       </div>
-      <Problem text={problem} />
+      {problem}
     </>
   );
 }

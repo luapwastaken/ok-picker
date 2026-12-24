@@ -7,6 +7,7 @@ import { FieldError } from 'dt:renderer/ui/FieldError.tsx';
 import { Slider } from 'dt:renderer/ui/Slider.tsx';
 import type { ComponentProps } from 'react';
 import { css } from '../boxes.tsx';
+import { afterPress } from '../keyboard.ts';
 import { android } from '../platform.ts';
 import { Chips, useCols, type Chip } from '../parts/chips.tsx';
 import type { PartProps, Rgb } from '../parts/types.ts';
@@ -83,17 +84,24 @@ export const Btn = ({ on, className = '', ...rest }: ComponentProps<'button'> & 
   <button type="button" className={`gbtn ${className}`} aria-pressed={on} {...rest} />
 );
 
-/** what is wrong with a typed number, under the row: the fields here are too narrow for a sentence */
-export const Problem = ({ text }: { text: string | null }) => text && <FieldError>{text}</FieldError>;
+/**
+ * What is wrong with a typed number, to be shown under the row (the fields here are too narrow for a sentence), and the
+ * number field's onError. The words go after the click that ends the typing: under it, they would take its button away.
+ */
+export function useProblem() {
+  const [problem, setProblem] = useState<string | null>(null);
+  const tell = (text: string | null) => (text ? setProblem(text) : afterPress(() => setProblem(null)));
+  return [problem && <FieldError>{problem}</FieldError>, tell] as const;
+}
 
 /** Design Tools' slider in the panel's width */
 export function Slide(p: ComponentProps<typeof Slider>) {
-  const [problem, setProblem] = useState<string | null>(null);
-  const forField = { onError: setProblem }; // the slider hands its props on to its number field
+  const [problem, tell] = useProblem();
+  const forField = { onError: tell }; // the slider hands its props on to its number field
   return (
     <div className="slide">
       <Slider fieldWidth={android ? 62 : 52} {...p} {...forField} />
-      <Problem text={problem} />
+      {problem}
     </div>
   );
 }

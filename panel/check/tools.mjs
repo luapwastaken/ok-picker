@@ -270,6 +270,22 @@ if (wanted('ramp')) {
       await page.keyboard.press('Escape');
     }
 
+    // the word about a wrong number goes after the click elsewhere: under it, it would take the button away
+    await type(page, 'Push', 'abc');
+    assert.ok(await page.$('.slide [role=alert]'), 'Push says what is wrong');
+    await page.evaluate(() => {
+      window.curves = [...document.querySelectorAll('.tool button')].find((button) => button.textContent === 'Curves');
+      window.curves.scrollIntoView({ block: 'center' });
+    });
+    const curvesAt = await page.evaluate(() => {
+      const { x, y, width } = window.curves.getBoundingClientRect();
+      return [x + width / 2, y + 3];
+    });
+    await page.mouse.click(...curvesAt, { delay: 40 });
+    await wait(100);
+    assert.ok(await page.$('.curves'), 'the button that was clicked does its work');
+    assert.equal(await page.$('.slide [role=alert]'), null, 'and the word is gone');
+    await press(page, 'Curves');
     // the curves: only the left button drags, and the base's hue point goes along with the hand
     await press(page, 'Curves');
     const curve = await placeIn(page, '.curves svg');
