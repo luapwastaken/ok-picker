@@ -268,6 +268,7 @@ if (wanted('ramp')) {
       assert.ok(width > 200, `${label}: the message has the panel's width (${width}px)`);
       assert.equal(...body, `${label}: nothing runs off the side`);
       await page.keyboard.press('Escape');
+      await wait(100);
     }
 
     // the word about a wrong number goes after the click elsewhere: under it, it would take the button away

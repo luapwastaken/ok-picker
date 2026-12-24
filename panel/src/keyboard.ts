@@ -10,6 +10,8 @@ let has = false;
 let pressing = false;
 /** the field the press has put the caret in, until something is typed in it */
 let entered: HTMLInputElement | null = null;
+/** the field Enter or Escape has ended the typing in, until it is left or pressed again */
+let leaving: HTMLInputElement | null = null;
 /** what waits for the press under way to be over */
 const waiting: (() => void)[] = [];
 
@@ -32,6 +34,7 @@ function report() {
 function pressStarts(event: PointerEvent) {
   pressing = true;
   bridge.press(true);
+  leaving = null;
   entered = isText(event.target) && document.activeElement !== event.target ? (event.target as HTMLInputElement) : null;
 }
 
@@ -71,7 +74,10 @@ function onKey(event: KeyboardEvent) {
   entered = null;
   if ((event.key !== 'Enter' && event.key !== 'Escape') || menu.isOpen() || !isText(event.target)) return;
   const field = event.target as HTMLInputElement;
+  leaving = field;
   const leave = () => {
+    if (leaving !== field) return;
+    leaving = null;
     if (field.getAttribute('aria-invalid') !== 'true') field.blur();
     report();
   };
