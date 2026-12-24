@@ -13,7 +13,7 @@ namespace OkPicker
             var w = settings.Compact ? settings.CompactW : settings.W;
             if (settings.X != int.MinValue) return OnScreen(new Rectangle(settings.X, settings.Y, w, settings.H));
             var c = Native.Bounds(csp);
-            return OnScreen(new Rectangle(c.Right - w - Px(340), c.Top + Px(120), w, settings.H));
+            return OnScreen(new Rectangle(c.Right - settings.W - Px(340), c.Top + Px(120), w, settings.H));
         }
 
         /// <summary>
