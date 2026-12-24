@@ -20,6 +20,18 @@ namespace OkPicker
         [StructLayout(LayoutKind.Sequential)]
         public struct RECT { public int L, T, R, B; public Rectangle Rect => Rectangle.FromLTRB(L, T, R, B); }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct GUITHREADINFO
+        {
+            public int Size, Flags;
+            public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret;
+            public RECT CaretPlace;
+        }
+
+        [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO g);
+        [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point p);
+        [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
         [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
         [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, EnumProc f, IntPtr l);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
@@ -36,6 +48,7 @@ namespace OkPicker
         [DllImport("user32.dll")] public static extern IntPtr GetActiveWindow();
         [DllImport("user32.dll")]
         public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+        [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr h);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll")] public static extern IntPtr GetWindowDC(IntPtr h);
         [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr h, IntPtr dc);
@@ -82,6 +95,13 @@ namespace OkPicker
             var all = new List<IntPtr>();
             EnumChildWindows(root, (h, l) => { all.Add(h); return true; }, IntPtr.Zero);
             return all;
+        }
+
+        /// <summary>The window that has the mouse, of those on the same thread as this one.</summary>
+        public static IntPtr MouseOwner(IntPtr h)
+        {
+            var g = new GUITHREADINFO { Size = Marshal.SizeOf(typeof(GUITHREADINFO)) };
+            return GetGUIThreadInfo(GetWindowThreadProcessId(h, out _), ref g) ? g.Capture : IntPtr.Zero;
         }
 
         /// <summary>A window's own pixels, wherever it is on screen and whatever covers it.</summary>
