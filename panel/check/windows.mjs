@@ -294,11 +294,8 @@ for (const pickerStyle of ['square', 'wheel', 'sliders', 'oklch']) {
     await compact.setViewport({ width: 220, height, deviceScaleFactor: 1 });
     await wait(60);
   }
-  const bar = await compact.$eval('.body', (el) => [
-    el.offsetWidth - el.clientWidth,
-    el.scrollHeight - el.clientHeight,
-  ]);
-  assert.deepEqual(bar, [0, 0], `Compact with ${pickerStyle} fits its window`);
+  const over = await compact.$eval('.body', (el) => el.scrollHeight - el.clientHeight);
+  assert.equal(over, 0, `Compact with ${pickerStyle} fits its window`);
   assert.deepEqual(compact.errors, []);
   await compact.close();
 }

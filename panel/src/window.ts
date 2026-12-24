@@ -167,12 +167,8 @@ export function useSize({ compact, layout, minimized, sheet }: PanelWindow, part
         foot = android ? find('.status') : null;
       if (!title || !body || !list) return;
       const cs = getComputedStyle(body);
-      // measured without the scroll bar of a window that is still too low: it takes width, and with it the height that
-      // follows from the width, so the bar would stay
-      body.style.overflowY = 'hidden';
       const content =
         list.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + (foot?.offsetHeight ?? 0);
-      body.style.overflowY = '';
       const h = Math.ceil(title.offsetHeight + Math.max(content, sh ? sh.scrollHeight : 0));
       if (h !== sent) {
         sent = h;
