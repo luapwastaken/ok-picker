@@ -50,7 +50,7 @@ def run_layout(label):
             reset_docker(style, model)
             put_colour(FIXED)
             wait(60)
-            sa = live.D.widget()
+            sa = live.D.scroll
             hbar = sa.horizontalScrollBar()
             clipped = clipped_widgets()
             vis = [wd for wd in live.D.controls.findChildren(QWidget) if wd.isVisible()]
@@ -225,7 +225,7 @@ def run_docked():
     reset_docker("square", "hsb")
     put_colour(FIXED)
     wait(100)
-    d["h_scrollbar"] = live.D.widget().horizontalScrollBar().isVisible()
+    d["h_scrollbar"] = live.D.scroll.horizontalScrollBar().isVisible()
     shot(live.D, "%s-docked.png" % THEME)
     shot(live.WIN.qwindow(), "%s-main-window.png" % THEME)
     check(

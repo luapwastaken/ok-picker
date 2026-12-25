@@ -4,7 +4,7 @@ refreshed only while its tab is open. Nothing here touches the document."""
 
 from krita import Krita
 from . import kritaio, registry, toolstate
-from .qt import QHBoxLayout, QTimer, QVBoxLayout, QWidget
+from .qt import QHBoxLayout, QTimer, QToolButton, QVBoxLayout, QWidget
 from .session import from_rgb16
 from .toolkit import Item, Jobs, Words, button, flow
 from .tool_base import THROTTLE
@@ -37,9 +37,16 @@ def shared_state():
     return state
 
 
+class Undo(QToolButton):
+    """It comes up where something else may just have been pressed: the second press of that double click is not for it."""
+
+    def mouseDoubleClickEvent(self, e):
+        e.accept()
+
+
 class Tools(QWidget):
-    """The tabs, the open tool, and the line that says what just happened. A pinned tool sits among the picker's parts: the
-    docker puts it there."""
+    """The tabs and the open tool. A pinned tool sits among the picker's parts, and the line that says what just happened
+    (`notice`) at the docker's lower edge: the docker puts them there."""
 
     def __init__(self, docker):
         super().__init__()
@@ -58,9 +65,11 @@ class Tools(QWidget):
         col.addWidget(self.tab_row)
         self.notice = QWidget()
         row = QHBoxLayout(self.notice)
-        row.setContentsMargins(0, 0, 0, 0)
+        row.setContentsMargins(4, 0, 4, 4)
         self.notice_words = Words()
-        self.undo = button("Undo", self._undo)
+        self.undo = Undo()
+        self.undo.setText("Undo")
+        self.undo.clicked.connect(lambda _c=False: self._undo())
         row.addWidget(self.notice_words, 1)
         row.addWidget(self.undo)
         self.notice.hide()
@@ -68,7 +77,6 @@ class Tools(QWidget):
         self._notice_timer = QTimer(self)
         self._notice_timer.setSingleShot(True)
         self._notice_timer.timeout.connect(self.notice.hide)
-        col.addWidget(self.notice)
 
     # ---- what a tool asks for ----
 

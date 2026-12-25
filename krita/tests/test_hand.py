@@ -1,0 +1,85 @@
+"""What a hand and a keyboard do to the docker's controls, step by step: the click that slips, the keys Krita wants too, the
+drag that is cut short. The real Krita goes through the same with real window messages (tests/krita, phase 3)."""
+
+import importlib
+import unittest
+
+import test_tools_ui
+from test_tools_ui import QT, make_docker, settle
+
+
+@unittest.skipUnless(QT, "no PyQt here")
+class Hand(unittest.TestCase):
+    setUpClass = classmethod(test_tools_ui.ToolsUi.setUpClass.__func__)
+    tearDownClass = classmethod(test_tools_ui.ToolsUi.tearDownClass.__func__)
+    tearDown = test_tools_ui.ToolsUi.tearDown
+
+    def setUp(self):
+        self.core, self.gui, self.widgets = (
+            importlib.import_module(f"{QT}.{name}") for name in ("QtCore", "QtGui", "QtWidgets")
+        )
+        self.Qt = self.core.Qt
+        self.docker, self.view = make_docker()
+        self.session = self.docker.session
+        self.docker.resize(340, 900)
+        self.docker.show()
+        self.docker.activateWindow()
+        settle(self.docker)
+        self.errors.clear()
+
+    # ---- the hand ----
+
+    def mouse(self, widget, kind, at, button="LeftButton", held="LeftButton"):
+        buttons = self.Qt.MouseButton
+        moving = kind == "MouseMove"
+        event = self.gui.QMouseEvent(
+            getattr(self.core.QEvent.Type, kind),
+            self.core.QPointF(*at),
+            self.core.QPointF(widget.mapToGlobal(self.core.QPoint(*at))),
+            buttons.NoButton if moving else getattr(buttons, button),
+            getattr(buttons, held),
+            self.Qt.KeyboardModifier.NoModifier,
+        )
+        self.widgets.QApplication.sendEvent(widget, event)
+
+    def press(self, widget, at):
+        """A press as Qt gives it on: with the keyboard first."""
+        widget.setFocus(self.Qt.FocusReason.MouseFocusReason)
+        self.mouse(widget, "MouseButtonPress", at)
+
+    def release(self, widget, at):
+        self.mouse(widget, "MouseButtonRelease", at, held="NoButton")
+
+    def open(self, tid):
+        self.docker.tools.tabs[tid].click()
+        settle(self.docker)
+        return self.docker.tools.made[tid]
+
+    # ---- menus and messages ----
+
+    def test_a_message_is_in_sight_in_a_low_docker(self):
+        self.open("ramp")
+        self.docker.resize(300, 300)
+        settle(self.docker)
+        tools = self.docker.tools
+        tools.say("Ramp added")
+        settle(self.docker)
+        self.assertEqual(tools.notice.visibleRegion().boundingRect(), tools.notice.rect())
+
+    def test_undo_does_not_take_the_second_press_of_a_double_click(self):
+        """It may have come up right under the button just pressed."""
+        tools = self.docker.tools
+        before = tools.state.palettes
+        tools.state.add_colour((0.6, 0.1, 30.0))
+        after = tools.state.palettes
+        tools.say("Colour removed", before)
+        self.mouse(tools.undo, "MouseButtonDblClick", (8, 8))
+        self.release(tools.undo, (8, 8))
+        self.assertIs(tools.state.palettes, after)
+        self.press(tools.undo, (8, 8))
+        self.release(tools.undo, (8, 8))
+        self.assertEqual(tools.state.palettes, before)
+
+
+if __name__ == "__main__":
+    unittest.main()
