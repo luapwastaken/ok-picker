@@ -127,6 +127,45 @@ class Hand(unittest.TestCase):
         self.release(tools.undo, (8, 8))
         self.assertEqual(tools.state.palettes, before)
 
+    # ---- at rest ----
+
+    def test_a_new_colour_moves_nothing(self):
+        """A tool that hides and shows its parts for a new colour flickers all through a drag, and loses a press on them."""
+        state = self.docker.tools.state
+        toolstate = sys.modules["ok_picker.toolstate"]
+        state.add_row(toolstate.colour_row([(0.6, 0.1, 30.0), (0.602, 0.1, 250.0), (0.9, 0.03, 90.0)]))
+        views = [(tool, {}) for tool in toolstate.TOOL_IDS]
+        views += [("light", {"light": {"view": "object"}}), ("check", {"check": {"view": "print"}})]
+        for tool, settings in views:
+            state.set("tabs", open=tool)
+            for part, patch in settings.items():
+                state.set(part, **patch)
+            self.docker.tools.pick((0.55, 0.08, 40.0))
+            settle(self.docker)
+            with self.subTest(tool=tool, **settings):
+                self.assertEqual(self.moved_by(lambda: self.docker.tools.pick((0.55, 0.08, 60.0))), set())
+
+    def moved_by(self, change):
+        """Which widgets of the docker come, go or change their size; words may take more or less room in their line."""
+        event, docker, seen = self.core.QEvent.Type, self.docker, set()
+        kinds = {event.Show: "show", event.Hide: "hide", event.Resize: "resize"}
+        labels = self.widgets.QLabel
+
+        class Watch(self.core.QObject):
+            def eventFilter(self, widget, e):
+                if e.type() in kinds and not isinstance(widget, labels):
+                    seen.add((kinds[e.type()], type(widget).__name__))
+                return False
+
+        watch = Watch()
+        for widget in docker.findChildren(self.widgets.QWidget):
+            widget.installEventFilter(watch)
+        change()
+        settle(docker)
+        for widget in docker.findChildren(self.widgets.QWidget):
+            widget.removeEventFilter(watch)
+        return seen
+
     # ---- keys ----
 
     def test_the_arrows_are_not_krita_shortcuts_where_the_docker_uses_them(self):

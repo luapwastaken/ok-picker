@@ -142,10 +142,12 @@ class LightTool(Tool):
         s, r = self.state.light, self.host.ramp()
         on_object = s["view"] == "object"
         self.view.show_value(s["view"])
+        o = self.state.object
+        wanted = {self.fold: o["shape"] == "cloth", self.surface: self.opened == "surface"}
         for w in self.of_zones:
             w.setVisible(not on_object)
         for w in self.of_object:
-            w.setVisible(on_object)
+            w.setVisible(on_object and wanted.get(w, True))
         self.row.show_ramp(r)
         lo, hi = (-90, 90) if on_object else (5, 85)
         height = clamp(s["elevation"], lo, hi)
@@ -185,7 +187,6 @@ class LightTool(Tool):
             r["light"],
         )
         self.shape.show_value(o["shape"])
-        self.fold.setVisible(o["shape"] == "cloth")
         self.fold.show_value(o["fold"])
         now = finish.preset_of(r["material"], o["surface"])
         self.finish.show_value(
@@ -193,9 +194,7 @@ class LightTool(Tool):
             or next(name for pid, name, *_ in finish.PRESETS if pid == now)
         )
         self.shading.show_value("Banded" if o["banded"] else "Smooth")
-        opened = self.opened == "surface"
-        self.surface_button.setChecked(opened)
-        self.surface.setVisible(opened)
+        self.surface_button.setChecked(self.opened == "surface")
         for k, w in self.numbers.items():
             w.show_value(round(getattr(fin, k) * 100))
         self.across.setVisible("grain" in o["surface"])

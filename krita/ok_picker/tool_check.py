@@ -113,16 +113,17 @@ class CheckTool(Tool):
         self.title.setText(title)
         self.view.show_value(s["view"])
         vision = s["view"] == "vision"
+        self.far = [w for w in found if not in_srgb_oklch(w.oklch)] if self.state.palette["rows"] else []
+        wanted = {self.again: bool(s["ignored"]), self.wide: bool(self.far)}
         for w in self.of_vision:
-            w.setVisible(vision)
+            w.setVisible(vision and wanted.get(w, True))
         for w in self.of_print:
-            w.setVisible(not vision)
+            w.setVisible(not vision and wanted.get(w, True))
         if not vision:
             return self._show_print(found)
         self.bands.show_colours([w.oklch for w in found])
         self.flag_e.show_value(s["flagE"])
         self.flag_v.show_value(s["flagV"])
-        self.again.setVisible(bool(s["ignored"]))
 
         def look():
             seen = {"grey": [grey_of(value_of(w.oklch)) for w in found]}
@@ -153,6 +154,4 @@ class CheckTool(Tool):
         self.ink.setToolTip(ink.upper())
         self.ink_name.setText(f"Riso {name}")
         self.ink_off.setText(f"ΔE {off:.1f}")
-        self.far = [w for w in found if not in_srgb_oklch(w.oklch)] if self.state.palette["rows"] else []
-        self.wide.setVisible(bool(self.far))
         self.outside.setText(f"{len(self.far)} outside sRGB")
