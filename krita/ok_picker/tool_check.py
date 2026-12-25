@@ -100,10 +100,9 @@ class CheckTool(Tool):
 
     def move(self, changes, words="Colours moved"):
         """The palette's colours put right, with a way back."""
-        state = self.state
-        was = state.palettes
-        state.recolour(changes)
-        self.host.say(words, lambda: state.set("palettes", **was))
+        was = self.state.palettes
+        self.state.recolour(changes)
+        self.host.say(words, was)
 
     def _map(self):
         self.move({w.id: to_srgb_gamut(w.oklch) for w in self.far}, "Colours moved into sRGB")

@@ -64,7 +64,7 @@ class Tools(QWidget):
         row.addWidget(self.notice_words, 1)
         row.addWidget(self.undo)
         self.notice.hide()
-        self._back = None
+        self._back = self._offered = None
         self._notice_timer = QTimer(self)
         self._notice_timer.setSingleShot(True)
         self._notice_timer.timeout.connect(self.notice.hide)
@@ -101,8 +101,9 @@ class Tools(QWidget):
         return out + ([Item("Background colour", lambda: fn(bg), colours=[bg])] if bg else [])
 
     def say(self, text, back=None):
-        """A line for a few seconds, with Undo where there is something to put back."""
+        """A line for a few seconds; with Undo where `back` has the palettes as they were before the last change."""
         self._back = back
+        self._offered = self.state.palettes if back else None
         self.notice_words.setText(text)
         self.undo.setVisible(back is not None)
         self.notice.show()
@@ -110,8 +111,8 @@ class Tools(QWidget):
 
     def _undo(self):
         self.notice.hide()
-        if self._back:
-            self._back()
+        if self.state.palettes is self._offered:
+            self.state.set("palettes", **self._back)
 
     def keep(self, row, what):
         self.state.add_row(row)
@@ -136,6 +137,8 @@ class Tools(QWidget):
         return self.made[tid]
 
     def refresh(self):
+        if self._offered and self.state.palettes is not self._offered:
+            self.notice.hide()  # Undo would take the newer change back, too
         parts, tid = self.state.parts, self.state.tabs["open"]
         tid = tid if tid in parts["tabs"] else None
         live = [i for i in parts["order"] if i in _TOOLS and (i in parts["on"] or i == tid)]

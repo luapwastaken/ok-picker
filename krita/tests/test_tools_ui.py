@@ -261,6 +261,20 @@ class ToolsUi(unittest.TestCase):
         self.tools.undo.click()
         self.assertEqual(len(self.state.palettes["list"]), n)
 
+    def test_undo_never_takes_a_newer_change_with_it(self):
+        for name in ("One", "Two"):
+            self.state.add_row(sys.modules["ok_picker.toolstate"].colour_row([(0.6, 0.1, 30.0)], name))
+        tool = self.open("palette")
+        for hue, shown in ((100.0, True), (200.0, False)):
+            tool._removing("Row", lambda: self.state.remove_row(self.state.palette["rows"][0]["id"]))
+            self.state.add_colour((0.7, 0.05, hue))
+            newest = self.state.palettes
+            if shown:
+                settle(self.docker)
+                self.assertTrue(self.tools.notice.isHidden())
+            self.tools.undo.click()
+            self.assertEqual(self.state.palettes, newest)
+
     def test_vary(self):
         tool = self.open("vary")
         tool.cell_buttons[1].click()
