@@ -1,12 +1,13 @@
 """The crawler (crawl.py) let loose on every view of the docker, at several widths, docked and floating."""
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QPoint, QRect, Qt
+from PyQt5.QtWidgets import QApplication
 
 from . import live
 from .bench import Kept, settle
 from .crawl import Crawl, run_sliders
 from .drive import floating, put_colour, reset_docker
-from .report import log, wait
+from .report import check, log, wait
 
 COLOUR = (0.62, 0.13, 30.0)
 OUTSIDE = (0.7, 0.3, 140.0)
@@ -136,11 +137,24 @@ def crawl(names=None, deep=True):
     return walk
 
 
+def window_on_screen():
+    """Krita opens its window partly below the screen here: a press there reaches nothing."""
+    room = QApplication.primaryScreen().availableGeometry()
+    live.WIN.qwindow().setGeometry(room.adjusted(0, 40, 0, -10))
+    wait(300)
+
+
+def on_screen():
+    docker = QRect(live.D.mapToGlobal(QPoint(0, 0)), live.D.size())
+    return QApplication.primaryScreen().geometry().contains(docker)
+
+
 def at_width(width, docked):
     """Every view at another width, docked or floating, with one line of each menu."""
 
     def place():
         if docked:
+            window_on_screen()
             live.D.setFloating(False)
             wait(300)
             live.WIN.qwindow().resizeDocks([live.D], [width], Qt.Horizontal)
@@ -152,6 +166,7 @@ def at_width(width, docked):
     def walk(hand):
         hand.on_gui(place)
         log("the docker is", hand.on_gui(lambda: (live.D.width(), live.D.height())), "docked" if docked else "floating")
+        check("the whole docker is on the screen", hand.on_gui(on_screen))
         crawl(deep=False)(hand)
         hand.on_gui(lambda: floating(340, 900))
 
