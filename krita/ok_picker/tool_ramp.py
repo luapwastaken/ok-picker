@@ -35,7 +35,7 @@ class LightRow(QWidget):
         self.kelvin = NumField(KELVIN_MIN, KELVIN_MAX, 50, 0, "K")
         self.kelvin.setToolTip("Temperature of the light, K")
         self.kelvin.committed.connect(lambda k: state.set("ramp", light=kelvin_to_colour(k, state.ramp["light"][0])))
-        name = Words("Kelvin", faint=True)
+        name = Words("Temp", faint=True)
         name.setFont(small_font(name))
         temperature = QWidget()
         col = QVBoxLayout(temperature)

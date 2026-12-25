@@ -127,6 +127,103 @@ class Hand(unittest.TestCase):
         self.release(tools.undo, (8, 8))
         self.assertEqual(tools.state.palettes, before)
 
+    # ---- room, and what is in sight ----
+
+    def test_a_new_docker_takes_the_room_for_its_picker_once(self):
+        """In a full column Krita gives it a strip with no colour in it. Its height is the user's from then on."""
+        window = self.widgets.QMainWindow()
+        other = self.widgets.QDockWidget()
+        tall = self.widgets.QListWidget()
+        tall.setMinimumHeight(60)
+        other.setWidget(tall)
+        for dock in (other, self.docker):
+            window.addDockWidget(self.Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        window.resizeDocks([other, self.docker], [5000, 10], self.Qt.Orientation.Vertical)
+        window.resize(900, 700)
+        window.show()
+        self.wait(0.6)
+
+        def picker_ends():
+            area = self.docker.parts["area"]
+            return area.mapTo(self.docker, self.core.QPoint(0, area.height())).y()
+
+        self.assertLessEqual(picker_ends(), self.docker.height())
+        window.resizeDocks([other, self.docker], [5000, 10], self.Qt.Orientation.Vertical)
+        settle(self.docker)
+        low = self.docker.height()
+        self.docker.hide()
+        self.docker.show()
+        self.wait(0.6)
+        self.assertEqual(self.docker.height(), low)
+        self.docker.setParent(None)
+        window.close()
+
+    def test_a_tool_just_opened_comes_into_sight(self):
+        self.docker.resize(300, 420)
+        settle(self.docker)
+        view = self.docker.scroll.viewport()
+        for tid in ("ramp", "vary", "light"):
+            self.docker.scroll.verticalScrollBar().setValue(0)
+            tool = self.open(tid)
+            self.wait(0.35)
+            settle(self.docker)
+            top = self.docker.tools.mapTo(view, self.core.QPoint()).y()
+            end = tool.mapTo(view, self.core.QPoint(0, tool.height())).y()
+            with self.subTest(tool=tid):
+                self.assertGreaterEqual(top, 0)
+                self.assertTrue(end <= view.height() or top == 0, (top, end, view.height()))
+
+    def test_the_tabs_stay_under_the_pointer_for_a_double_click(self):
+        """In a low docker the contents moved up as the tool closed, and the second press met the colour area."""
+        self.docker.resize(300, 420)
+        self.open("light")
+        self.wait(0.35)
+        tab = self.docker.tools.tabs["light"]
+        place = tab.mapTo(self.docker, self.core.QPoint())
+        tab.click()
+        self.wait(0.15)
+        self.assertEqual(tab.mapTo(self.docker, self.core.QPoint()), place)
+        self.wait(0.4)
+        self.assertEqual(self.docker.tools.minimumHeight(), 0)
+
+    def test_a_shorter_tool_opens_right_under_the_tabs(self):
+        self.open("light")
+        self.docker.tools.tabs["vary"].click()
+        self.wait(0.1)
+        tools, corner = self.docker.tools, self.core.QPoint()
+        tabs_end = tools.tabs["vary"].mapTo(tools, corner).y() + tools.tabs["vary"].height()
+        self.assertLess(tools.made["vary"].mode.mapTo(tools, corner).y() - tabs_end, 12)
+
+    def test_a_tool_scrolled_away_by_hand_stays_there(self):
+        self.docker.resize(300, 420)
+        settle(self.docker)
+        self.open("vary")
+        self.wait(0.35)
+        self.docker.scroll.verticalScrollBar().setValue(3)
+        self.wait(0.35)
+        self.assertEqual(self.docker.scroll.verticalScrollBar().value(), 3)
+
+    def test_a_slider_with_a_middle_fills_from_there(self):
+        """Filled from its left end it looked half turned up at 0."""
+        slide = self.open("ramp").shift
+
+        def ends():
+            slider = slide.slider
+            image, middle = slider.grab().toImage(), slider.height() // 2
+            ratio = image.devicePixelRatio()
+            quarter = slider.width() / 4
+            return [image.pixelColor(round(x * ratio), round(middle * ratio)).name() for x in (quarter, 3 * quarter)]
+
+        slide.show_value(0)
+        empty = ends()
+        self.assertEqual(empty[0], empty[1])
+        slide.show_value(90)
+        self.assertEqual(ends()[0], empty[0])
+        self.assertNotEqual(ends()[1], empty[1])
+        slide.show_value(-90)
+        self.assertNotEqual(ends()[0], empty[0])
+        self.assertEqual(ends()[1], empty[1])
+
     # ---- at rest ----
 
     def test_a_new_colour_moves_nothing(self):

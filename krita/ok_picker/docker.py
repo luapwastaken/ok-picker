@@ -12,13 +12,16 @@ from .qt import (
     QApplication,
     QButtonGroup,
     QColor,
+    QDockWidget,
     QEvent,
     QFrame,
     QHBoxLayout,
     QIcon,
     QLabel,
+    QMainWindow,
     QMenu,
     QPixmap,
+    QPoint,
     QPushButton,
     QScrollArea,
     QSize,
@@ -145,6 +148,10 @@ class Docker(DockWidget):
         self._note_timer.setSingleShot(True)
         self._note_timer.setInterval(30)
         self._note_timer.timeout.connect(self._show_notes)
+        self._room_timer = QTimer(self)
+        self._room_timer.setSingleShot(True)
+        self._room_timer.setInterval(400)
+        self._room_timer.timeout.connect(self._make_room)
         self._theme_timer = QTimer(self)
         self._theme_timer.setSingleShot(True)
         self._theme_timer.timeout.connect(self._restyle)
@@ -274,9 +281,6 @@ class Docker(DockWidget):
         self.plane.on_key = lambda dx, dy, big: self._key(lambda x: x.plane_key(dx, dy, big))
         self.plane.on_resize = self._update_plane
         v.addWidget(self.plane)
-        self.caption = QLabel()
-        self.caption.setWordWrap(True)
-        v.addWidget(self.caption)
         # Sliders: a style of the area's, and a part of its own under the Square and the Wheel
         self.sliders = self._part("sliders").parentWidget()
         sv = self.sliders.layout()
@@ -395,7 +399,7 @@ class Docker(DockWidget):
         row.setSpacing(2)
         self.swatch = Swatch()
         self.swatch.setToolTip("Current colour")
-        self.previous = Swatch(clickable=True)
+        self.previous = Swatch(clickable=True, goes_back=True)
         self.previous.setFixedWidth(44)
         self.previous.setToolTip("Previous colour: click to go back to it, click again to swap")
         self.previous.clicked.connect(lambda: self._gesture(lambda x: x.go_previous()))
@@ -450,6 +454,42 @@ class Docker(DockWidget):
         self.sheet.setStyleSheet(self._chosen_style())
         self._outer.insertWidget(1, self.sheet)
         self.controls.hide()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._watch_room()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._watch_room()
+
+    def _watch_room(self):
+        """Krita lays its window out in several steps when it starts: the docker's height counts once it rests."""
+        if not registry.has_room():
+            self._room_timer.start()
+
+    def _make_room(self):
+        """New in a column Krita gives the docker a strip with no colour in it. Then it takes the height of its picker from
+        the others, once; after that, and after the first colour picked in it, its height is the user's."""
+        if QApplication.mouseButtons() != Qt.MouseButton.NoButton:
+            self._room_timer.start()
+            return
+        area, column = self.parts["area"], self.parentWidget()
+        if registry.has_room() or self.isFloating() or not area.isVisible() or not isinstance(column, QMainWindow):
+            return
+        needed = area.mapTo(self, QPoint(0, area.height())).y()
+        others = [d for d in column.findChildren(QDockWidget) if d is not self and self._shares_column(d)]
+        if self.height() >= needed or not others:
+            return
+        registry.keep_room()
+        room = sum(d.height() for d in others)
+        left = max(0, room + self.height() - needed) / room
+        heights = [round(d.height() * left) for d in others]
+        column.resizeDocks([self, *others], [needed, *heights], Qt.Orientation.Vertical)
+
+    def _shares_column(self, dock):
+        """Whether a docker is above or below this one. Behind another as a tab it has a place far outside."""
+        return dock.isVisible() and not dock.isFloating() and dock.x() == self.x() and dock.width() == self.width()
 
     def _chosen_style(self):
         return CHECKED % tuple(c.name() for c in chosen_colours(self.palette()))
@@ -539,13 +579,20 @@ class Docker(DockWidget):
 
     def _end(self):
         self.session.end()
+        self._used()
         self.refresh()
 
     def _gesture(self, fn):
         """A one-shot edit: it is its own gesture, so Previous and Recent see it."""
         with self.session.gesture():
             fn(self.session)
+        self._used()
         self.refresh()
+
+    def _used(self):
+        """A colour was picked in Krita's column: the docker is high enough there for whoever did it."""
+        if not self.isFloating():
+            registry.keep_room()
 
     def _refused(self, why):
         self.session.message = why
@@ -670,7 +717,6 @@ class Docker(DockWidget):
             (self.wheel, wh),
             (self.nums, sq or wh),
             (self.plane, ok),
-            (self.caption, ok),
             (self.oklch, ok),
         ):
             w.setVisible(shown)
@@ -777,13 +823,12 @@ class Docker(DockWidget):
         ticks = [(f, label) for _v, label, f in xs]
         cross = "v" if info.carrier else "both"
         self.plane.set_scene(art, info.u, info.v, info.line, info.empty_text if art.empty else "", cross, ticks, ys)
-        self.plane.setToolTip(info.caption)
         legend = (
             "Solid line: sRGB edge. Dashed: P3 edge."
             if not (info.pid == "ch" and s.state.on())
             else "Solid line: sRGB edge."
         )
-        self.caption.setText(info.caption + ("\n" + legend))
+        self.plane.setToolTip(info.caption + "\n" + legend)
 
 
 def _qcolor(rgb):

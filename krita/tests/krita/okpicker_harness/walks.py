@@ -60,6 +60,8 @@ WALKS = {
     "rest": walk_place.run_rest,
     "still": walk_place.run_still,
     "reach": walk_place.run_reach,
+    "room": walk_place.run_room,
+    "opened": walk_place.run_opened,
     "crawl-picker": walk_crawl.crawl(("square", "wheel", "sliders", "oklch")),
     "crawl-ramp": walk_crawl.crawl(("ramp", "ramp curves", "ramp same value")),
     "crawl-mix": walk_crawl.crawl(("mix", "mix paints", "harmony")),

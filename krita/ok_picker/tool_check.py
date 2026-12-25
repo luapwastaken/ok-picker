@@ -42,7 +42,8 @@ class CheckRow(QWidget):
 
     def show_problem(self, p, more=0):
         self.problem = p
-        self.words.setText(p.words + (f", {more} more" if more else "") if p else "Colours stay apart")
+        self.words.setText(p.words + (f", {more} more" if more else "") if p else "✓")
+        self.setToolTip("" if p else "Colours stay apart")
         self.line.setVisible(p is not None)
         if not p:
             return

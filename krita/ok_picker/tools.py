@@ -4,7 +4,7 @@ refreshed only while its tab is open. Nothing here touches the document."""
 
 from krita import Krita
 from . import kritaio, registry, toolstate
-from .qt import QApplication, QHBoxLayout, Qt, QTimer, QToolButton, QVBoxLayout, QWidget
+from .qt import QApplication, QHBoxLayout, QPoint, Qt, QTimer, QToolButton, QVBoxLayout, QWidget
 from .models import hex_to_oklch
 from .session import from_rgb16
 from .toolkit import Item, Jobs, Words, button, flow
@@ -17,6 +17,8 @@ from .tool_mix import MixTool
 from .tool_palette import PaletteTool
 from .tool_ramp import RampTool
 from .tool_vary import VaryTool
+
+AFTER_DOUBLE = 250  # ms: the second press of a double click on a tab must not meet what scrolled under the pointer
 
 
 def shared_state():
@@ -58,12 +60,17 @@ class Tools(QWidget):
         self._timer.setSingleShot(True)
         self._timer.setInterval(THROTTLE)
         self._timer.timeout.connect(self.refresh)
+        self._brought = None  # how far the docker was scrolled to show a tool just opened
+        self._bring_timer = QTimer(self)
+        self._bring_timer.setSingleShot(True)
+        self._bring_timer.timeout.connect(self._bring)
         col = self.column = QVBoxLayout(self)
         col.setContentsMargins(0, 4, 0, 0)
         col.setSpacing(6)
         self.tabs = {tid: button(label, lambda t=tid: self.press(t), True, wide=True) for tid, label in toolstate.TOOLS}
         self.tab_row = flow([*self.tabs.values(), button("⋯", docker.show_sheet, tip="Parts")], fill=True, gap=2)
         col.addWidget(self.tab_row)
+        col.addStretch(1)
         self.notice = QWidget()
         row = QHBoxLayout(self.notice)
         row.setContentsMargins(4, 0, 4, 4)
@@ -156,9 +163,31 @@ class Tools(QWidget):
     # ---- showing ----
 
     def press(self, tid):
-        """The open tab pressed again closes it."""
+        """The open tab pressed again closes it. The room it had stays for a moment: without it a low docker scrolls, and the
+        second press of a double click would meet a colour."""
+        self.setMinimumHeight(self.height())
         self.state.set("tabs", open=None if self.state.tabs["open"] == tid else tid)
         self.refresh()
+        self._brought = None
+        self._bring_timer.start(AFTER_DOUBLE)
+
+    def _bring(self):
+        """A tool just opened comes into sight, up to its tabs at the top: in a low docker it opened below the edge, as if
+        nothing had happened. It follows while the tool still grows, until somebody scrolls."""
+        if self.minimumHeight():
+            self.setMinimumHeight(0)
+            self._bring_timer.start(THROTTLE)  # once it is laid out without it
+            return
+        if self.state.tabs["open"] is None:
+            return
+        bar, view = self.docker.scroll.verticalScrollBar(), self.docker.scroll.viewport()
+        if self._brought not in (None, bar.value()) or QApplication.mouseButtons() != Qt.MouseButton.NoButton:
+            return
+        top = bar.value() + self.mapTo(view, QPoint(0, 0)).y()
+        bar.setValue(min(top, max(bar.value(), top + self.height() - view.height())))
+        self._brought = bar.value()
+        if self.jobs.busy():
+            self._bring_timer.start(THROTTLE)
 
     def soon(self):
         """Refresh before long: a drag asks far more often than a tool needs to be drawn."""

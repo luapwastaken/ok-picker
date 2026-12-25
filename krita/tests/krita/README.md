@@ -51,7 +51,8 @@ knows nothing of it: the real pointer and keyboard are never moved, read or take
   of Mix that follow, a preset undone; the contrast of the words in each of Krita's themes, measured in the picture; and
   every view at every width the docker can have, with the widest codes and numbers, looked over for text that is cut off.
 - `walk_place.py`: documents coming and going, every type of document, a second window of Krita's, Krita's own keys while the
-  docker is used, a file over the docker, small sizes, and the docker at rest and during a drag (it must not lay itself out
+  docker is used, a file over the docker, small sizes, the room the
+  docker takes when it is new, a tool opened in a low docker, and the docker at rest and during a drag (it must not lay itself out
   over and over).
 - `walk_files.py`: every format saved and opened again, broken files, pictures, text, pasted colours.
 - `walk_crawl.py` and `crawl.py`: the crawler. It presses every button, swatch and slider of every view, and every line of

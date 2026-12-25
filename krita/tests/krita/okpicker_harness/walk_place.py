@@ -4,12 +4,13 @@ at rest."""
 import os
 import time
 
-from PyQt5.QtCore import QEvent, QMimeData, QObject, Qt, QUrl
+from PyQt5.QtCore import QEvent, QMimeData, QObject, QPoint, Qt, QUrl
 from PyQt5.QtGui import QDragEnterEvent, QDragLeaveEvent
-from PyQt5.QtWidgets import QApplication, QLabel, QSlider, QWidget
+from PyQt5.QtWidgets import QApplication, QDockWidget, QLabel, QSlider, QWidget
 
 from . import live
-from .bench import Ear, bring, choose, click, settle
+from .bench import Ear, bring, choose, click, settle, viewport
+from .check_look import shot
 from .drive import floating, put_colour
 from .krita_side import SRGB, close_doc, doc_matrix, new_doc
 from .report import K, OUT, check, wait
@@ -246,6 +247,65 @@ def run_drops(hand):
             where = "docked" if docked else "floating"
             check("a file over %s of the %s docker is refused" % (name, where), not ask(lambda: drag_over(widget)))
     check("... and the fields stay as they are", ask(lambda: d.colour_edit.text()) == before)
+    ask(lambda: floating(340, 900))
+
+
+def picker_ends():
+    """Where the picker's colours end, in the docker."""
+    area = live.D.parts["area"]
+    return area.mapTo(live.D, QPoint(0, area.height())).y()
+
+
+def run_room(hand):
+    """New in Krita's full column the docker takes the room its picker needs, once: later its height is the user's."""
+    ask, d = hand.on_gui, live.D
+    window = live.WIN.qwindow()
+
+    def squeeze():
+        column = [w for w in window.findChildren(QDockWidget) if w.x() == d.x() and w.isVisible() and w is not d]
+        window.resizeDocks([d, *column], [10] + [500] * len(column), Qt.Vertical)
+        wait(300)
+
+    def come_back():
+        d.hide()
+        wait(100)
+        d.show()
+        wait(800)
+
+    ask(lambda: (d.setFloating(False), wait(800), squeeze()))
+    ask(lambda: K.writeSetting("ok_picker", "has_room", "true"))
+    low = ask(d.height)
+    check("in a full column Krita squeezes the docker", low < ask(picker_ends), low)
+    ask(come_back)
+    check("a height the user has chosen stays", ask(d.height) == low, (low, ask(d.height)))
+    ask(lambda: (K.writeSetting("ok_picker", "has_room", "false"), come_back()))
+    got, needed = ask(d.height), ask(picker_ends)
+    check("new there the docker shows all of its picker", got >= needed, (got, needed))
+    ask(lambda: shot(window, "first-room.png"))
+    ask(lambda: floating(340, 900))
+
+
+def run_opened(hand):
+    """A tool opened by its tab in a low docker comes into sight, and a double click on the tab presses nothing else."""
+    ask, d = hand.on_gui, live.D
+    ask(lambda: floating(260, 420))
+    for tid, tab in d.tools.tabs.items():
+        ask(lambda: (d.tools.state.set("tabs", open=None), d.tools.refresh()))
+        settle(hand)
+        click(hand, tab)
+        hand.rest(0.35)
+        settle(hand)
+        view = viewport()
+        top, end = ask(lambda: [d.tools.mapTo(view, QPoint(0, y)).y() for y in (0, d.tools.height())])
+        in_sight = top >= 0 and (end <= view.height() or top <= 1)
+        check("%s opened in a low docker is in sight" % tid, in_sight, (top, end, view.height()))
+        bring(hand, tab)
+        point, before = hand.spot(tab), ask(live.S.hex)
+        hand.click(point, hold=0.03)
+        hand.click(point, hold=0.03)
+        hand.rest(0.35)
+        same = ask(lambda: d.tools.state.tabs["open"]) == tid and ask(live.S.hex) == before
+        check("%s: its tab pressed twice in a row leaves all as it was" % tid, same)
     ask(lambda: floating(340, 900))
 
 

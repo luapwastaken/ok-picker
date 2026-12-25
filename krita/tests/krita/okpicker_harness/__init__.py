@@ -321,6 +321,8 @@ def start_walks():
     enable_docker()
     new_doc("RGBA", "U8", SRGB, "hand")
     live.S = live.D.session
+    wait(800)
+    shot(live.WIN.qwindow(), "start.png")
     floating(340, 900)
     live.D.move(60, 60)
     wait(200)

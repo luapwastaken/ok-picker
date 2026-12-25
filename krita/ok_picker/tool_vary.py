@@ -18,7 +18,7 @@ class VaryTool(Tool):
         add(flow(self.cell_buttons, cell=80))
         self.back = button("Back", lambda: self._go(path=state.vary["path"][:-1]))
         self.more = button("More like this", lambda: self._go(path=[*state.vary["path"], self.at + 1]))
-        self.use = button("Use", self._use, tip="Add to the palettes")
+        self.use = button("Save as palette", self._use)
         add(
             flow(
                 [

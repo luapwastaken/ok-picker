@@ -89,7 +89,7 @@ Square and the Wheel.
   whether sRGB and P3 have it, and the nearest Riso ink; **Map into sRGB** brings in the palette's colours outside it.
 - **Vary:** other colour schemes, or other lights, for what you have. A click on a colour in a card paints with it and
   chooses the card. **More like this** goes on from the chosen one,
-  **Subjects** says what is in the picture, **Locks** keeps a ramp as it is, **Use** makes a palette of it.
+  **Subjects** says what is in the picture, **Locks** keeps a ramp as it is, **Save as palette** keeps it.
 
 ### Keys
 

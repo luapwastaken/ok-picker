@@ -26,6 +26,16 @@ def is_on(which):
     return Krita.instance().readSetting("ok_picker", KEYS[which], "false") == "true"
 
 
+def has_room():
+    """Whether the docker's height in Krita's column is the user's own by now."""
+    return Krita.instance().readSetting("ok_picker", "has_room", "false") == "true"
+
+
+def keep_room():
+    if not has_room():
+        Krita.instance().writeSetting("ok_picker", "has_room", "true")
+
+
 def set_hold(which, on):
     """Turn a hold on or off everywhere: the dockers that exist, and the saved setting for the ones to come."""
     dockers = living(DOCKERS)

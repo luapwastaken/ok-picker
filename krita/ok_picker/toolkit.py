@@ -25,6 +25,7 @@ from .qt import (
     QSizePolicy,
     QSlider,
     QStyle,
+    QStyleOptionSlider,
     QStyleOptionToolButton,
     Qt,
     QTimer,
@@ -313,6 +314,32 @@ class Switch(QWidget):
 
 
 class _Slider(OwnKeys, QSlider):
+    """Where 0 is in the middle the bar fills from there: filled from its left end it looked half turned up at 0."""
+
+    def paintEvent(self, e):
+        if not self.minimum() < 0 < self.maximum():
+            return super().paintEvent(e)
+        whole, part, style = QStyle.ComplexControl.CC_Slider, QStyle.SubControl, self.style()
+        opt = QStyleOptionSlider()
+        self.initStyleOption(opt)
+        groove, handle = (
+            style.subControlRect(whole, opt, x, self) for x in (part.SC_SliderGroove, part.SC_SliderHandle)
+        )
+        room = groove.width() - handle.width()
+        middle = groove.x() + handle.width() / 2 + room * -self.minimum() / (self.maximum() - self.minimum())
+        now = handle.x() + handle.width() / 2
+        p = QPainter(self)
+        opt.subControls = part.SC_SliderGroove
+        opt.sliderPosition = self.minimum()
+        style.drawComplexControl(whole, opt, p, self)
+        opt.sliderPosition = self.maximum()
+        p.setClipRect(QRectF(min(middle, now), 0, abs(now - middle), self.height()))
+        style.drawComplexControl(whole, opt, p, self)
+        p.setClipping(False)
+        opt.subControls = part.SC_SliderHandle
+        opt.sliderPosition = self.sliderPosition()
+        style.drawComplexControl(whole, opt, p, self)
+
     def wheelEvent(self, e):
         e.ignore()  # the docker scrolls; a slider on the way must not change
 

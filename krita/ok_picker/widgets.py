@@ -777,14 +777,14 @@ def _swatch_colour(rgb):
 
 
 class Swatch(QWidget):
-    """A flat colour; click it when it is a button."""
+    """A flat colour; click it when it is a button. One that goes back to its colour has an arrow on it."""
 
     clicked = pyqtSignal()
 
-    def __init__(self, height=26, clickable=False):
+    def __init__(self, height=26, clickable=False, goes_back=False):
         super().__init__()
         self.rgb = None
-        self.clickable = clickable
+        self.clickable, self.goes_back = clickable, goes_back
         self.setMinimumHeight(height)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setFixedHeight(height)
@@ -808,6 +808,26 @@ class Swatch(QWidget):
             p.fillRect(r, _role(self, QPalette.ColorRole.Base))
         p.setPen(QPen(_role(self, QPalette.ColorRole.Mid), 1))
         p.drawRect(r)
+        if self.goes_back and self.rgb is not None:
+            self._paint_arrow(p)
+
+    def _paint_arrow(self, p):
+        """Back: a line to the left that comes round from below, black or white as reads better."""
+        ground = _swatch_colour(self.rgb)
+        ink = max((QColor("#000000"), QColor("#ffffff")), key=lambda c: contrast(c, ground))
+        arrow = QPainterPath(QPointF(4, -4.5))
+        arrow.lineTo(QPointF(-5, -4.5))
+        arrow.moveTo(QPointF(-1.5, -8))
+        arrow.lineTo(QPointF(-5, -4.5))
+        arrow.lineTo(QPointF(-1.5, -1))
+        arrow.moveTo(QPointF(1.5, -4.5))
+        arrow.arcTo(QRectF(-2.5, -4.5, 8, 8), 90, -180)
+        arrow.lineTo(QPointF(-2, 3.5))
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.translate(self.width() / 2, self.height() / 2 + 2)
+        p.setPen(QPen(ink, 1.5))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(arrow)
 
 
 class SwatchRow(QWidget):
