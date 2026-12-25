@@ -133,6 +133,11 @@ button {
   z-index: 5;
   touch-action: none;
 }
+/* Whatever is dragged. The browser gives a touch to what can be tapped under the fingertip, and without a focus or an
+   :active rule it does not take these for that: their touches went to the control beside them. Nothing changes in looks. */
+:is(.title, .grip, .pgrip, .gmid, .curves svg, [data-track]):active {
+  touch-action: none;
+}
 .grip[data-edge='left'],
 .grip[data-edge='right'] {
   top: 0;

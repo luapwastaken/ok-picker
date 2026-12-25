@@ -8,6 +8,7 @@ const { srv, base } = await serve();
 const browser = await launch();
 const SETTLED = 1100; // a colour is in Recent once it has stayed a moment
 const TABS_REST = 320; // a press this long after the last is no double click
+const FINGERTIP = 12; // half of what it covers of the screen, in CSS px
 const ORANGE = [198, 88, 52];
 const BLUE = [40, 90, 200];
 
@@ -162,7 +163,40 @@ async function dragWithTheMouseTaken() {
   assert.ok(Math.abs((await value()) - 180) < 6, `and the next drag works: ${await value()}`);
 }
 
+/** the browser gives a finger's touch to what can be tapped near it: what is dragged has to keep its own */
+async function fingersOnDrags() {
+  const page = await panel({ state: 'platform=android' });
+  await page.setViewport({ width: 320, height: 1500, isMobile: true, hasTouch: true });
+  await page.waitForSelector('.tabs [role=tab]');
+  await press(page, 'Square');
+  await press(page, 'Mix');
+  await page.evaluate(() => {
+    const note = (event) => {
+      window.touched = event.target;
+      event.stopImmediatePropagation();
+    };
+    addEventListener('pointerdown', note, { capture: true });
+  });
+  const session = await page.createCDPSession();
+  const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  for (const dragged of ['.gmid', '[data-track="H"]', '.grip[data-edge="right"]']) {
+    const box = await (await page.waitForSelector(dragged, { timeout: 5000 })).boundingBox();
+    const lost = [];
+    for (const across of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      for (const down of [0.2, 0.5, 0.8]) {
+        const [x, y] = [box.x + box.width * across, box.y + box.height * down];
+        await touch('touchStart', [{ x, y, radiusX: FINGERTIP, radiusY: FINGERTIP }]);
+        await touch('touchCancel', []);
+        const kept = await page.evaluate((selector) => !!window.touched.closest(selector), dragged);
+        if (!kept) lost.push(`${across} across, ${down} down`);
+      }
+    }
+    assert.deepEqual(lost, [], `${dragged} loses the finger to what is beside it`);
+  }
+}
+
 const checks = {
+  'a finger on what is dragged gets it': fingersOnDrags,
   'a drag goes on when another window takes the mouse': dragWithTheMouseTaken,
   'no colour the oldest web view does not know': nothingTooNew,
   'a double tap with a finger on a tab is one press': twiceWithAFinger,
