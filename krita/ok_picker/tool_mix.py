@@ -58,7 +58,7 @@ class MixBar(Dragged):
         if self.mode == "bar":
             self.tool.mix_to(self._along(e))
         else:
-            self.tool.pin(mid=clamp(self._along(e), MID_MIN, MID_MAX))
+            self.tool.state.set("mix", mid=clamp(self._along(e), MID_MIN, MID_MAX))
 
     def _end(self):
         if self.mode == "bar":
@@ -66,7 +66,7 @@ class MixBar(Dragged):
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton and event_pos(e).y() >= self.BAR:
-            self.tool.pin(mid=0.5)
+            self.tool.state.set("mix", mid=0.5)
         else:
             self.mousePressEvent(e)
 
@@ -121,8 +121,8 @@ class MixTool(Tool):
     def build(self, add):
         state, host = self.state, self.host
         self.ends = [
-            End("End A", lambda: host.sources(lambda c: self.pin(a=c))),
-            End("End B", lambda: host.sources(lambda c: self.pin(b=c))),
+            End("End A", lambda: self._end_items("end_a", "Follow current colour")),
+            End("End B", lambda: self._end_items("end_b", "Follow background colour")),
         ]
         self.bar = MixBar(self)
         box = columns(self.ends[0], self.bar, self.ends[1], stretch=(0, 1, 0))
@@ -130,7 +130,7 @@ class MixTool(Tool):
             box.layout().setAlignment(e, Qt.AlignmentFlag.AlignTop)
         add(box)
         self.chips = Chips(30, greys=True)
-        self.chips.picked.connect(lambda i: host.pick(self.colours[i]))
+        self.chips.picked.connect(lambda i: host.take("mix", self.a, self.colours[i]))
         add(self.chips)
         self.path = Pick(
             "Mode",
@@ -145,7 +145,7 @@ class MixTool(Tool):
         more = menu_button(
             "⋯",
             lambda: [
-                Item("Swap ends", lambda: state.set("mix", a=self.b, b=self.a)),
+                Item("Swap ends", lambda: state.set("mix", end_a=self.b, end_b=self.a)),
                 Item("Reset midpoint", lambda: state.set("mix", mid=0.5), enabled=state.mix["mid"] != 0.5),
             ],
             "Gradient options",
@@ -194,24 +194,25 @@ class MixTool(Tool):
         col.addWidget(flow(self.tubes.values(), gap=3))
         add(self.paints)
 
-    def pin(self, **patch):
-        """The ends are pinned: a bar that followed the current colour would shift under the hand that drags it."""
-        self.state.set("mix", **{"a": self.a, "b": self.b, **patch})
+    def _end_items(self, end, follow):
+        state = self.state
+        return [
+            Item(follow, lambda: state.set("mix", **{end: None}), state.mix[end] is None),
+            "Pin",
+            *self.host.sources(lambda c: state.set("mix", **{end: c})),
+        ]
 
     def mix_to(self, t):
-        self.pos = t
-        self.host.docker._edit(lambda s: s.choose(self.mix(t)))
+        """The end that follows the current colour stays: the bar must not shift under the hand that drags it."""
+        self.pos, mixed = t, self.mix(t)
+        self.state.hold("mix", self.a, mixed)
+        self.host.docker._edit(lambda s: s.choose(mixed))
         self.host.soon()
 
     def refresh(self):
         s, value = self.state.mix, self.host.value()
-        if s["a"] is None or s["b"] is None:
-            bg = self.host.background()
-            self.a, self.b = s["a"] or value, s["b"] or bg or WHITE
-            if bg:
-                self.pin()
-            s = self.state.mix
-        self.a, self.b = s["a"] or self.a, s["b"] or self.b
+        self.a = s["end_a"] or self.state.base_for("mix", value)
+        self.b = s["end_b"] or self.host.background() or WHITE
         key = (self.a, self.b, s["path"], s["mid"])
         if key != self._key:
             self._key = key

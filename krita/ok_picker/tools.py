@@ -5,6 +5,7 @@ refreshed only while its tab is open. Nothing here touches the document."""
 from krita import Krita
 from . import kritaio, registry, toolstate
 from .qt import QApplication, QHBoxLayout, Qt, QTimer, QToolButton, QVBoxLayout, QWidget
+from .models import hex_to_oklch
 from .session import from_rgb16
 from .toolkit import Item, Jobs, Words, button, flow
 from .tool_base import THROTTLE
@@ -106,7 +107,11 @@ class Tools(QWidget):
         """Menu lines that take a colour from where Krita has one."""
         out = [Item("Current colour", lambda c=self.value(): fn(c), colours=[self.value()])]
         bg = self.background()
-        return out + ([Item("Background colour", lambda: fn(bg), colours=[bg])] if bg else [])
+        if bg:
+            out.append(Item("Background colour", lambda: fn(bg), colours=[bg]))
+        recent = [(h, hex_to_oklch(h)) for h in self.docker.session.recent]
+        lines = [Item(h.upper(), lambda c=c: fn(c), colours=[c]) for h, c in recent]
+        return out + (["Recent", *lines] if lines else [])
 
     def say(self, text, back=None):
         """A line for a few seconds; with Undo where `back` has parts of the state as they were before the last change."""

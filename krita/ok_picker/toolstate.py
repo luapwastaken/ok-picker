@@ -132,7 +132,7 @@ def _clean_palettes(s):
 
 def _clean_anchors(s):
     out = {}
-    for row in ("ramp", "harmony", "tints"):
+    for row in ("ramp", "harmony", "tints", "mix"):
         h = s.get(row)
         ok = isinstance(h, list) and len(h) == 2 and colour(h[0]) and isinstance(h[1], str)
         out[row] = (colour(h[0]), h[1]) if ok else None
@@ -199,8 +199,8 @@ _PARTS = {
     "anchors": _clean_anchors,
     "ramp": lambda s: {**clean_ramp(s), "follow": s.get("follow") is not False},
     "mix": lambda s: {
-        "a": colour(s.get("a")),
-        "b": colour(s.get("b")),
+        "end_a": colour(s.get("end_a")),  # set by hand; None: it follows the current colour
+        "end_b": colour(s.get("end_b")),  # None: it follows the background colour
         "steps": round(number(s.get("steps"), 3, 12, 5)),
         "path": _one_of(s.get("path"), dict(PATHS), "lab"),
         "mid": number(s.get("mid"), MID_MIN, MID_MAX, 0.5),

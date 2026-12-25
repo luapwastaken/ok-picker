@@ -63,6 +63,7 @@ def stand_in(store, fore=(0.75, 0.42, 0.3), back=(0.16, 0.2, 0.42)):
 
     class View(core.QObject):
         foregroundColorChanged = core.pyqtSignal()
+        backgroundColorChanged = core.pyqtSignal()
 
         def __init__(self):
             super().__init__()
@@ -209,7 +210,7 @@ class ToolsUi(unittest.TestCase):
 
     def test_mix(self):
         tool = self.open("mix")
-        self.assertEqual(self.state.mix["a"], self.docker.session.value)
+        self.assertEqual(tool.a, self.docker.session.value)
         a, b = tool.colours[0], tool.colours[-1]
         tool.chips.picked.emit(len(tool.colours) - 1)
         settle(self.docker)

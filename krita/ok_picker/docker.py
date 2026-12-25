@@ -452,6 +452,7 @@ class Docker(DockWidget):
             else:
                 self._view = view
                 signal.connect(self._on_krita_color)
+                view.backgroundColorChanged.connect(self.tools.soon)  # an end of Mix may follow it
                 self._status("", usable=True)
                 self.session.adopt(
                     kritaio.read_foreground(view)
@@ -463,6 +464,7 @@ class Docker(DockWidget):
         if view is not None:
             try:
                 view.foregroundColorChanged.disconnect(self._on_krita_color)
+                view.backgroundColorChanged.disconnect(self.tools.soon)
             except (RuntimeError, TypeError):
                 pass  # the view is already gone
 

@@ -65,8 +65,9 @@ Square and the Wheel.
   a light, with the grey of each step under it. **Base** follows the current colour or is pinned to one. **Curves** drags
   the lightness, chroma or hue of a step. **Same value** shows ramps of other hues with the same grey. **Push**, **Hue
   shift** and **Saturation** bend the whole ramp. Right-click a step to use it as the base, overwrite it or reset it.
-- **Mix:** a gradient between two colours. Drag along it to pick, drag the diamond to move the middle. **Mode** sets how
-  it mixes, paint included. **Paint recipe** lists the paints that come closest to the current colour, from the paints
+- **Mix:** a gradient from the current colour to Krita's background colour. Click an end to set it to another one, a recent
+  colour for instance, or to let it follow again. Drag along the gradient to pick, drag the diamond to move the middle.
+  **Mode** sets how it mixes, paint included. **Paint recipe** lists the paints that come closest to the current colour, from the paints
   you have switched on.
 - **Harmony:** complement, analogous, triad, split and tetrad.
 - **Light:** the ramp's colour under a light, the same one Ramp uses. **Zones** is a lit ball with the colour of every light
