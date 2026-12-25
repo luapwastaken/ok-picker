@@ -286,6 +286,8 @@ class PickerWindows(
         } else {
             left()
         }
+        // where the eyedropper finds the colour there already is, CSP has nothing to report, and Alt would stay held
+        panel.postDelayed({ js("onPicked", "null") }, PICK_MS)
     }
 
     /** The hand is back on the canvas: what was typed is taken, an open menu closes, CSP has the keys. */
@@ -474,6 +476,7 @@ class PickerWindows(
 
     private companion object {
         const val KEYBOARD_GONE_MS = 400L
+        const val PICK_MS = 600L // a pick is over by then; the end of a touch on the canvas is not reported here
         const val ICON_FRAME = 0xFF3D3D3D.toInt()
         const val ICON_LIT = 0xFF75809A.toInt() // CSP's selected-item blue-grey: let go here to dock
     }

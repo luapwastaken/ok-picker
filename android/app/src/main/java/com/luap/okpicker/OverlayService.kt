@@ -288,6 +288,7 @@ class OverlayService :
 
     internal fun hideAll() {
         hidden = true
+        if (altHeld) js("onPicked", "null") // no pick is awaited any more
         applyVisibility()
         notifyStatus()
     }
