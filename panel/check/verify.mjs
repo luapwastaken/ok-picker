@@ -337,6 +337,35 @@ assert.deepEqual(
   [true, false],
 );
 ok('a second tap cancels the eyedropper');
+// the on-screen keyboard: a drag elsewhere puts it away and takes what was typed; from field to field it has to stay
+const middle = (selector) =>
+  page.$eval(selector, (element) => {
+    const box = element.getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  });
+const typingIn = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+await page.evaluate(() => {
+  window.gaps = 0;
+  document.addEventListener('focusout', (event) => event.relatedTarget?.matches('input') || window.gaps++);
+});
+await ts.tap(...(await middle('.cvalue input')));
+await settle();
+await ts.tap(...(await middle('.chex input')));
+await settle();
+assert.equal(await typingIn(), 'Colour');
+assert.equal(await page.evaluate(() => window.gaps), 0, 'the focus goes from one field right to the other');
+await page.keyboard.type('#00ff88');
+const [titleX, titleY] = await middle('.title .tab');
+await ts.touchStart(titleX, titleY);
+await ts.touchMove(titleX + 30, titleY);
+await ts.touchEnd();
+await settle();
+assert.equal(await typingIn(), null, 'a drag of the title bar ends the typing');
+assert.ok(
+  (await fields()).some((v) => v.toLowerCase() === '#00ff88'),
+  'what was typed is taken',
+);
+ok('typing on Android ends with a drag elsewhere, not with the next field');
 
 assert.deepEqual(errors, [], 'no page errors (compact): ' + errors.join('; '));
 

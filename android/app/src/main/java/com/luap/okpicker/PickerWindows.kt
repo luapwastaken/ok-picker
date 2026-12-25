@@ -57,6 +57,7 @@ class PickerWindows(
     private var fitH = 0 // compact: the page's natural height, CSS px (= dp)
     private var outsideAt = 0L
     private var iconDownAt = 0L
+    private var keyboardShows = false
 
     // Title-bar drag and edge resize run on raw touch coordinates; the page only says which one started.
     private var gesture: String? = null
@@ -93,7 +94,7 @@ class PickerWindows(
     }
 
     fun show(square: Boolean, panel: Boolean) {
-        if (!panel) dropFocus()
+        if (!panel) left()
         icon.visibility = if (square) View.VISIBLE else View.GONE
         this.panel.visibility = if (panel) View.VISIBLE else View.GONE
     }
@@ -252,11 +253,15 @@ class PickerWindows(
             visibility = View.GONE
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.systemGestureExclusionRects = sideGrips(v) }
             setOnTouchListener { _, e ->
-                if (e.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == "popup" && !floating && gesture == null) {
-                    outsideAt = SystemClock.uptimeMillis()
-                    showPanel(false)
-                }
+                if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) canvasTouched()
                 false
+            }
+            setOnApplyWindowInsetsListener { _, insets ->
+                val shows = insets.isVisible(WindowInsets.Type.ime())
+                // Back put it away: the next keys are CSP's. From one field to the next it goes only for a moment.
+                if (keyboardShows && !shows) postDelayed({ if (!keyboardShows) dropFocus() }, KEYBOARD_GONE_MS)
+                keyboardShows = shows
+                insets
             }
         }
         panel.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
@@ -272,6 +277,21 @@ class PickerWindows(
         panelLp = overlay(0, 0)
         placePanel()
         wm.addView(panel, panelLp)
+    }
+
+    private fun canvasTouched() {
+        if (mode == "popup" && !floating && gesture == null) {
+            outsideAt = SystemClock.uptimeMillis()
+            showPanel(false)
+        } else {
+            left()
+        }
+    }
+
+    /** The hand is back on the canvas: what was typed is taken, an open menu closes, CSP has the keys. */
+    private fun left() {
+        dropFocus()
+        js("onLeft", "null")
     }
 
     /** At the edge of the screen Android's Back gesture would take the finger away from the grips, and Back goes to CSP. */
@@ -453,6 +473,7 @@ class PickerWindows(
     }
 
     private companion object {
+        const val KEYBOARD_GONE_MS = 400L
         const val ICON_FRAME = 0xFF3D3D3D.toInt()
         const val ICON_LIT = 0xFF75809A.toInt() // CSP's selected-item blue-grey: let go here to dock
     }

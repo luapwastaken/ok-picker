@@ -1,7 +1,8 @@
 // Who has the keyboard. On Windows the canvas keeps it, so Clip Studio's shortcuts work: the panel has it only while a
 // field is being typed in or a menu is open. A press gives the panel the focus whatever the host does, and the host
 // hands it back when the press is over. Never during one: that would end a drag halfway and close the menu under the
-// pointer.
+// pointer. On Android the panel's window takes the keyboard for a field and gives it back by itself (PanelWeb.kt): there
+// only the ends of a press and of typing matter.
 import { menu, menuStore } from 'dt:renderer/ui/menu.ts';
 import { bridge } from './bridge.ts';
 import { isText } from './window.ts';
@@ -38,10 +39,12 @@ function pressStarts(event: PointerEvent) {
   entered = isText(event.target) && document.activeElement !== event.target ? (event.target as HTMLInputElement) : null;
 }
 
-/** A press anywhere else is the end of typing; most controls keep the focus where it is, so the field is left by hand */
+/**
+ * A press anywhere else is the end of typing; most controls keep the focus where it is, so the field is left by hand. Not
+ * for another field: it takes the focus by itself, and between the two Android would put its keyboard away.
+ */
 function leaveField(event: PointerEvent) {
-  const field = document.activeElement;
-  if (isText(field) && field !== event.target) (field as HTMLElement).blur();
+  if (isText(document.activeElement) && !isText(event.target)) (document.activeElement as HTMLElement).blur();
 }
 
 function pressEnds() {
