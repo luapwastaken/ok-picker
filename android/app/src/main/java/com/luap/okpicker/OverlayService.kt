@@ -53,7 +53,7 @@ class OverlayService :
     private var watch: CspWatch? = null
     private var destroyed = false
 
-    @Volatile internal var altHeld = false
+    @Volatile private var altHeld = false
 
     override fun onBind(intent: Intent?) = null
 
@@ -325,8 +325,15 @@ class OverlayService :
 
     internal fun pageReady() {
         windows?.pageReady()
+        if (altHeld) holdAlt(false) // a page made again after a crash awaits no pick
         js("onStatus", status.toString())
         sendColor()
+    }
+
+    /** The panel's eyedropper: CSP's own, by holding Alt while the user taps the canvas. */
+    internal fun holdAlt(on: Boolean) {
+        altHeld = on
+        client?.holdAlt(on)
     }
 
     internal fun sendReport() = Report.share(this, client?.log, spec, status.toString(), events.toList())
