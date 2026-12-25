@@ -669,6 +669,10 @@ if (wanted('toasts')) {
   await remove();
   await remove();
   assert.deepEqual(await toasts(), ['Colours removedUndo'], 'one toast at a time, and no Ctrl+Z: that is the canvas');
+  await page.$$eval('.toasts > *', (all) =>
+    all.forEach((el) => el.setAttribute('style', el.getAttribute('style').replace(': ', ':'))),
+  );
+  assert.deepEqual(await toasts(), ['Colours removedUndo'], 'also where the web view writes its style without a space');
   const seen = page.evaluate(async () => {
     let most = 0;
     for (const end = performance.now() + 400; performance.now() < end;) {

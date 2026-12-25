@@ -653,7 +653,7 @@ button {
 }
 
 /* one toast at a time: three would cover a small palette. The newest is in front; one behind it shows once that is gone */
-.toasts > :not([style*='--slot: 0']),
+.toasts > :not([data-leaving]):has(~ :not([data-leaving])),
 .toasts:has(> :not([data-leaving])) > [data-leaving] {
   visibility: hidden;
 }
