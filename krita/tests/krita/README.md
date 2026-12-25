@@ -76,7 +76,7 @@ powershell -File tests\krita\run.ps1 -Samples C:\path\to\samples
 | `-Samples` | Folder of `<name>.kpl` palettes, each with a `<name>-expected.json`. Without it the palette checks are skipped, with a note. |
 | `-Work` | Scratch profile and outputs, outside the repo. Default `%TEMP%\okpicker-harness`. |
 | `-KritaDir` | Krita's install folder. Default `C:\Program Files\Krita (x64)`. |
-| `-TimeoutSec` | Kills a phase after this long. Default 900. Every walk of phase 3 together needs 5400. |
+| `-TimeoutSec` | Kills a phase after this long. Default 900. Every walk of phase 3 together needs 7200. |
 | `-Phases` | Which phases to run, e.g. `-Phases 1,2`. Default all. |
 | `-Walks` | Phase 3: only these walks, e.g. `-Walks numbers,menus`. |
 | `-HandTheme` | Phase 3 in Krita's `dark` (default) or `light` theme. |

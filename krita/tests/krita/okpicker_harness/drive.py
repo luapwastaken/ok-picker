@@ -199,6 +199,8 @@ def zigzag(n=14, lo=0.05, hi=0.95):
 
 
 def floating(width, height=900):
+    """The docker as a window of its own, no higher than the screen: on a scaled display that is less than 900."""
+    height = min(height, QApplication.primaryScreen().availableGeometry().height() - 100)
     if not live.D.isFloating():
         live.D.setFloating(True)
         wait(300)

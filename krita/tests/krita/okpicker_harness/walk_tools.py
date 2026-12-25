@@ -16,12 +16,13 @@ def drag_row(hand, pid, steps):
     row = sheet.rows[pid]
     grip = ask(lambda: row.findChildren(Grip)[0])
     bring(hand, grip)
-    x, y = hand.spot(grip)
-    far = steps * ask(lambda: row.height() + sheet.list.spacing())
+    middle, far = ask(lambda: (grip.height() / 2, steps * (row.height() + sheet.list.spacing())))
+    x, y = hand.spot(grip, 7, middle)
+    end = hand.spot(grip, 7, middle + far)[1]
     hand.move((x, y))
     hand.press()
     for i in range(1, 25):
-        hand.move((x + i % 3, y + far * i // 24))
+        hand.move((x + i % 3, y + (end - y) * i // 24))
     held = ask(row.autoFillBackground)
     hand.release()
     settle(hand)
