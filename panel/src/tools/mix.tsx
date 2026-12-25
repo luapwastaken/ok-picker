@@ -1,17 +1,19 @@
-// Mix: two colours mixed on screen or as paint, and which paints make the current colour. The ends are pinned: picking
-// a step changes the main colour, and a bar that followed it would shift under the finger.
+// Mix: two colours mixed on screen or as paint, and which paints make the current colour. Until they are set by hand the
+// ends are the current colour and the sub colour. Picking a step does not move them (model/anchor.ts).
 import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { DotsThreeIcon } from '@phosphor-icons/react';
+import { DiamondIcon, DotsThreeIcon } from '@phosphor-icons/react';
 import { cssColor, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { toast } from 'dt:renderer/ui/toast.ts';
+import { baseFor, hold, useAnchors } from '../model/anchor.ts';
 import { MID_MAX, MID_MIN, mixer, paintsFor, PIGMENTS, stepsAlong, type Path, type Recipe } from '../model/mix.ts';
 import { addRow, colourRow, current } from '../model/palettes.ts';
 import { makeStore } from '../model/store.ts';
 import type { PartProps } from '../parts/types.ts';
 import { Bar, Btn, dragOn, fromRgb, Note, openMenu, Pick, sourceItems, Steps, Switch, useOpen } from './kit.tsx';
 
-type Saved = { a: Oklch | null; b: Oklch | null; steps: number; path: Path; mid: number };
-const store = makeStore<Saved>('cspPicker.gradient', { a: null, b: null, steps: 5, path: 'lab', mid: 0.5 });
+/** `from`, `to`: an end set by hand. null: it follows the current colour, or the sub colour */
+type Saved = { from: Oklch | null; to: Oklch | null; steps: number; path: Path; mid: number };
+const store = makeStore<Saved>('cspPicker.gradient', { from: null, to: null, steps: 5, path: 'lab', mid: 0.5 });
 const paints = makeStore<{ owned: string[]; most: 1 | 2 | 3 }>('cspPicker.paints', {
   owned: PIGMENTS.map((x) => x.id),
   most: 2,
@@ -35,13 +37,9 @@ export function MixTool(p: PartProps) {
   const s = store.use();
   const [pos, setPos] = useState<number | null>(null);
   const [open, toggle] = useOpen<'paints'>();
-  // pin the ends on first use. The colour is black until CSP reports; the sub colour arriving means it has
-  useEffect(() => {
-    const cur = store.get();
-    if (p.sub && !(cur.a && cur.b)) store.set({ a: cur.a ?? p.value, b: cur.b ?? fromRgb(p.sub) });
-  }, [p.sub]); // eslint-disable-line react-hooks/exhaustive-deps
-  const a = s.a ?? p.value,
-    b = s.b ?? (p.sub ? fromRgb(p.sub) : WHITE);
+  useAnchors();
+  const a = s.from ?? baseFor('mix', p.value);
+  const b = s.to ?? (p.sub ? fromRgb(p.sub) : WHITE);
   const key = `${toHex(a)}${toHex(b)}`;
   const mix = useMemo(() => mixer(a, b, s.path, s.mid), [key, s.path, s.mid]); // eslint-disable-line react-hooks/exhaustive-deps
   const colours = useMemo(() => stepsAlong(mix, s.steps), [mix, s.steps]);
@@ -54,8 +52,10 @@ export function MixTool(p: PartProps) {
   );
 
   const mixTo = (t: number) => {
+    const mixed = mix(t);
     setPos(t);
-    p.onChange(mix(t));
+    hold('mix', a, mixed);
+    p.onChange(mixed);
   };
   const onKey = (e: KeyboardEvent) => {
     const d = e.key === 'ArrowRight' ? 0.05 : e.key === 'ArrowLeft' ? -0.05 : 0;
@@ -66,18 +66,19 @@ export function MixTool(p: PartProps) {
   };
   // the marker only shows while the colour is still the one it points at
   const here = pos !== null && toHex(mix(pos)) === toHex(p.value);
-  const end = (which: 'a' | 'b', c: Oklch) => (
+  const end = (which: 'from' | 'to', name: string, follows: string, c: Oklch) => (
     <button
       type="button"
       className="gend"
-      aria-label={`End ${which.toUpperCase()}`}
-      title={`End ${which.toUpperCase()}`}
+      aria-label={name}
+      title={name}
       style={{ background: cssColor(c) }}
       onClick={(e) =>
-        openMenu(
-          e.currentTarget,
-          sourceItems(p, (x) => store.set({ a, b, [which]: x })),
-        )
+        openMenu(e.currentTarget, [
+          { label: follows, checked: !s[which], onSelect: () => store.set({ [which]: null }) },
+          { header: 'Pin' },
+          ...sourceItems(p, (x) => store.set({ [which]: x })),
+        ])
       }
     />
   );
@@ -88,7 +89,7 @@ export function MixTool(p: PartProps) {
   return (
     <div className="tool">
       <div className="gbarrow">
-        {end('a', a)}
+        {end('from', 'End A', 'Follow current colour', a)}
         <div className="gcol">
           <div
             className="gbar"
@@ -107,15 +108,17 @@ export function MixTool(p: PartProps) {
           <div
             className="gmid"
             title="Midpoint (double-click: back to the middle)"
-            {...dragOn((e) => store.set({ a, b, mid: Math.min(MID_MAX, Math.max(MID_MIN, along(e))) }))}
+            {...dragOn((e) => store.set({ mid: Math.min(MID_MAX, Math.max(MID_MIN, along(e))) }))}
             onDoubleClick={() => store.set({ mid: 0.5 })}
           >
-            <span style={{ left: `${s.mid * 100}%` }}>◆</span>
+            <span style={{ left: `${s.mid * 100}%` }}>
+              <DiamondIcon size={10} weight="fill" />
+            </span>
           </div>
         </div>
-        {end('b', b)}
+        {end('to', 'End B', 'Follow sub colour', b)}
       </div>
-      <Steps label="Gradient" p={p} chips={colours.map((oklch) => ({ oklch }))} onPick={p.set} />
+      <Steps label="Gradient" p={p} chips={colours.map((oklch) => ({ oklch }))} onPick={(c) => p.take('mix', a, c)} />
       <div className="picks" data-n="mix">
         <Pick
           label="Mode"
@@ -142,7 +145,7 @@ export function MixTool(p: PartProps) {
           aria-label="Gradient options"
           onClick={(e) =>
             openMenu(e.currentTarget, [
-              { label: 'Swap ends', onSelect: () => store.set({ a: b, b: a }) },
+              { label: 'Swap ends', onSelect: () => store.set({ from: b, to: a }) },
               { label: 'Reset midpoint', disabled: s.mid === 0.5, onSelect: () => store.set({ mid: 0.5 }) },
             ])
           }

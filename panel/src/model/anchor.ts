@@ -4,10 +4,15 @@
 import { toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { makeStore } from './store.ts';
 
-export type Row = 'ramp' | 'harmony' | 'tints';
+export type Row = 'ramp' | 'harmony' | 'tints' | 'mix';
 type Held = { base: Oklch; hex: string } | null;
 
-const store = makeStore<Record<Row, Held>>('cspPicker.anchors', { ramp: null, harmony: null, tints: null });
+const store = makeStore<Record<Row, Held>>('cspPicker.anchors', {
+  ramp: null,
+  harmony: null,
+  tints: null,
+  mix: null,
+});
 
 export const useAnchors = store.use;
 export const anchors = store.get;
