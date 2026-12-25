@@ -42,6 +42,8 @@ namespace OkPicker
         /// <summary>Runs while Alt is held for the eyedropper: the page cannot see a pick of the colour there already is.</summary>
         readonly Timer watchPick = new Timer { Interval = 30 };
         bool picking;
+        /// <summary>Active for a whole tick. A press has only just begun when it is active for the first time.</summary>
+        bool activeLastTick;
         IntPtr activeBefore;
         int fitCss, titleCss = 18;
         bool lookingForCode;
@@ -178,7 +180,8 @@ namespace OkPicker
                 client.IdlePollMs = !Visible ? 2000 : Native.Pid(Native.GetForegroundWindow()) == cspPid || typing ? 100 : 1000;
             if (status == "unpaired" && !lookingForCode) LookForCode();
             ShowOrHide(); // along with Clip Studio when it is minimised
-            HandBack();
+            if (activeLastTick) HandBack();
+            activeLastTick = Native.GetActiveWindow() == Handle;
         }
 
         /// <summary>Asked for from the tray. If the palette it covers is not on screen, it floats instead.</summary>
@@ -328,7 +331,7 @@ namespace OkPicker
         {
             if (typing || pressing || Native.GetActiveWindow() != Handle) return;
             // a button is down and the page has been too busy to say so
-            if (Native.MouseOwner(Handle) != IntPtr.Zero) { handBack.Start(); return; }
+            if (Native.ButtonDown() || Native.MouseOwner(Handle) != IntPtr.Zero) { handBack.Start(); return; }
             // behind an open dialog the main window is disabled: the keyboard is the dialog's
             Activate(!Native.IsWindowEnabled(csp) && Native.IsWindowEnabled(activeBefore) ? activeBefore : csp);
         }
@@ -381,6 +384,9 @@ namespace OkPicker
             if (m.Msg == 0x2E0 /* WM_DPICHANGED */) Rescale((int)((long)m.WParam & 0xFFFF));
             if (m.Msg == 0x7E /* WM_DISPLAYCHANGE */) Later(Fit);
             if (m.Msg != 0x06 /* WM_ACTIVATE */) return;
+            // what was waited for belongs to the press before
+            handBack.Stop();
+            activeLastTick = false;
             if (((long)m.WParam & 0xFFFF) != 0)
             {
                 activeBefore = m.LParam;

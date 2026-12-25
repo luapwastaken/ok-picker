@@ -99,6 +99,12 @@ namespace OkPicker
             return all;
         }
 
+        /// <summary>The left or the right button, whichever Windows is set to use first.</summary>
+        public static bool ButtonDown()
+        {
+            return GetAsyncKeyState(1 /* VK_LBUTTON */) < 0 || GetAsyncKeyState(2 /* VK_RBUTTON */) < 0;
+        }
+
         /// <summary>The window that has the mouse, of those on the same thread as this one.</summary>
         public static IntPtr MouseOwner(IntPtr h)
         {
