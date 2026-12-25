@@ -120,6 +120,11 @@ button {
   color: var(--ink);
   font-size: var(--fs-meta);
   line-height: 1.3;
+  /* in a low panel it lies over the button just pressed: a second press still finds it */
+  pointer-events: none;
+}
+.status button {
+  pointer-events: auto;
 }
 
 /* resize edges, as on any window: thin, unmarked, with the resize cursor */
