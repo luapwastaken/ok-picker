@@ -839,6 +839,27 @@ if (wanted('messages')) {
   );
   await done(page, 'messages');
   ok('messages: clear of the button that was pressed, no press lost, gone under a resting mouse');
+
+  // the hint at the bottom of a low panel lies over the eyedropper that was just pressed
+  const small = await open(browser, base, { q: 'docked=1', width: 230, height: 640, dsf: 1 });
+  const dropper = () =>
+    small.$eval('[aria-label="Eyedropper"]', (el) => {
+      const box = el.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    });
+  await small.setViewport({ width: 230, height: 160, deviceScaleFactor: 1 });
+  await wait(200);
+  await small.$eval('[aria-label="Eyedropper"]', (el) => el.scrollIntoView({ block: 'end' }));
+  const { x, y } = await dropper();
+  await small.mouse.click(x, y, { delay: 40 });
+  await wait(200);
+  const hint = await small.$eval('.status', (el) => el.getBoundingClientRect().top);
+  assert.ok(hint < y, 'the hint covers the button');
+  await small.mouse.click(x, y, { delay: 40 });
+  await wait(100);
+  assert.deepEqual(await calls(small, 'eyedropper'), [[true], [false]], 'a second press on it ends the pick');
+  await done(small, 'hint');
+  ok('the hint at the bottom lets a press through to the button under it');
 }
 // ── Check on a palette, Suggest, and what a colour can be told ──
 if (wanted('check')) {

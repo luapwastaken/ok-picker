@@ -39,11 +39,14 @@ export const dragOn = <T extends Element>(
   },
 });
 
-/** a colour taken from the current, main or sub colour */
+/** a colour to take: the current one, and those at hand (the sub colour, the last few used, the palette's) */
 export const sourceItems = (p: PartProps, take: (c: Oklch) => void): MenuItem[] => [
   { label: 'Current colour', swatch: cssColor(p.value), onSelect: () => take(p.value) },
-  { label: 'Main colour', swatch: css(p.main), onSelect: () => take(fromRgb(p.main)) },
-  ...(p.sub ? [{ label: 'Sub colour', swatch: css(p.sub), onSelect: () => take(fromRgb(p.sub!)) }] : []),
+  ...(p.match ?? []).map(({ name, oklch }) => ({
+    label: name,
+    swatch: cssColor(oklch),
+    onSelect: () => take(oklch),
+  })),
 ];
 
 /** a labelled button that opens a menu: its value in words, or a colour */

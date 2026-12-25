@@ -54,7 +54,11 @@ function photoshop() {
     tool: 'paintbrushTool',
     theme: 'dark',
     busy: false,
+    /** how long Photoshop thinks before it does what it is asked, or says that it is busy */
+    takes: 0,
     sets: 0,
+    /** every colour the panel was told */
+    told: [],
     clip: '#112233 #445566',
     saved: null,
     onTheme: null,
@@ -95,6 +99,7 @@ function photoshop() {
       },
       core: {
         async executeAsModal(f) {
+          await new Promise((ok) => setTimeout(ok, ps.takes));
           if (ps.busy) throw Object.assign(new Error('host is in a modal state'), { number: 9 });
           modal = true;
           try {
@@ -139,7 +144,10 @@ function photoshop() {
     'DOMContentLoaded',
     () => {
       const f = document.getElementById('panel');
-      f.postMessage = (m) => f.contentWindow.postMessage(JSON.parse(JSON.stringify(m)), '*');
+      f.postMessage = (m) => {
+        if (m[0] === 'onCspColor') ps.told.push([m[1].r, m[1].g, m[1].b].join());
+        f.contentWindow.postMessage(JSON.parse(JSON.stringify(m)), '*');
+      };
     },
     true,
   );
@@ -228,6 +236,38 @@ assert.equal(await panel.evaluate(() => window.got), '#010203');
 assert.equal(await ps(page, 'tool'), 'paintbrushTool');
 console.log('ok   the eyedropper is Photoshop’s, and the tool before it comes back');
 
+// a slow Photoshop: what it is still being asked for counts, not what it has in the meantime
+const slowly = (takes, busy) =>
+  page.evaluate(
+    (ms, on) => {
+      window.ps.takes = ms;
+      window.ps.busy = on;
+      window.ps.told = [];
+    },
+    takes,
+    busy,
+  );
+await slowly(400, true);
+await panel.evaluate(() => window.uxpHost.postMessage(['setColor', 30, 60, 90]));
+await wait(2500);
+assert.deepEqual([...new Set(await ps(page, 'told'))], ['30,60,90'], 'busy, and slow to say so: never the old colour');
+await slowly(100, false);
+await wait(800);
+assert.deepEqual(await ps(page, 'main'), [30, 60, 90]);
+const eyedropper = (on) => panel.evaluate((x) => window.uxpHost.postMessage(['eyedropper', x]), on);
+await eyedropper(true);
+await wait(300);
+await eyedropper(false);
+await wait(30);
+await eyedropper(true);
+await wait(500);
+assert.equal(await ps(page, 'tool'), 'eyedropperTool', 'put away and taken again at once: it is taken');
+await eyedropper(false);
+await wait(300);
+assert.equal(await ps(page, 'tool'), 'paintbrushTool');
+await slowly(0, false);
+console.log('ok   a slow Photoshop: the panel keeps the colour on its way, and a quick second go gets the eyedropper');
+
 await press(panel, 'Palette');
 await press(panel, 'Palette options');
 await press(panel, 'Paste colours');
@@ -242,6 +282,15 @@ assert.deepEqual(saved.types, ['aco']);
 assert.deepEqual(saved.bytes.slice(0, 4), [0, 1, 0, 2], 'an .aco of two colours');
 console.log('ok   paste and save');
 
+const refused = await panel.evaluate(() =>
+  ['dragover', 'drop'].map((type) => {
+    const drag = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });
+    return !document.querySelector('.body').dispatchEvent(drag);
+  }),
+);
+assert.deepEqual(refused, [true, true], 'the web view would open a file dropped on it, in place of the panel');
+console.log('ok   a file dropped on the panel does nothing');
+
 const theme = async (t) => {
   await page.evaluate((x) => {
     window.ps.theme = x;
@@ -249,6 +298,26 @@ const theme = async (t) => {
   }, t);
   await wait(200);
 };
+await press(panel, 'Ramp');
+for (const look of ['darkest', 'dark', 'light', 'lightest']) {
+  await theme(look);
+  const contrast = await panel.evaluate(() => {
+    const ink = document.createElement('canvas').getContext('2d');
+    const luminance = (colour) => {
+      ink.fillStyle = colour;
+      ink.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...ink.getImageData(0, 0, 1, 1).data].map((v) => (v / 255) ** 2.2);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const track = document.querySelector('.slide > div > span + div > i');
+    const both = [getComputedStyle(track), getComputedStyle(document.querySelector('.body').parentElement)].map(
+      (look) => luminance(look.backgroundColor),
+    );
+    return (Math.max(...both) + 0.05) / (Math.min(...both) + 0.05);
+  });
+  assert.ok(contrast > 1.35, `${look}: a slider's track shows on the panel (${contrast.toFixed(2)})`);
+}
+await press(panel, 'Palette');
 await theme('lightest');
 assert.equal(await panel.evaluate(() => document.documentElement.dataset.theme), 'light');
 if (process.argv[2])

@@ -16,6 +16,13 @@
       },
     },
   });
+  // a file dropped here would open in place of the panel
+  for (const type of ['dragover', 'drop']) {
+    window.addEventListener(type, (event) => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'none';
+    });
+  }
   const hello = setInterval(() => host.postMessage(['hello']), 200);
   window.addEventListener('message', function start(e) {
     if (!Array.isArray(e.data) || e.data[0] !== 'kept') return;

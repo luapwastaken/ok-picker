@@ -17,9 +17,9 @@ You need Photoshop 2025 (26.0) or later. Tested in Photoshop 2027 (28.0) on Wind
 | Colour | Sets the foreground colour. A colour picked anywhere in Photoshop shows up in the panel. |
 | Eyedropper | Uses Photoshop's own: click the button, then click the canvas. The tool you had comes back. |
 | Tools | Click a tab to open it, again to close it. |
-| Value | The grey of the colour (Rec. 709). Type one, or match another colour's with **=**. |
-| **V** / **H** | Hold value, hold hue. |
-| **G** | Shows the picker in grey, to judge values. |
+| Value | The grey of the colour (Rec. 709). Type one, or take another colour's with **Match**. |
+| Locks | The one beside Value holds the value while you change the colour, the one on **Hue** holds the hue. |
+| Half circle in the title | Shows the picker in grey, to judge values. |
 | ≡ > Panel parts… | Choose what the panel shows and in what order. |
 
 To get a palette into the Swatches panel, save it as `.aco` or `.ase`, then choose **Import Swatches…** in that panel's menu.

@@ -35,8 +35,9 @@ function report(again) {
     return;
   } // no colour to read right now: the next look has it
   // a colour still on its way counts as there already, or the panel would jump back to the old one
-  const held = !!want.colour;
-  if (held) main = { r: want.colour[0], g: want.colour[1], b: want.colour[2] };
+  const coming = want.colour || doing.colour;
+  const held = !!coming;
+  if (held) main = { r: coming[0], g: coming[1], b: coming[2] };
   const now = JSON.stringify([main, sub, blocked, held]);
   if (now === last && !again) return;
   last = now;
@@ -46,6 +47,8 @@ function report(again) {
 
 // ── changes to Photoshop: only the newest colour and tool wait, however fast the panel sends them ──
 let want = {};
+/** what Photoshop is being asked for right now: it may take its time, or say that it is busy */
+let doing = {};
 let running = false;
 /** Photoshop takes nothing right now: a dialog is open, or a stroke is being drawn */
 let blocked = false;
@@ -55,6 +58,7 @@ async function run() {
   let failed = 0;
   while (want.colour || want.tool) {
     const now = want;
+    doing = now;
     want = {};
     const commands = [];
     if (now.colour)
@@ -76,6 +80,7 @@ async function run() {
         continue;
       }
       want = Object.assign({}, now, want);
+      doing = {};
       if (!blocked) {
         blocked = true;
         report();
@@ -83,6 +88,7 @@ async function run() {
       await new Promise((ok) => setTimeout(ok, 150));
     }
   }
+  doing = {};
   running = false;
   report();
 }
@@ -91,7 +97,7 @@ async function run() {
 let before = null;
 function eyedropper(on) {
   if (on) {
-    const tool = want.tool || app.currentTool.id; // the one still on its way back, if this is a second go
+    const tool = want.tool || doing.tool || app.currentTool.id; // the one still on its way back, if this is a second go
     if (tool === 'eyedropperTool') return;
     before = tool;
     want.tool = 'eyedropperTool';

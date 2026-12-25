@@ -25,7 +25,7 @@ export type Preset = 'full' | 'compact' | 'minimal';
 
 export const PRESETS: Record<Preset, { on: PartId[]; tabs: ToolId[] }> = {
   full: { on: ['styles', 'area', 'numbers', 'holds', 'hex', 'recent'], tabs: [...TOOL_IDS] },
-  compact: { on: ['area', 'holds', 'hex'], tabs: [...TOOL_IDS] },
+  compact: { on: ['area', 'holds', 'hex', 'recent'], tabs: [...TOOL_IDS] },
   minimal: { on: ['area'], tabs: [] },
 };
 export const isTool = (id: PartId): id is ToolId => (TOOL_IDS as readonly string[]).includes(id);
@@ -98,6 +98,8 @@ export const movePart = (l: LayoutId, id: PartId, to: number): void => {
 };
 export const applyPreset = (l: LayoutId, p: Preset): void =>
   change(l, { on: [...PRESETS[p].on], tabs: [...PRESETS[p].tabs], open: null });
+export const layoutNow = (l: LayoutId): Layout => store.get()[l];
+export const restoreLayout = (l: LayoutId, was: Layout): void => store.set({ [l]: was });
 export const toggleSliderSet = (m: PickerModel): void => {
   const { sliderSets } = store.get();
   const has = sliderSets.includes(m);

@@ -11,6 +11,7 @@
   --well-hover: #f3f3f3;
   --raise: #aebbd8;
   --raise-hover: #9fb0d2;
+  --chosen-ink: #1f1f1f;
   --press: #93a4c9;
   --line: rgba(0, 0, 0, 0.12);
   --tick: #9a9a9a;
@@ -39,7 +40,7 @@
   --shadow: rgba(0, 0, 0, 0.3);
   --highlight: rgba(255, 255, 255, 0.7);
   --scrim: rgba(0, 0, 0, 0.25);
-  --track: #a8a8a8;
+  --track: color-mix(in oklab, var(--module), black 22%);
   --rule: #9a9a9a;
   --edge: rgba(0, 0, 0, 0.2);
   --on-content-bg: rgba(0, 0, 0, 0.38);
