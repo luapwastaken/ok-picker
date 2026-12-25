@@ -92,7 +92,10 @@ class OverlayService :
 
             ACTION_STOP -> stopSelf()
 
-            ACTION_PAIRED -> connect()
+            ACTION_PAIRED -> {
+                pairNote = null
+                connect()
+            }
 
             ACTION_PAIR_FAILED -> {
                 pairFailed(intent.getStringExtra(EXTRA_WHY) ?: "no reason given")
@@ -156,8 +159,8 @@ class OverlayService :
         // tried again every few seconds while CSP is away: the reason stays on screen, and the panel keeps its height
         if (state == ConnectionState.Connecting && status.optString("state") == "disconnected") return@post
         if (state == ConnectionState.Connected) pairNote = null
+        // the last pairing's failure stays on screen until a pairing works, also where an older, void one is still saved
         status = when (state) {
-            // the last pairing's failure stays on screen until a pairing works
             ConnectionState.Unpaired -> JSONObject().put("state", "unpaired")
                 .apply { pairNote?.let { put("detail", it) } }
 
@@ -168,12 +171,12 @@ class OverlayService :
             is ConnectionState.Refused -> JSONObject().put("state", "unpaired")
                 .put(
                     "detail",
-                    "CSP refused the login (${state.reason}). " +
+                    pairNote ?: "CSP refused the login (${state.reason}). " +
                         "Open Connect to smartphone in CSP and Pair again."
                 )
 
             is ConnectionState.Disconnected -> JSONObject().put("state", "disconnected")
-                .put("detail", lost(state.reason))
+                .put("detail", pairNote ?: lost(state.reason))
         }
         Log.i(TAG, "connection: $status")
         event("${status.optString("state")}${status.optString("detail").let { if (it.isEmpty()) "" else ": $it" }}")
