@@ -104,7 +104,7 @@
   font-weight: 600;
   font-size: var(--fs-title);
 }
-@container (max-width: 239px) {
+@container (max-width: 279px) {
   [data-platform='android'] .tab span {
     display: none;
   }
@@ -119,6 +119,41 @@
 }
 [data-platform='android'] .frame[data-compact] .body {
   padding: 8px 22px 10px;
+}
+/* fingers: the four styles take the room beside the model */
+[data-platform='android'] .ptop > :first-child {
+  flex: 1;
+}
+[data-platform='android'] .ptop [role='radiogroup'] {
+  width: 100%;
+}
+[data-platform='android'] .ptop [role='radiogroup'] button {
+  flex: 1;
+}
+/* the fields are higher and wider here, so Value takes a row of its own earlier than on Windows */
+@container parts (max-width: 245px) {
+  [data-platform='android'] .cvalue {
+    flex-basis: 100%;
+  }
+  [data-platform='android'] .chold > .cbtn {
+    flex: 1;
+  }
+  /* no room for the whole code: Recent has the colour before, too */
+  [data-platform='android'] .prev {
+    display: none;
+  }
+}
+@container parts (max-width: 205px) {
+  [data-platform='android'] .pnums[data-n] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-platform='android'] .crow1 {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  [data-platform='android'] .chex {
+    flex-basis: 100%;
+  }
 }
 [data-platform='android'] .tip {
   padding: 7px 11px;

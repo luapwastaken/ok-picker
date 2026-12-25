@@ -1,0 +1,181 @@
+// What a newcomer needs to see and find without help (the usability review of 2026-12-25).
+//   node panel/check/use.mjs
+import assert from 'node:assert/strict';
+import { launch, open, press, serve, wait } from './lib.mjs';
+
+const { srv, base } = await serve();
+const browser = await launch();
+const SETTLED = 1100; // a colour is in Recent once it has stayed a moment
+const ORANGE = [198, 88, 52];
+const BLUE = [40, 90, 200];
+
+/** the panel as its host opens it; `state` is the page's query (docked=1, platform=android) */
+async function panel({ state = '', ...options }) {
+  const context = await browser.createBrowserContext();
+  const page = await open(context, base, { q: state, dsf: 1, ...options }); // eslint-disable-line id-length -- the name open() has for it
+  await wait(SETTLED);
+  return page;
+}
+const reported = async (page, [r, g, b]) => {
+  await page.evaluate((c) => window.cspPicker.onCspColor({ ...c, index: 0, canSet: true }), { r, g, b });
+  await wait(SETTLED);
+};
+/** the colour an element is filled with, as sRGB bytes: the page writes its colours as oklch() */
+const background = (page, selector) =>
+  page.$eval(selector, (element) => {
+    const ink = document.createElement('canvas').getContext('2d');
+    ink.fillStyle = getComputedStyle(element).backgroundColor;
+    ink.fillRect(0, 0, 1, 1);
+    return [...ink.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  });
+async function filledWith(page, selector, wanted, why) {
+  const got = await background(page, selector);
+  assert.ok(
+    got.every((part, i) => Math.abs(part - wanted[i]) <= 1),
+    `${why}: ${got} for ${wanted}`,
+  );
+}
+const sent = (page) =>
+  page.evaluate(() => window.__bridgeCalls.filter((call) => call.fn === 'setColor').map((call) => call.args.join()));
+const clickAt = async (page, selector) => {
+  const box = await (await page.$(selector)).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await wait(200);
+};
+const menuRows = (page) => page.$$eval('.pmenu [role^=menuitem]', (rows) => rows.map((row) => row.textContent.trim()));
+
+const checks = {
+  async 'docked: the patch beside the code is the current colour, and Recent is there'() {
+    const page = await panel({ state: 'docked=1', width: 240, height: 300 });
+    await reported(page, BLUE);
+    await page.evaluate(() => {
+      const field = document.querySelector('.chex input').parentElement;
+      const seen = [...field.children].filter((child) => child.tagName !== 'INPUT' && child.offsetWidth > 8);
+      seen[0]?.setAttribute('data-patch', '');
+    });
+    assert.ok(await page.$('[data-patch]'), 'no patch beside the code');
+    await filledWith(page, '[data-patch]', BLUE, 'the patch');
+    assert.equal((await page.$$('.recent .chip')).length, 2);
+  },
+
+  async 'Square is the usual square at the first try'() {
+    const page = await panel({ width: 260, height: 640 });
+    await press(page, 'Square');
+    assert.deepEqual(await page.$$eval('.pnums input', (all) => all.map((field) => field.value)), ['15', '74', '78']);
+  },
+
+  async 'Vary: a press on a colour paints with it, and the cards stay'() {
+    for (const [i, mode] of ['Colours', 'Light'].entries()) {
+      const page = await panel({ width: 260, height: 1050 });
+      await press(page, 'Vary');
+      await clickAt(page, `.gswitch [role=radio]:nth-child(${i + 1})`);
+      const cards = () => page.$$eval('.cell .strip', (all) => all.map((strip) => strip.innerHTML).join());
+      const before = await cards();
+      const colour = '.cell:nth-child(4) .strip i:nth-child(2)';
+      await clickAt(page, colour);
+      const got = (await sent(page)).at(-1);
+      assert.ok(got, `${mode}: nothing sent`);
+      await filledWith(page, colour, got.split(',').map(Number), `${mode}: the colour pressed`);
+      assert.equal(await page.$eval('.cell:nth-child(4)', (card) => card.getAttribute('aria-checked')), 'true');
+      assert.equal(await cards(), before, `${mode}: the cards stay`);
+    }
+  },
+
+  async 'Mix: the left end follows the colour until it is set, and offers the recent ones'() {
+    const page = await panel({ width: 260, height: 1050 });
+    await press(page, 'Mix');
+    await reported(page, BLUE);
+    await filledWith(page, '.gend', BLUE, 'it follows');
+    await clickAt(page, '.grows .chip:nth-child(3)');
+    assert.notEqual((await sent(page)).at(-1), BLUE.join());
+    await filledWith(page, '.gend', BLUE, 'a step picked does not move it');
+    await reported(page, BLUE);
+    await press(page, 'End A');
+    const rows = await menuRows(page);
+    assert.ok(rows.includes('Recent #c65834'), String(rows));
+    await page.evaluate(() =>
+      [...document.querySelectorAll('.pmenu [role^=menuitem]')]
+        .find((row) => row.textContent.includes('#c65834'))
+        .click(),
+    );
+    await reported(page, [90, 200, 90]);
+    await filledWith(page, '.gend', ORANGE, 'set by hand, it stays');
+  },
+
+  async 'Panel parts: a preset can be undone, also after a second one'() {
+    const page = await panel({ width: 260, height: 760 });
+    await press(page, 'Palette menu');
+    await press(page, 'Panel parts…');
+    const on = () => page.$$eval('.prow[data-on]', (rows) => rows.map((row) => row.dataset.part).join());
+    await clickAt(page, '[data-part="tints"] .pmain > *');
+    const mine = await on();
+    assert.match(mine, /tints/);
+    await press(page, 'Minimal');
+    await press(page, 'Compact');
+    assert.notEqual(await on(), mine);
+    await wait(200);
+    await press(page, 'Undo');
+    assert.equal(await on(), mine);
+  },
+
+  async 'the open tab and the chosen half of a switch are read easily'() {
+    for (const state of ['', 'theme=light']) {
+      const page = await panel({ state, width: 260, height: 760 });
+      const contrasts = await page.evaluate(() => {
+        const ink = document.createElement('canvas').getContext('2d');
+        const luminance = (colour) => {
+          ink.fillStyle = colour;
+          ink.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...ink.getImageData(0, 0, 1, 1).data].map((v) => {
+            const part = v / 255;
+            return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        return ['[role=tab][aria-selected=true]', '.gswitch [aria-checked=true]'].map((selector) => {
+          const look = getComputedStyle(document.querySelector(selector));
+          const [low, high] = [luminance(look.color), luminance(look.backgroundColor)].sort((a, b) => a - b);
+          return (high + 0.05) / (low + 0.05);
+        });
+      });
+      assert.ok(Math.min(...contrasts) >= 4.45, `${state || 'dark'}: ${contrasts.map((c) => c.toFixed(2))}`);
+    }
+  },
+
+  async 'the tablet’s panel cuts nothing off, however narrow'() {
+    for (const state of ['platform=android', 'platform=android&compact=1']) {
+      const page = await panel({ state, width: 320, height: 700 });
+      await reported(page, [221, 173, 218]); // a code of wide letters
+      for (let width = 200; width <= 330; width += 10) {
+        await page.setViewport({ width, height: 700, deviceScaleFactor: 1 });
+        await wait(80);
+        const cut = await page.evaluate(() => {
+          const outside = [...document.querySelectorAll('.title button, .body button')].filter(
+            (button) => button.getBoundingClientRect().right > innerWidth + 0.5,
+          );
+          const short = [...document.querySelectorAll('.body input')].filter(
+            (field) => field.scrollWidth > field.clientWidth + 1,
+          );
+          return [...outside, ...short].map((element) => element.getAttribute('aria-label') ?? element.textContent);
+        });
+        assert.deepEqual(cut, [], `${state}, ${width} wide`);
+      }
+    }
+  },
+};
+
+const failed = [];
+await Promise.all(
+  Object.entries(checks).map(([name, check]) =>
+    check().then(
+      () => console.log('ok  ', name),
+      (error) => {
+        failed.push(name);
+        console.log('FAIL', name, '-', error.message.split('\n').slice(0, 6).join(' '));
+      },
+    ),
+  ),
+);
+await browser.close();
+srv.close();
+process.exit(failed.length ? 1 : 0);

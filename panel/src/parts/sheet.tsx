@@ -1,21 +1,26 @@
 // ≡ → Panel parts: the current layout's parts, each switched on or off (a tool: off, a tab, or pinned open) and dragged
 // into order by its grip, with presets that reset which are on. It covers the panel below the title bar until Done.
-import { useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent } from 'react';
 import { DotsSixVerticalIcon } from '@phosphor-icons/react';
+import { toast } from 'dt:renderer/ui/toast.ts';
 import { Toggle } from 'dt:renderer/ui/Toggle.tsx';
 import type { PickerModel } from 'dt:shared/types.ts';
 import { PARTS } from './index.tsx';
+import { photoshop } from '../platform.ts';
 import { Switch } from '../tools/kit.tsx';
 import {
   applyPreset,
   isTool,
+  layoutNow,
   movePart,
   placeOf,
   placeTool,
   PRESETS,
+  restoreLayout,
   toggleSliderSet,
   togglePart,
   useParts,
+  type Layout,
   type LayoutId,
   type PartId,
   type Place,
@@ -35,6 +40,8 @@ const SETS: { m: PickerModel; label: string }[] = [
   { m: 'oklch', label: 'OKLCH' },
   { m: 'cmyk', label: '≈CMYK' },
 ];
+/** each size of the panel has parts of its own; Photoshop has only the one */
+const OF: Record<LayoutId, string> = { full: 'Large panel', compact: 'Compact panel', docked: 'Docked panel' };
 const PRESET_NAME: Record<Preset, string> = { full: 'Full', compact: 'Compact', minimal: 'Minimal' };
 
 export function PartsSheet({ layout, onDone }: { layout: LayoutId; onDone(): void }) {
@@ -44,6 +51,22 @@ export function PartsSheet({ layout, onDone }: { layout: LayoutId; onDone(): voi
   const dragging = useRef<PartId | null>(null);
   const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
   const same = (p: Preset) => equal(PRESETS[p].on, lay.on) && equal(PRESETS[p].tabs, lay.tabs);
+
+  /** the parts the presets replaced can be put back, until one is changed by hand */
+  const offer = useRef<{ id: string; made: Layout; was: Layout } | null>(null);
+  const startFrom = (preset: Preset) => {
+    if (same(preset)) return;
+    const was = offer.current?.made === lay ? offer.current.was : lay;
+    applyPreset(layout, preset);
+    const id = toast.show({ message: `${PRESET_NAME[preset]} parts`, undo: () => restoreLayout(layout, was) });
+    if (offer.current) toast.dismiss(offer.current.id);
+    offer.current = { id, made: layoutNow(layout), was };
+  };
+  useEffect(() => {
+    if (!offer.current || offer.current.made === lay) return;
+    toast.dismiss(offer.current.id);
+    offer.current = null;
+  }, [lay]);
 
   // a grip drag: the row moves to wherever the finger is over
   const down = (id: PartId) => (e: PointerEvent<HTMLElement>) => {
@@ -65,14 +88,14 @@ export function PartsSheet({ layout, onDone }: { layout: LayoutId; onDone(): voi
   return (
     <div className="sheet" role="dialog" aria-label="Panel parts">
       <div className="sheethead">
-        <span>Panel parts · {{ full: 'Full', compact: 'Compact', docked: 'Docked' }[layout]}</span>
+        <span>Panel parts{!photoshop && ` · ${OF[layout]}`}</span>
         <button type="button" className="pair" onClick={onDone}>
           Done
         </button>
       </div>
       <div className="presets" role="group" aria-label="Start from">
         {(Object.keys(PRESETS) as Preset[]).map((p) => (
-          <button key={p} type="button" className="cbtn" aria-pressed={same(p)} onClick={() => applyPreset(layout, p)}>
+          <button key={p} type="button" className="cbtn" aria-pressed={same(p)} onClick={() => startFrom(p)}>
             {PRESET_NAME[p]}
           </button>
         ))}

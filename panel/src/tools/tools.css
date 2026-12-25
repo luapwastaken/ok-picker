@@ -35,7 +35,7 @@
 }
 .tabs button[aria-selected='true'] {
   background: var(--raise-hover);
-  color: var(--ink);
+  color: var(--chosen-ink);
 }
 .tool {
   display: flex;
@@ -81,7 +81,7 @@
 }
 .gswitch button[aria-checked='true'] {
   background: var(--raise-hover);
-  color: var(--ink);
+  color: var(--chosen-ink);
 }
 .gbtn {
   display: inline-flex;
@@ -103,6 +103,7 @@
 .gbtn:active,
 .gbtn[aria-pressed='true']:not(.gicon) {
   background: var(--raise-hover);
+  color: var(--chosen-ink);
 }
 .gbtn:disabled {
   color: var(--ink-4);
@@ -170,7 +171,7 @@
 .pickbtn small,
 .kelvin small {
   color: var(--ink-2);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1;
 }
 /* the field fills its box, under its name */
@@ -217,7 +218,7 @@
   flex: 1;
 }
 [data-platform='android'] .pickbtn small {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .slide {
@@ -470,8 +471,7 @@
   position: absolute;
   top: 45%;
   transform: translate(-50%, -50%);
-  font-size: 16px;
-  line-height: 1;
+  line-height: 0;
   pointer-events: none;
 }
 
@@ -522,7 +522,7 @@
 }
 .tube[aria-pressed='true'] {
   background: var(--raise-hover);
-  color: var(--ink);
+  color: var(--chosen-ink);
 }
 .tube[aria-pressed='false'] .dot {
   opacity: 0.45;
@@ -567,6 +567,7 @@
 }
 .zone[aria-pressed='true'] {
   background: var(--raise-hover);
+  color: var(--chosen-ink);
 }
 .zone .dot {
   width: 20px;
@@ -754,15 +755,16 @@
   background: var(--raise-hover);
   box-shadow: inset 0 0 0 1px var(--tick-strong);
 }
+/* high enough to press one of its colours */
 .cell .strip {
-  height: 12px;
+  height: 20px;
 }
 .cell small {
   margin-top: 2px;
   line-height: 1.25;
 }
 .cell[aria-checked='true'] small {
-  color: var(--ink);
+  color: var(--chosen-ink);
 }
 
 .ball.object {

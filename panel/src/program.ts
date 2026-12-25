@@ -38,7 +38,7 @@ export const STATUS_TEXT: Record<Status['state'], string> = android
       connected: '',
       connecting: 'Connecting…',
       disconnected: 'Waiting for Clip Studio',
-      unpaired: 'To connect: File > Connect to smartphone in Clip Studio',
+      unpaired: 'Not connected. In Clip Studio: File > Connect to smartphone. No phone needed.',
     };
 
 export type ProgramCalls = Pick<Window['cspPicker'], 'onCspColor' | 'onSubColor' | 'onStatus'>;

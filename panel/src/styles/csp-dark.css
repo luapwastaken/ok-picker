@@ -11,14 +11,16 @@
   --well: #5d5d5d;
   --well-hover: #686868;
   --raise: #667086;
-  --raise-hover: #75809a;
+  /* a little darker than CSP's #75809a: white words on it are read (4.5:1), on that they are not */
+  --raise-hover: #6c7791;
+  --chosen-ink: #ffffff;
   --press: #5a6378;
   --line: rgba(255, 255, 255, 0.08);
   --tick: #7c7c7c;
   --tick-strong: #b4b4b4;
   --ink: #dfdfdf;
-  --ink-2: #c6c6c6;
-  --ink-3: #bcbcbc;
+  --ink-2: #dadada;
+  --ink-3: #cacaca;
   --ink-4: #8c8c8c;
   --signal: #9eabc9;
   --signal-soft: rgba(102, 112, 134, 0.35);

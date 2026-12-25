@@ -261,12 +261,8 @@ button {
   flex: 1 1 0;
   min-width: 0;
 }
-.chex .lbl,
-.chex > div > div > span:first-child {
+.chex .lbl {
   display: none;
-}
-.chex > div > div {
-  padding-left: 8px;
 }
 .chex input {
   min-width: 0;
@@ -331,6 +327,7 @@ button {
 .cbtn:active,
 .cbtn[aria-pressed='true'] {
   background: var(--raise-hover);
+  color: var(--chosen-ink);
 }
 .cnote {
   color: var(--ink-3);
@@ -494,6 +491,12 @@ button {
     flex: 1 1 calc(100% - 40px);
   }
 }
+/* no room for the whole code: Recent has the colour before, too */
+@container parts (max-width: 183px) {
+  .crow1 .prev {
+    display: none;
+  }
+}
 .frame[data-compact] .parts > :first-child {
   margin-top: 0;
 }
@@ -537,7 +540,7 @@ button {
 }
 .tb.tg[aria-pressed='true'] {
   background: var(--raise-hover);
-  color: var(--ink);
+  color: var(--chosen-ink);
 }
 
 .pair {
@@ -595,7 +598,8 @@ button {
 .plist {
   display: flex;
   flex-direction: column;
-  padding: 0 8px 12px;
+  /* a message lies over the last rows: they can be scrolled clear of it */
+  padding: 0 8px calc(12px + var(--covered, 0px));
 }
 .prow {
   display: flex;

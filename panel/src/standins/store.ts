@@ -1,5 +1,5 @@
 // Stand-in for Design Tools' shell/core/store.ts: the picker only reads `settings` (style, model, plane, locks).
-// Backed by localStorage; defaults suit CSP (a wheel, RGB numbers like CSP's Color panel).
+// Backed by localStorage; defaults suit a painter: a wheel, and HSB, which makes Square the usual square (in RGB it is green against blue).
 import { useSyncExternalStore } from 'react';
 
 export type PanelSettings = {
@@ -15,7 +15,7 @@ export type ShellState = { settings: PanelSettings | null };
 const KEY = 'cspPicker.settings';
 const DEFAULTS: PanelSettings = {
   pickerStyle: 'wheel',
-  pickerModel: 'rgb',
+  pickerModel: 'hsb',
   pickerPlane: 'lc',
   valueLock: false,
   hueLock: false,
