@@ -78,6 +78,24 @@ def bands_icon(colours, w=14):
 # ── menus ───────────────────────────────────────────────────────────────────────────────────────
 
 
+class Menu(QMenu):
+    """A menu, or one inside another. `button` is what opened it, if a button did: pressed again it only closes the menu.
+    Qt would pass that press on to the button, and the menu would open anew."""
+
+    def __init__(self, parent, button=None):
+        super().__init__(parent)
+        self.button = button
+
+    def mousePressEvent(self, e):
+        if self.button:
+            at = self.button.mapFromGlobal(self.mapToGlobal(event_pos(e).toPoint()))
+            menu = self
+            while isinstance(menu, QMenu):
+                menu.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay, self.button.rect().contains(at))
+                menu = menu.parentWidget()
+        super().mousePressEvent(e)
+
+
 class Item:
     """A menu line: its words, what it does, and maybe a check mark, colours beside it, or a submenu."""
 
@@ -103,9 +121,10 @@ def fill(menu, items):
             continue
         text = it.label.replace("&", "&&")
         if it.sub is not None:
-            sub = menu.addMenu(text)
-            fill(sub, it.sub)
+            sub = fill(Menu(menu, getattr(menu, "button", None)), it.sub)
+            sub.setTitle(text)
             sub.setEnabled(it.enabled)
+            menu.addMenu(sub)
             continue
         a = QAction(text, menu)
         if it.colours:
@@ -120,9 +139,20 @@ def fill(menu, items):
 
 
 def popup(owner, items, at=None):
-    menu = fill(QMenu(owner), items)
+    """A menu at a point of `owner`, or beside it when `owner` is the button that opens it."""
+    menu = fill(Menu(owner, owner if at is None else None), items)
     menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-    menu.popup(owner.mapToGlobal(at or QPoint(0, owner.height())))
+    menu.popup(_beside(owner, menu.sizeHint().height()) if at is None else owner.mapToGlobal(at))
+
+
+def _beside(button, height):
+    """Where a menu this high goes: under its button, or over it where the screen ends. On top of the button the second press
+    of a double click would choose a line."""
+    screen = button.screen().availableGeometry()
+    below, above = button.mapToGlobal(QPoint(0, button.height())), button.mapToGlobal(QPoint(0, -height))
+    if below.y() + height > screen.bottom() and above.y() >= screen.top():
+        return above
+    return below
 
 
 # ── buttons ─────────────────────────────────────────────────────────────────────────────────────

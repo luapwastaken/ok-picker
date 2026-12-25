@@ -57,6 +57,31 @@ class Hand(unittest.TestCase):
 
     # ---- menus and messages ----
 
+    def test_a_menu_does_not_lie_on_its_button(self):
+        """On top of it, the second press of a double click would choose a line."""
+        button = self.open("ramp").material
+        screen = self.docker.screen().availableGeometry()
+        for top in (screen.top(), screen.bottom() - self.docker.height()):
+            self.docker.move(screen.left(), top)
+            self.press(button, (10, 8))
+            self.release(button, (10, 8))
+            menu = self.widgets.QApplication.activePopupWidget()
+            place = self.core.QRect(button.mapToGlobal(self.core.QPoint()), button.size())
+            with self.subTest(top=top):
+                self.assertFalse(menu.geometry().intersects(place))
+            menu.close()
+
+    def test_a_menus_own_button_only_closes_it(self):
+        tool = self.open("ramp")
+        for on, over in ((tool.material, True), (tool.count, False)):
+            tool.material.click()
+            menu = self.widgets.QApplication.activePopupWidget()
+            at = menu.mapFromGlobal(on.mapToGlobal(on.rect().center()))
+            self.mouse(menu, "MouseButtonPress", (at.x(), at.y()))
+            with self.subTest(on=on.label):
+                self.assertFalse(menu.isVisible())
+                self.assertEqual(menu.testAttribute(self.Qt.WidgetAttribute.WA_NoMouseReplay), over)
+
     def test_a_message_is_in_sight_in_a_low_docker(self):
         self.open("ramp")
         self.docker.resize(300, 300)
