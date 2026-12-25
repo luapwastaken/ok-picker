@@ -457,11 +457,17 @@ class PickerWindows(
 
     private fun dropFocus() {
         if (panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0) return
-        web.evaluateJavascript("document.activeElement && document.activeElement.blur()", null)
+        leaveField()
         setFocusable(false)
     }
 
+    private fun leaveField() = web.evaluateJavascript("document.activeElement && document.activeElement.blur()", null)
+
     fun setFocusable(on: Boolean) {
+        if (on && panel.visibility != View.VISIBLE) {
+            leaveField() // tapped just before the panel went: it would come back with the keyboard, and take CSP's keys
+            return
+        }
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         if ((panelLp.flags and f == 0) == on) return
         panelLp.flags = if (on) panelLp.flags and f.inv() else panelLp.flags or f
