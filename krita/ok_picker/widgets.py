@@ -8,6 +8,7 @@ from .jsnum import js_str
 from .qt import (
     QBrush,
     QColor,
+    QComboBox,
     QConicalGradient,
     QEvent,
     QFontMetrics,
@@ -676,6 +677,13 @@ class NumField(TypeField):
             e.accept()
         else:
             e.ignore()
+
+
+class MenuBox(OwnKeys, QComboBox):
+    """A box that opens a list. The wheel passes over it: the docker scrolls, and a choice on the way must not change."""
+
+    def wheelEvent(self, e):
+        e.ignore()
 
 
 class Reflow(QWidget):

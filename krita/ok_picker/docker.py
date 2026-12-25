@@ -12,7 +12,6 @@ from .qt import (
     QApplication,
     QButtonGroup,
     QColor,
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QIcon,
@@ -30,7 +29,7 @@ from .qt import (
 from .session import MODELS, PLANE_IDS, STYLES, Session
 from .sheet import PartsSheet
 from .tools import Tools
-from .widgets import ColourField, NumField, Reflow, Surface, Swatch, SwatchRow, TrackBar, WheelSurface
+from .widgets import ColourField, MenuBox, NumField, Reflow, Surface, Swatch, SwatchRow, TrackBar, WheelSurface
 
 NO_DOCUMENT = "Open a document to pick colours."
 TOO_OLD = "Needs Krita 5.3.3 or later"
@@ -173,7 +172,7 @@ class Docker(DockWidget):
         row = QHBoxLayout()
         row.setSpacing(4)
         self.model_label = QLabel("Model")
-        self.model_box = QComboBox()
+        self.model_box = MenuBox()
         for mid, label in MODELS:
             self.model_box.addItem(label, mid)
         self.model_box.setToolTip("The colour model of the area and its numbers")

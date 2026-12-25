@@ -132,7 +132,7 @@ class Hand(unittest.TestCase):
         mix, light = self.open("mix"), self.open("light")
         fields = (d.num_fields[0], d.value_field, light.findChildren(type(d.value_field))[0])
         sliders = light.findChildren(self.widgets.QSlider)[:1]
-        for widget in (d.area, d.wheel, d.bar, mix.bar, *fields, *sliders):
+        for widget in (d.area, d.wheel, d.bar, mix.bar, d.model_box, *fields, *sliders):
             with self.subTest(widget=type(widget).__name__):
                 self.assertTrue(self.keeps(widget, "Key_Up") or widget is mix.bar)
                 self.assertTrue(self.keeps(widget, "Key_Left"))
@@ -229,6 +229,22 @@ class Hand(unittest.TestCase):
 
     def again(self):
         self.docker.canvasChanged(self.docker.canvas())
+
+    def test_the_wheel_passes_over_the_model(self):
+        box = self.docker.model_box
+        before = box.currentIndex()
+        turn = self.gui.QWheelEvent(
+            self.core.QPointF(5, 5),
+            self.core.QPointF(5, 5),
+            self.core.QPoint(),
+            self.core.QPoint(0, -120),
+            self.Qt.MouseButton.NoButton,
+            self.Qt.KeyboardModifier.NoModifier,
+            self.Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        self.widgets.QApplication.sendEvent(box, turn)
+        self.assertEqual(box.currentIndex(), before)
 
     def test_the_arrows_on_the_mix_bar_show_in_recent(self):
         mix = self.open("mix")
