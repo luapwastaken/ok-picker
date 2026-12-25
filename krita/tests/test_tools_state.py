@@ -126,20 +126,21 @@ class StateTests(unittest.TestCase):
         r = s.ramp_at(RED)
         s.add_row(toolstate.ramp_row(r, "Coat"))
         s.add_row(toolstate.ramp_row({**r, "base": BLUE}, "Hat"))
-        s.set("vary", locked=[s.palette["rows"][0]["id"]])
-        bases = [b for _, b in s.bases(r)]
-        cells = finish(toolstate.vary_steps(bases, s.like(r), s.vary))
+        s.set("vary", **{"from": "palette"}, locked=[s.palette["rows"][0]["id"]])
+        found, like = s.varied(RED)
+        bases = [b for _, b in found]
+        cells = finish(toolstate.vary_steps(bases, like, s.vary))
         self.assertEqual(len(cells), 6)
         for cell, ramps in cells:
             self.assertEqual((cell.bases[0], len(ramps)), (bases[0], 2))
-        made = toolstate.palette_of("V", cells[1][0], s.like(r), bases)
+        made = toolstate.palette_of("V", cells[1][0], like, bases)
         self.assertEqual([hex_of(x["ramp"]["base"]) for x in made["rows"]], [hex_of(b.base) for b in cells[1][0].bases])
         self.assertEqual(made["rows"][0]["name"], "Coat")
-        s.set("vary", path=[2, 1])
-        near = finish(toolstate.vary_steps(bases, s.like(r), s.vary))
+        s.set("vary", path=[2, 1], root=toolstate.root_of(bases))
+        near = finish(toolstate.vary_steps(bases, like, s.vary))
         self.assertGreater(len(near), 1)
         s.set("vary", mode="light", path=[])
-        self.assertEqual(len(finish(toolstate.vary_steps(bases, s.like(r), s.vary))), 6)
+        self.assertEqual(len(finish(toolstate.vary_steps(bases, like, s.vary))), 6)
 
     def test_flats(self):
         s = ToolState()

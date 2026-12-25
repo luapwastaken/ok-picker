@@ -43,6 +43,10 @@ const clickAt = async (page, selector) => {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await wait(200);
 };
+const middleOfCard = (card) => `.cell:nth-child(${card}) .strip i:nth-child(3)`;
+const coloursOfCard = (page, card) =>
+  Promise.all([1, 2, 3, 4, 5].map((step) => background(page, `.cell:nth-child(${card}) .strip i:nth-child(${step})`)));
+const furthest = (one, other) => Math.max(...one.map((part, i) => Math.abs(part - other[i])));
 const menuRows = (page) => page.$$eval('.pmenu [role^=menuitem]', (rows) => rows.map((row) => row.textContent.trim()));
 
 /** a double click on a tab is one press, and does not press what has come under the pointer by then */
@@ -134,6 +138,45 @@ const checks = {
       assert.equal(await page.$eval('.cell:nth-child(4)', (card) => card.getAttribute('aria-checked')), 'true');
       assert.equal(await cards(), before, `${mode}: the cards stay`);
     }
+  },
+
+  async 'Vary starts from the current colour, whatever it is'() {
+    const page = await panel({ width: 260, height: 1050 });
+    await press(page, 'Vary');
+    for (const [name, colour] of Object.entries({ ORANGE, BLUE, GREY: [128, 128, 128], BLACK: [0, 0, 0] })) {
+      await reported(page, colour);
+      const cards = await Promise.all([1, 2, 3, 4, 5, 6].map((card) => coloursOfCard(page, card)));
+      assert.ok(
+        cards[0].some((step) => furthest(step, colour) <= 1),
+        `${name}: not in the first card, ${cards[0].join(' ')}`,
+      );
+      assert.equal(await page.$eval('.cell small', (caption) => caption.textContent), 'Yours');
+      for (const [i, one] of cards.entries())
+        for (const other of cards.slice(i + 1))
+          assert.ok(
+            one.some((step, k) => furthest(step, other[k]) > 8),
+            `${name}: two cards alike, ${one.join(' ')} and ${other.join(' ')}`,
+          );
+    }
+  },
+
+  async 'Vary: a new colour starts again after More like this, also with a palette saved from it'() {
+    const page = await panel({ width: 260, height: 1050 });
+    await press(page, 'Vary');
+    await reported(page, BLUE);
+    await clickAt(page, '.cell:nth-child(3)');
+    await press(page, 'More like this');
+    await press(page, 'Save as palette');
+    await reported(page, ORANGE);
+    await filledWith(page, middleOfCard(1), ORANGE, 'the first card');
+    assert.equal(await page.$eval('.cell small', (caption) => caption.textContent), 'Yours');
+    await clickAt(page, '[aria-label="Vary what"] [role=radio]:nth-child(2)');
+    assert.notDeepEqual(await background(page, middleOfCard(1)), ORANGE, 'the palette, when asked for');
+    assert.equal(await page.$eval('.cell small', (caption) => caption.textContent), 'Yours');
+    await clickAt(page, middleOfCard(2));
+    const picked = (await sent(page)).at(-1).split(',').map(Number);
+    await clickAt(page, '[aria-label="Vary what"] [role=radio]:nth-child(1)');
+    await filledWith(page, middleOfCard(1), picked, "the colour picked from the palette's card");
   },
 
   async 'Mix: the left end follows the colour until it is set, and offers the recent ones'() {

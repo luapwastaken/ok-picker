@@ -35,7 +35,7 @@ Eight tabs under the picker. Each can also be pinned open, or switched off.
 | **Layers** | A palette set up as flats with light and shadow layers: the colour, mode and opacity of each, shown on a small still life. |
 | **Palette** | Ramps and colours kept by name. Opens palette files and images, pastes lists. *Suggest* finds more colours that fit. |
 | **Check** | A palette in greyscale and as the colour-blind see it, with the colours that turn alike and a fix for them. For print, the current colour's approximate CMYK and nearest Riso ink. |
-| **Vary** | Variations of a palette, with ramps you can lock. |
+| **Vary** | Variations of your colour, or of a whole palette with ramps you can lock. |
 
 Palettes save as `.aco` (Clip Studio, Photoshop), `.ase`, `.kpl`, `.gpl`, `.swatches` (Procreate) and `.hex`.
 

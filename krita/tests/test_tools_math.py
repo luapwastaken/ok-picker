@@ -215,7 +215,15 @@ class Maths(Same):
                 yield seed, shape(variations.relatives(colours[p], c["depth"], seed + 1)), c["nearColours"]
                 yield seed, shape(variations.relatives(lights[q], c["depth"], seed + 1)), c["nearLights"]
 
+        def from_yours():
+            for c in T["yours"]:
+                bases = [variations.Base(n, tup(o), m, locked) for n, o, m, locked in c["bases"]]
+                cells = variations.yours(bases, tuple(map(tup, c["light"])), c["seed"])
+                yield c["bases"], shape(cells), c["cells"]
+                yield c["bases"], shape(variations.variations_of(cells[-1], 2, c["seed"] + 1)), c["closer"]
+
         self.every(cases())
+        self.every(from_yours())
         self.every((o, variations.ramp_alternatives({"base": tup(o)}), want) for o, want in T["alternatives"])
 
     def test_checks(self):

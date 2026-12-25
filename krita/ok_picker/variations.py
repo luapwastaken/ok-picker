@@ -293,6 +293,48 @@ def relatives(cell, depth, seed, count=COUNT):
     return out
 
 
+# ── what somebody has, and five variations of it (the panel's src/model/yours.ts makes the same) ──────
+
+YOURS = "Yours"
+_CANDIDATES = 12
+_GREY = 0.03  # below this chroma a colour is a grey: turning its hue changes nothing anyone could see
+_TINT = 0.05  # a grey varies as itself with a tint: this much chroma, in each of these hues, off black and white
+_TINT_HUES = (0, 60, 120, 180, 240, 300)
+
+
+def _tinted(b, hue):
+    return b if b.locked else b._replace(base=hold_value(clamp(value_of(b.base), 0.05, 0.95), _TINT, hue))
+
+
+def _apart(one, other):
+    return sum(delta_e(a.base, b.base) for a, b in zip(one.bases, other.bases))
+
+
+def variations_of(cell, depth, seed):
+    """The cell, then the five of its relatives that differ most from it and from each other; `depth` narrows them."""
+    free = [b for b in cell.bases if not b.locked]
+    if not free:
+        return [cell]
+    parents = [cell]
+    if all(b.base[1] < _GREY for b in free):
+        parents = [cell._replace(bases=[_tinted(b, hue) for b in cell.bases]) for hue in _TINT_HUES]
+    count = _CANDIDATES // len(parents) + 1
+    left = [c for i, parent in enumerate(parents) for c in relatives(parent, depth, seed + i, count)[1:]]
+    nearest = [_apart(cell, c) for c in left]
+    cells = [cell]
+    while left and len(cells) < COUNT:
+        i = nearest.index(max(nearest))
+        chosen = left.pop(i)
+        nearest.pop(i)
+        cells.append(chosen)
+        nearest = [min(gap, _apart(chosen, c)) for gap, c in zip(nearest, left)]
+    return cells
+
+
+def yours(bases, light, seed):
+    return variations_of(Cell("set", YOURS, bases, light), 1, seed)
+
+
 def ramp_alternatives(ramp, seed=1, count=8):
     """About eight other bases for a ramp at the same value, in order round the wheel from its own hue."""
     rnd = random(seed * 17 + 5)

@@ -68,6 +68,12 @@ def colour_in_sight(hand):
 def vary_paints(hand):
     """A press on a colour of a card paints with it and chooses the card; the cards stay as they are."""
     ask, d = hand.on_gui, live.D
+    show_tool(hand, "vary")
+    for colour in (BLUE, GREEN):
+        ask(lambda colour=colour: put_colour(colour))
+        settle(hand)
+        first = ask(lambda: [hex_of(c) for c in d.tools.made["vary"].cells[0][1][0]])
+        check("Vary starts from the current colour", ask(live.S.hex).lower() in first, (ask(live.S.hex), first))
     for mode in ("colours", "light"):
         ask(lambda mode=mode: d.tools.state.set("vary", mode=mode, path=[]))
         show_tool(hand, "vary")

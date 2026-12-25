@@ -132,7 +132,7 @@ def _clean_palettes(s):
 
 def _clean_anchors(s):
     out = {}
-    for row in ("ramp", "harmony", "tints", "mix"):
+    for row in ("ramp", "harmony", "tints", "mix", "vary"):
         h = s.get(row)
         ok = isinstance(h, list) and len(h) == 2 and colour(h[0]) and isinstance(h[1], str)
         out[row] = (colour(h[0]), h[1]) if ok else None
@@ -225,9 +225,11 @@ _PARTS = {
     },
     "palettes": _clean_palettes,
     "vary": lambda s: {
+        "from": _one_of(s.get("from"), ("current", "palette"), "current"),
         "mode": _one_of(s.get("mode"), ("colours", "light"), "colours"),
         "seed": int(number(s.get("seed"), 0, 2**31, 240817)),
-        "path": _path(s.get("path")),
+        "path": _path(s.get("path")),  # More like this: the card picked at each step
+        "root": s.get("root") if isinstance(s.get("root"), str) else "",  # the bases the first cards were made from
         "on": _strings(s.get("on"), {k.id for k in variations.KINDS}),
         "tones": _tones(s.get("tones")),
         "locked": _strings(s.get("locked")),
@@ -521,16 +523,21 @@ class ToolState:
         now = flat("ramp", "Ramp", r)
         return kept if any(f.hex == now.hex for f in kept) else [now, *kept]
 
-    def bases(self, r):
-        """What Vary varies: (id, base) for the palette's ramps, or the ramp being worked on."""
-        locked = self.vary["locked"]
-        rows = [(x["id"], x["name"], x["ramp"]) for x in self.ramps()] or [("ramp", "Ramp", r)]
-        return [(i, variations.Base(name, x["base"], x["material"], i in locked)) for i, name, x in rows]
+    def varies_palette(self):
+        return self.vary["from"] == "palette" and bool(self.ramps())
 
-    def like(self, r):
-        """The ramp whose light, steps and push Vary's cells take."""
-        rows = self.ramps()
-        return rows[-1]["ramp"] if rows else r
+    def varied(self, value):
+        """What Vary varies, the current colour or the palette's ramps, as [(id, base)]; and the ramp whose light, steps and
+        push the cells take."""
+        if not self.varies_palette():
+            base, r = self.base_for("vary", value), self.ramp_at(value)
+            return [("current", variations.Base(auto_name(base), base, r["material"]))], r
+        rows, locked = self.ramps(), self.vary["locked"]
+        found = [
+            (x["id"], variations.Base(x["name"], x["ramp"]["base"], x["ramp"]["material"], x["id"] in locked))
+            for x in rows
+        ]
+        return found, rows[-1]["ramp"]
 
     def checked(self, r):
         """What Check looks at: (title, swatches)."""
@@ -576,17 +583,30 @@ def swatches_of(p):
     return out
 
 
+def root_of(bases):
+    return " ".join(hex_of(tuple(b.base)) for b in bases)
+
+
+def path_of(s, bases):
+    """Another colour, or a palette changed since, starts again at the first cards."""
+    return s["path"] if s["root"] == root_of(bases) else []
+
+
 def vary_steps(bases, like, s):
     """The six cells for Vary's settings, each with its ramps: [(cell, [colours])]. Yields while it works."""
     light = (like["light"], like["shadow"])
+    subjects = variations.picked_ids(s["on"], s["tones"])
+    closer, start = variations.variations_of, 1
     if s["mode"] == "light":
-        cells = variations.light_cells(s["seed"], bases)
+        cells, closer = variations.light_cells(s["seed"], bases), variations.relatives
+    elif subjects:
+        cells = variations.colour_cells(s["seed"], bases, light, subjects)
     else:
-        cells = variations.colour_cells(s["seed"], bases, light, variations.picked_ids(s["on"], s["tones"]))
+        cells, start = variations.yours(bases, light, s["seed"]), 2  # variations of yours are one step in already
     yield
-    for depth, pick in enumerate(s["path"], 1):
+    for i, pick in enumerate(path_of(s, bases)):
         if pick <= len(cells):
-            cells = variations.relatives(cells[pick - 1], depth, s["seed"] + depth)
+            cells = closer(cells[pick - 1], start + i, s["seed"] + i + 1)
         yield
     out = []
     for c in cells:

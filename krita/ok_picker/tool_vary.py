@@ -1,4 +1,4 @@
-"""Vary: other colour schemes, or other lights, for what there is."""
+"""Vary: the current colour or the open palette, and five variations of it."""
 
 from . import toolstate, variations
 from .qt import Qt, QVBoxLayout, QWidget
@@ -14,10 +14,14 @@ class VaryTool(Tool):
         self.at, self.cells, self.lock_buttons = 0, [], []
         self.mode = Switch([("colours", "Colours"), ("light", "Light")], lambda m: self._again(mode=m))
         add(self.mode)
-        self.cell_buttons = [BandButton(self._choose, True, band=10) for _ in range(variations.COUNT)]
+        self.source = Switch(
+            [("current", "Current colour"), ("palette", "Palette")], lambda v: self._again(**{"from": v})
+        )
+        add(self.source)
+        self.cell_buttons = [BandButton(self._choose, True, band=16) for _ in range(variations.COUNT)]
         add(flow(self.cell_buttons, cell=80))
-        self.back = button("Back", lambda: self._go(path=state.vary["path"][:-1]))
-        self.more = button("More like this", lambda: self._go(path=[*state.vary["path"], self.at + 1]))
+        self.back = button("Back", lambda: self._go(path=self._path()[:-1]))
+        self.more = button("More like this", self._closer)
         self.use = button("Save as palette", self._use)
         add(
             flow(
@@ -60,11 +64,22 @@ class VaryTool(Tool):
     def _again(self, **patch):
         self._go(path=[], **patch)
 
+    def _bases(self):
+        return [b for _, b in self.state.varied(self.host.value())[0]]
+
+    def _path(self):
+        return toolstate.path_of(self.state.vary, self._bases())
+
+    def _closer(self):
+        self._go(path=[*self._path(), self.at + 1], root=toolstate.root_of(self._bases()))
+
     def _choose(self, b):
-        """A press on one of the card's colours paints with it, too; the ramp the cards are made from stays."""
+        """A press on one of the card's colours paints with it, too; the colour the cards are made from stays."""
         self.at = self.cell_buttons.index(b)
-        if b.pressed_colour:
-            self.host.take("ramp", self.host.ramp()["base"], b.pressed_colour)
+        if b.pressed_colour and self.state.varies_palette():
+            self.host.pick(b.pressed_colour)
+        elif b.pressed_colour:
+            self.host.take("vary", self._bases()[0].base, b.pressed_colour)
         self.refresh()
 
     def _add(self, p):
@@ -73,15 +88,12 @@ class VaryTool(Tool):
 
     def _use(self):
         cell = self.cells[self.at][0]
-        r = self.host.ramp()
-        self._add(
-            toolstate.palette_of(
-                self.state.free_name(cell.label), cell, self.state.like(r), [b for _, b in self.state.bases(r)]
-            )
-        )
+        found, like = self.state.varied(self.host.value())
+        name = self.state.free_name(cell.label if cell.kind == "light" else "Variation")
+        self._add(toolstate.palette_of(name, cell, like, [b for _, b in found]))
 
     def _make(self):
-        s, like = self.state.vary, self.state.like(self.host.ramp())
+        s, (_, like) = self.state.vary, self.state.varied(self.host.value())
         bases = variations.subject_bases(variations.picked_ids(s["on"], s["tones"]))
         self._add(
             toolstate.new_palette(
@@ -94,22 +106,25 @@ class VaryTool(Tool):
         )
 
     def refresh(self):
-        s, r = self.state.vary, self.host.ramp()
-        found = self.state.bases(r)
-        bases, like = [b for _, b in found], self.state.like(r)
+        s, (found, like) = self.state.vary, self.state.varied(self.host.value())
+        bases, whole = [b for _, b in found], self.state.varies_palette()
         self.host.jobs.run("vary", repr((bases, like, s)), lambda: toolstate.vary_steps(bases, like, s), self._show, 60)
         self.mode.show_value(s["mode"])
+        self.source.setVisible(bool(self.state.ramps()))
+        self.source.show_value(s["from"])
         for i, b in enumerate(self.cell_buttons):
             b.setVisible(i < len(self.cells))
             b.setChecked(i == self.at)
             if i < len(self.cells):
-                b.show_rows(self.cells[i][1], self.cells[i][0].label)
-        has = self.at < len(self.cells)
+                cell, rows = self.cells[i]
+                b.show_rows(rows, cell.label if cell.kind == "light" or cell.label == variations.YOURS else "")
+        has, path = self.at < len(self.cells), toolstate.path_of(s, bases)
         self.use.setEnabled(has)
-        self.more.setEnabled(has and len(s["path"]) < variations.MAX_DEPTH)
-        self.back.setVisible(bool(s["path"]))
+        self.more.setEnabled(has and len(path) < variations.MAX_DEPTH)
+        self.back.setVisible(bool(path))
         colours = s["mode"] == "colours"
         self.section_box.setVisible(colours)
+        self.sections[1].setVisible(whole)
         locked = sum(b.locked for b in bases)
         for b, words in zip(
             self.sections,
@@ -118,7 +133,7 @@ class VaryTool(Tool):
             b.setText(words)
             b.setChecked(b.key == self.opened)
         self.subjects.setVisible(colours and self.opened == "subjects")
-        self.locks.setVisible(colours and self.opened == "locks")
+        self.locks.setVisible(colours and whole and self.opened == "locks")
         for i, b in self.kinds.items():
             b.setChecked(i in s["on"])
         for k in variations.KINDS:

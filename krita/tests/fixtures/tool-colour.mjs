@@ -20,6 +20,23 @@ const C = await load('src/shared/color/index.ts');
 const SPACE = await load('src/shared/palette/space.ts');
 const { random } = await load('src/shared/palette/random.ts');
 const MIX = await loadPanel('src/model/screen-mix.ts');
+const YOURS = await loadPanel('src/model/yours.ts');
+
+/** what Vary starts from: colours, greys and both ends of the scale; palettes with greys and with locked ramps */
+const ORANGE = [0.59, 0.14, 40];
+const BLUE = [0.5, 0.17, 262];
+const GREY = [0.6, 0, 0];
+const STARTS = [
+  ...[ORANGE, BLUE, GREY, [0, 0, 0], [1, 0, 0], [0.4, 0.028, 200], [0.4, 0.032, 200], [0.7, 0.3, 140]].map((base) => [
+    [base],
+  ]),
+  [[ORANGE], [BLUE]],
+  [[ORANGE], [GREY]],
+  [[GREY], [[0.2, 0.01, 90]]],
+  [[ORANGE, true], [BLUE]],
+  [[ORANGE, true], [GREY]],
+  [[ORANGE, true]],
+];
 
 export function colourTools() {
   t.random = [0, 1, 7, 240817, 4294967295, 4294967296 + 5, 2 ** 31 - 1].map((seed) => {
@@ -216,6 +233,19 @@ export function colourTools() {
       lights: lights.map(cell),
       nearColours: VARY.relatives(colours[p], depth, seed + 1).map(cell),
       nearLights: VARY.relatives(lights[q], depth, seed + 1).map(cell),
+    };
+  });
+  t.yours = STARTS.map((start, i) => {
+    const bases = start.map(([base, locked = false], k) => ({ name: `Base ${k}`, base, material: 'cloth', locked }));
+    const light = { light: SCENE.LIGHTS[0].light, shadow: SCENE.LIGHTS[0].shadow };
+    const seed = 240817 + i;
+    const cells = YOURS.yours(bases, light, seed);
+    return {
+      seed,
+      bases: bases.map((b) => [b.name, b.base, b.material, b.locked]),
+      light: [light.light, light.shadow],
+      cells: cells.map(cell),
+      closer: YOURS.variationsOf(cells.at(-1), 2, seed + 1).map(cell),
     };
   });
   t.alternatives = times(20, () => {

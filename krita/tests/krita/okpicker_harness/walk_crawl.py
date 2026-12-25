@@ -75,6 +75,8 @@ def picker_view(style, model, colour=COLOUR):
 
 
 def views():
+    from ok_picker.space import hex_of
+
     edits = {"follow": False, "base": (0.55, 0.12, 40.0), "edits": {"1": (0.4, 0.12, 20.0), "-1": (0.8, 0.1, 50.0)}}
     ends = {"end_a": (0.55, 0.12, 40.0), "end_b": (0.8, 0.1, 200.0), "mid": 0.3}
     lamps = {"strengths": (0.5, 0.5, 0.5, 0.5), "rim": (0.9, 0.1, 100.0), "ground": (0.5, 0.05, 200.0)}
@@ -99,9 +101,9 @@ def views():
         "check": tool_view("check"),
         "check ignored": tool_view("check", check={"ignored": ["x", "y"], "flagE": 30, "flagV": 15}),
         "check print": tool_view("check", check={"view": "print"}),
-        "vary": tool_view("vary", vary={"path": [1]}),
+        "vary": tool_view("vary", vary={"path": [1], "root": hex_of(COLOUR)}),
         "vary subjects": tool_view("vary", "subjects", vary={"on": ["skin", "hair"]}),
-        "vary locks": tool_view("vary", "locks"),
+        "vary locks": tool_view("vary", "locks", vary={"from": "palette"}),
         "vary light": tool_view("vary", vary={"mode": "light"}),
         "parts": ((lambda: live.D.show_sheet()), lambda: live.D.sheet),
     }

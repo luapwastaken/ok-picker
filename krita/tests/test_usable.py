@@ -54,6 +54,42 @@ class Usable(unittest.TestCase):
             code = self.docker.colour_edit.mapTo(self.docker, self.core.QPoint(0, 0)).y()
             self.assertLess(between - code, 2 * self.docker.colour_edit.height())
 
+    def cards(self):
+        return [rows for _cell, rows in self.docker.tools.made["vary"].cells]
+
+    def test_vary_starts_from_the_current_colour(self):
+        self.open("vary")
+        for colour in (BLUE, GREEN, (0.6, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 0.0, 0.0)):
+            self.set_colour(colour)
+            cards = [tuple(map(self.hex, rows[0])) for rows in self.cards()]
+            self.assertIn(self.hex(colour), cards[0])
+            self.assertEqual(len(set(cards)), 6, "six that differ")
+            self.assertEqual([b.caption for b in self.docker.tools.made["vary"].cell_buttons], ["Yours"] + [""] * 5)
+
+    def test_a_new_colour_starts_vary_again(self):
+        """After More like this, and with a palette open that was saved from a card."""
+        vary = self.open("vary")
+        self.set_colour(BLUE)
+        self.click(vary.cell_buttons[2], 2, 8)
+        vary.more.click()
+        settle(self.docker)
+        self.assertTrue(vary.back.isVisible())
+        vary.use.click()
+        self.set_colour(GREEN)
+        self.assertIn(self.hex(GREEN), map(self.hex, self.cards()[0][0]))
+        self.assertFalse(vary.back.isVisible())
+        self.assertFalse(vary.sections[1].isVisible(), "a colour has nothing to lock")
+        vary.source.buttons["palette"].click()
+        settle(self.docker)
+        self.assertNotIn(self.hex(GREEN), map(self.hex, self.cards()[0][0]))
+        self.assertTrue(vary.sections[1].isVisible())
+        self.click(vary.cell_buttons[1], 9, 8)
+        picked = self.hex(self.session.value)
+        self.assertNotEqual(picked, self.hex(GREEN))
+        vary.source.buttons["current"].click()
+        settle(self.docker)
+        self.assertIn(picked, map(self.hex, self.cards()[0][0]), "the colour picked from the palette's card")
+
     def test_a_press_on_a_colour_in_vary_paints_with_it(self):
         vary = self.open("vary")
         for mode in ("colours", "light"):
@@ -66,8 +102,8 @@ class Usable(unittest.TestCase):
             self.assertEqual(self.hex(self.session.value), self.hex(wanted), mode)
             self.assertTrue(card.isChecked())
             self.assertEqual([rows for _cell, rows in vary.cells], cards)
-            self.click(vary.cell_buttons[4], 20, vary.cell_buttons[4].height() - 6)
-            self.assertEqual(self.hex(self.session.value), self.hex(wanted), "its name only chooses the card")
+            self.click(vary.cell_buttons[4], 2, 8)
+            self.assertEqual(self.hex(self.session.value), self.hex(wanted), "its edge only chooses the card")
             self.assertTrue(vary.cell_buttons[4].isChecked())
 
     def test_the_ends_of_mix_follow_until_they_are_set(self):
