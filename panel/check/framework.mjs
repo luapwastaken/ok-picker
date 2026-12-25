@@ -139,7 +139,15 @@ await clear();
 await page.click('.prev');
 await settle();
 assert.deepEqual((await calls('setColor')).pop(), [217, 100, 74]);
-ok('Previous: shows the colour before, a tap sends it');
+await settle(900);
+await page.evaluate(() => window.cspPicker.onCspColor({ r: 20, g: 140, b: 90, index: 0, canSet: true }));
+await settle(100); // pressed before the new colour has settled
+await page.click('.prev');
+await settle(100);
+await page.click('.prev');
+await settle(100);
+assert.deepEqual((await calls('setColor')).pop(), [20, 140, 90], 'the second tap brings back the colour left just now');
+ok('Previous: shows the colour before, a tap sends it, a second one swaps, however soon');
 
 // 8. Compact: the sheet makes the window taller while it is open
 await open('compact=1');
