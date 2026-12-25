@@ -33,6 +33,7 @@ internal fun panelWeb(context: Context, bridge: PanelBridge, onTouch: (MotionEve
         settings.textZoom = 100
         settings.setSupportZoom(false)
         overScrollMode = View.OVER_SCROLL_NEVER
+        defaultFocusHighlightEnabled = false // a pale veil over every colour while a field is typed in
         isLongClickable = false
         isHapticFeedbackEnabled = false
         setOnLongClickListener { true }
