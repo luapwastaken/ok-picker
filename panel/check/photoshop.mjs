@@ -282,6 +282,15 @@ assert.deepEqual(saved.types, ['aco']);
 assert.deepEqual(saved.bytes.slice(0, 4), [0, 1, 0, 2], 'an .aco of two colours');
 console.log('ok   paste and save');
 
+const refused = await panel.evaluate(() =>
+  ['dragover', 'drop'].map((type) => {
+    const drag = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });
+    return !document.querySelector('.body').dispatchEvent(drag);
+  }),
+);
+assert.deepEqual(refused, [true, true], 'the web view would open a file dropped on it, in place of the panel');
+console.log('ok   a file dropped on the panel does nothing');
+
 const theme = async (t) => {
   await page.evaluate((x) => {
     window.ps.theme = x;
