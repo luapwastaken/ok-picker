@@ -417,7 +417,7 @@ class Docker(DockWidget):
             sheet.deleteLater()
             self.controls.show()
 
-        self.sheet = PartsSheet(self.tools.state, done)
+        self.sheet = PartsSheet(self.tools.state, self.tools.use_preset, done)
         self.sheet.setStyleSheet(CHECKED)
         self._outer.insertWidget(1, self.sheet)
         self.controls.hide()

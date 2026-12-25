@@ -73,7 +73,7 @@ class Tools(QWidget):
         row.addWidget(self.notice_words, 1)
         row.addWidget(self.undo)
         self.notice.hide()
-        self._back = self._offered = None
+        self._back, self._made = None, {}  # what Undo puts back, and what it takes back: parts of the state by name
         self._notice_timer = QTimer(self)
         self._notice_timer.setSingleShot(True)
         self._notice_timer.timeout.connect(self._notice_over)
@@ -109,9 +109,9 @@ class Tools(QWidget):
         return out + ([Item("Background colour", lambda: fn(bg), colours=[bg])] if bg else [])
 
     def say(self, text, back=None):
-        """A line for a few seconds; with Undo where `back` has the palettes as they were before the last change."""
+        """A line for a few seconds; with Undo where `back` has parts of the state as they were before the last change."""
         self._back = back
-        self._offered = self.state.palettes if back else None
+        self._made = {part: getattr(self.state, part) for part in back or ()}
         self.notice_words.setText(text)
         self.undo.setVisible(back is not None)
         self.notice.show()
@@ -126,8 +126,23 @@ class Tools(QWidget):
 
     def _undo(self):
         self.notice.hide()
-        if self.state.palettes is self._offered:
-            self.state.set("palettes", **self._back)
+        if self._back and self._unchanged():
+            for part, was in self._back.items():
+                self.state.set(part, **was)
+
+    def _unchanged(self):
+        """Whether what Undo would take back is still the last change: a newer one would go with it."""
+        return all(getattr(self.state, part) is made for part, made in self._made.items())
+
+    def use_preset(self, name):
+        """The parts a preset replaces can be put back, also after a second preset."""
+        state = self.state
+        if name == state.preset():
+            return
+        again = "parts" in self._made and self._unchanged()
+        was = self._back if again else {"parts": state.parts, "tabs": state.tabs}
+        state.use_preset(name)
+        self.say(f"{name.capitalize()} parts", was)
 
     def keep(self, row, what):
         self.state.add_row(row)
@@ -152,8 +167,9 @@ class Tools(QWidget):
         return self.made[tid]
 
     def refresh(self):
-        if self._offered and self.state.palettes is not self._offered:
-            self.notice.hide()  # Undo would take the newer change back, too
+        if not self._unchanged():
+            self._back, self._made = None, {}
+            self.notice.hide()
         parts, tid = self.state.parts, self.state.tabs["open"]
         tid = tid if tid in parts["tabs"] else None
         live = [i for i in parts["order"] if i in _TOOLS and (i in parts["on"] or i == tid)]

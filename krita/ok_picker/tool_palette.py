@@ -262,7 +262,7 @@ class PaletteTool(Tool):
     def _removing(self, what, fn):
         was = self.state.palettes
         fn()
-        self.host.say(f"{what} removed", was)
+        self.host.say(f"{what} removed", {"palettes": was})
 
     def _rename(self, title, now, fn):
         name, ok = QInputDialog.getText(self, title, title, QLineEdit.EchoMode.Normal, now)

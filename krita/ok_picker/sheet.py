@@ -70,7 +70,7 @@ class Grip(Dragged):
 
 
 class PartsSheet(QWidget):
-    def __init__(self, state, done):
+    def __init__(self, state, use_preset, done):
         super().__init__()
         self.state = state
         col = QVBoxLayout(self)
@@ -84,9 +84,7 @@ class PartsSheet(QWidget):
         presets.setSpacing(2)
         self.presets = {}
         for name in PRESETS:
-            b = self.presets[name] = button(
-                name.capitalize(), lambda n=name: self._do(state.use_preset, n), True, wide=True
-            )
+            b = self.presets[name] = button(name.capitalize(), lambda n=name: self._do(use_preset, n), True, wide=True)
             presets.addWidget(b, 1)
         col.addLayout(presets)
         self.list = QVBoxLayout()

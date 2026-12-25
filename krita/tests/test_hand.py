@@ -119,7 +119,7 @@ class Hand(unittest.TestCase):
         before = tools.state.palettes
         tools.state.add_colour((0.6, 0.1, 30.0))
         after = tools.state.palettes
-        tools.say("Colour removed", before)
+        tools.say("Colour removed", {"palettes": before})
         self.mouse(tools.undo, "MouseButtonDblClick", (8, 8))
         self.release(tools.undo, (8, 8))
         self.assertIs(tools.state.palettes, after)

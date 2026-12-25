@@ -58,7 +58,8 @@ somewhere else. No tool touches the document.
 
 **⋯** after the tabs opens **Parts**: each part of the picker on or off, each tool **Off**, a **Tab** or **Pinned** (always
 open, among the picker's parts), and their order, dragged by the dots or moved with Up and Down. **Full**, **Compact** and
-**Minimal** are starting points. **Sliders** adds the model's sliders under the Square and the Wheel.
+**Minimal** are starting points; **Undo** gives back the parts you had. **Sliders** adds the model's sliders under the
+Square and the Wheel.
 
 - **Ramp:** light to shadow steps of the current colour for a material (**Cloth**, **Skin**, **Metal** and others) under
   a light, with the grey of each step under it. **Base** follows the current colour or is pinned to one. **Curves** drags
