@@ -416,20 +416,27 @@ class PickerWindows(
 
             MotionEvent.ACTION_MOVE -> follow(e)
 
+            // the finger that has hold of the panel is up, another one is still down: what that one does moves nothing
+            MotionEvent.ACTION_POINTER_UP -> if (e.actionIndex == 0) letGo(e)
+
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 touching = false
-                if (gesture != null) {
-                    if (e.actionMasked == MotionEvent.ACTION_UP) follow(e) // the lift can land past the last move
-                    val lifted = e.actionMasked == MotionEvent.ACTION_UP
-                    if (gesture == "move" && floating && overIcon && lifted) floating = false
-                    lightIcon(false)
-                    keepPlace()
-                    gesture = null
-                    placePanel()
-                }
+                letGo(e)
                 panel.postDelayed(::settle, CLICK_MS)
             }
         }
+    }
+
+    /** the end of a drag of the panel, if there is one */
+    private fun letGo(e: MotionEvent) {
+        if (gesture == null) return
+        val lifted = e.actionMasked != MotionEvent.ACTION_CANCEL
+        if (lifted) follow(e) // the lift can land past the last move
+        if (gesture == "move" && floating && overIcon && lifted) floating = false
+        lightIcon(false)
+        keepPlace()
+        gesture = null
+        placePanel()
     }
 
     /**

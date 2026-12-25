@@ -195,8 +195,32 @@ async function fingersOnDrags() {
   }
 }
 
+/** the host moves the window with the first finger: a second one on the title or an edge must not start that */
+async function secondFingerOnTheTitle() {
+  const page = await panel({ width: 260, height: 640 });
+  const session = await page.createCDPSession();
+  const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const drags = () => page.evaluate(() => window.__bridgeCalls.filter((call) => call.fn === 'drag').length);
+  const middle = async (selector, id) => {
+    const box = await (await page.$(selector)).boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, id };
+  };
+  const first = await middle('[data-plane]', 0);
+  for (const place of ['.title .tab', '.grip[data-edge="left"]']) {
+    await touch('touchStart', first);
+    await touch('touchStart', first, await middle(place, 1));
+    await touch('touchEnd', first);
+    await touch('touchEnd');
+    assert.equal(await drags(), 0, `a second finger on ${place} moves the window`);
+  }
+  await touch('touchStart', await middle('.title .tab', 0));
+  await touch('touchEnd');
+  assert.ok((await drags()) > 0, 'the first does');
+}
+
 const checks = {
   'a finger on what is dragged gets it': fingersOnDrags,
+  'a second finger on the title moves no window': secondFingerOnTheTitle,
   'a drag goes on when another window takes the mouse': dragWithTheMouseTaken,
   'no colour the oldest web view does not know': nothingTooNew,
   'a double tap with a finger on a tab is one press': twiceWithAFinger,

@@ -22,10 +22,11 @@ const TITLE_ICON = android ? 18 : 12;
 export function TitleBar({ win, grey }: { win: PanelWindow; grey: boolean }) {
   const { docked, compact, minimized } = win;
   const openMenu = usePanelMenu(win);
-  // drag the window by the title bar; the native side moves it
+  // drag the window by the title bar; the native side moves it, and measures with the first finger: a second one that
+  // touches the title while the first drags something else has no hold of the window
   const drag = useRef(false);
   const titleDown = (event: PointerEvent<HTMLElement>) => {
-    if ((event.target as HTMLElement).closest('button')) return;
+    if (!event.isPrimary || (event.target as HTMLElement).closest('button')) return;
     drag.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     bridge.drag('title', 'start', event);
@@ -103,6 +104,7 @@ export function Grip({ edge }: { edge: Edge }) {
   const on = useRef(false);
   const go = (phase: Phase) => (event: PointerEvent<HTMLElement>) => {
     if (phase === 'start') {
+      if (!event.isPrimary) return;
       on.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     } else if (!on.current) return;
