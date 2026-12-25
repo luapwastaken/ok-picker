@@ -1,11 +1,12 @@
-"""OK Picker in-Krita harness. Runs inside the real Krita 5.3.4 (Qt5, PyQt5) as an autostart plugin, drives the real
-docker through its widgets (synthetic Qt events sent straight to them, never OS input), and reads Krita's foreground colour
-back through an independent path (oracle.py).
+"""OK Picker in-Krita harness. Runs inside the real Krita 5.3.4 (Qt5, PyQt5) as an autostart plugin, works the real
+docker, and reads Krita's foreground colour back through an independent path (oracle.py).
 
-tests/krita/run.ps1 starts it in a sandbox, twice: phase 1 does everything and leaves settings behind; phase 2 is a
-restart (in Krita's light theme) that checks them and takes the light screenshots. Environment: OKH_OUT is the folder for
-results-N.json, harness-N.log and the screenshots; OKH_SAMPLES is an optional folder of .kpl palettes with a
-<name>-expected.json beside each; OKH_PHASE is 1 or 2 and OKH_THEME names the theme Krita was started in.
+tests/krita/run.ps1 starts it in a sandbox, once per phase: phase 1 sends Qt events straight to the docker's widgets and
+leaves settings behind; phase 2 is a restart (in Krita's light theme) that checks them and takes the light screenshots;
+phase 3 works the docker with a hand (hand.py, walks.py). None of them makes OS input. Environment: OKH_OUT is the folder
+for results-N.json, harness-N.log and the screenshots; OKH_SAMPLES is an optional folder of .kpl palettes with a
+<name>-expected.json beside each; OKH_PHASE is the phase and OKH_THEME names the theme Krita was started in; OKH_WALKS
+names the walks of phase 3, and OKH_PEN gives its hand a pen.
 Reports only: it never edits the plugin."""
 
 import os
@@ -29,7 +30,16 @@ from .check_colour import (
 )
 from .check_drags import run_matrix, run_write_counts
 from .check_look import ring_clearance, run_docked, run_layout, run_screenshots, shot
-from .check_rest import run_actions, run_copy_menu, run_settings_restored, run_settings_write, run_stress, run_timing
+from .check_rest import (
+    run_actions,
+    run_copy_menu,
+    run_settings_restored,
+    run_settings_write,
+    run_stress,
+    run_timing,
+    run_tool_settings_restored,
+    run_tool_settings_write,
+)
 from .check_start import enable_docker, sec_facts, sec_nodoc_initial, sec_palette, sec_plugin_manager
 from .check_tools import run_tools
 from .drive import (
@@ -257,6 +267,7 @@ def run_phase2():
     check("[phase 2] docker connects when the document opens", ok, "")
     live.S = live.D.session
     section("settings_restored")(run_settings_restored)()
+    section("tool_settings_restored")(run_tool_settings_restored)()
     section("actions_after_restart")(run_actions)()
     floating(340, 900)
     section("screenshots")(lambda: run_screenshots("phase 2"))()
@@ -275,7 +286,12 @@ def run_all():
         section("tools")(lambda: run_tools("phase 1"))()
         section("docked")(run_docked)()
         section("settings_written")(run_settings_write)()
+        section("tool_settings_written")(run_tool_settings_write)()
         close_doc(doc)
+    summarize()
+
+
+def summarize():
     check("no uncaught exception in any Qt slot or timer", not R["exceptions"], len(R["exceptions"]))
     passed = sum(1 for c in R["checks"] if c["ok"])
     R["summary"] = {
@@ -286,6 +302,35 @@ def run_all():
         "seconds": round(time.time() - T0, 1),
     }
     log("SUMMARY", R["summary"])
+
+
+def end():
+    """Results saved, documents closed, Krita asked to quit."""
+    save()
+    for doc in list(K.documents()):
+        close_doc(doc)
+    clean_quit()
+
+
+def start_walks():
+    """Phase 3: a document, the docker floating, and a hand in a thread of its own."""
+    from .hand import Hand, start as start_hand
+    from .pen import Pen
+    from .walks import run_walks
+
+    enable_docker()
+    new_doc("RGBA", "U8", SRGB, "hand")
+    live.S = live.D.session
+    floating(340, 900)
+    live.D.move(60, 60)
+    wait(200)
+
+    def script(h):
+        run_walks(h)
+        h.on_gui(lambda: (summarize(), finish()))
+
+    live.HAND = Pen() if os.environ.get("OKH_PEN") else Hand()
+    start_hand(live.HAND, script)
 
 
 def start():
@@ -299,11 +344,11 @@ def start():
         wait(500)
         live.WIN.qwindow().resize(1600, 1000)
         wait(300)
+        if PHASE == "3":
+            start_walks()
+            return
         run_all()
-        save()
-        for doc in list(K.documents()):
-            close_doc(doc)
-        clean_quit()
+        end()
         return  # back to Krita's own event loop: it quits (or the 20 s fallback forces it)
     except Exception:
         R["fatal"] = traceback.format_exc()

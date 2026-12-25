@@ -1,11 +1,16 @@
 """The two actions, the Copy menu, timing, stress, and the settings across a restart."""
 
+import json
+import os
 import time
+
+from PyQt5.QtCore import QPoint
+
 from . import live
 from .check_start import working_set_mb
 from .drive import FIXED, area_pt, mouse_mod, put_colour, reset_docker, set_holds, set_model, set_plane, set_style
 from .krita_side import set_external
-from .report import K, R, Stat, check, rng, wait
+from .report import K, OUT, R, Stat, check, rng, wait
 
 
 def run_actions():
@@ -202,6 +207,58 @@ FINAL = {
     "hold_hue": "true",
     "copy_format": "oklch",
 }
+
+
+def left_palette():
+    """A palette whose words a settings file could trip over."""
+    from ok_picker import toolstate
+
+    state = live.D.tools.state
+    ramp = {k: v for k, v in state.ramp.items() if k != "follow"}
+    rows = [
+        toolstate.ramp_row({**ramp, "base": (0.55, 0.12, 30.0)}, "Skin; a=b, [c]"),
+        toolstate.colour_row([(0.6, 0.1, 30.0), (0.9, 0.03, 90.0)], "", ['"Öl"', "赤 \\n 100 %"]),
+    ]
+    return toolstate.new_palette("Über, 'all' #1", rows)
+
+
+def tool_settings():
+    """What the colour tools keep, as the settings file has it."""
+    return {p: K.readSetting("ok_picker", "tool_" + p, "") for p in ("parts", "tabs", "ramp", "palettes")}
+
+
+def run_tool_settings_write():
+    """Ramp of seven steps pinned above the area, Mix off, Palette open with a palette of its own: phase 2 looks for them."""
+    state = live.D.tools.state
+    palette = left_palette()
+    state.set("ramp", steps=7)
+    state.place("ramp", "pinned")
+    state.move_part("ramp", 0)
+    state.place("mix", "off")
+    state.open_tool("palette")
+    state.set("palettes", list=[palette], at=palette["id"])
+    wait(400)
+    written = tool_settings()
+    check("the tools' settings are written to Krita's config", all(written.values()), written)
+    R["facts"]["tool_settings"] = written
+
+
+def run_tool_settings_restored():
+    """Must be the first to touch the tools of phase 2."""
+    d = live.D
+    with open(os.path.join(OUT, "results-1.json"), encoding="utf-8") as f:
+        left = json.load(f)["facts"]["tool_settings"]
+    state = {p: json.loads(left[p]) for p in left}
+    now = {p: json.loads(json.dumps(getattr(d.tools.state, p))) for p in left}
+    check("after a restart the tools have every setting they had", now == state, (now, state))
+    ramp, palette = d.tools.made.get("ramp"), d.tools.made.get("palette")
+    shown = {
+        "ramp": ramp is not None and ramp.isVisible(),
+        "above the area": ramp is not None and ramp.mapTo(d, QPoint(0, 0)).y() < d.area.mapTo(d, QPoint(0, 0)).y(),
+        "palette": palette is not None and palette.isVisible() and len(palette.rows) == 2,
+        "no tab for Mix": not d.tools.tabs["mix"].isVisible(),
+    }
+    check("... and shows them: Ramp pinned above the area, Palette open, no tab for Mix", all(shown.values()), shown)
 
 
 def run_settings_write():

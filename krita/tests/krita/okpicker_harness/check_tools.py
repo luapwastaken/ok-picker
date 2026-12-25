@@ -9,10 +9,20 @@ from .krita_side import fg_srgb
 from .report import THEME, check, pump, wait
 
 
+def first_parts():
+    """Every tool behind a tab, none open: the scratch profile keeps what the run before left."""
+    state = live.D.tools.state
+    state.use_preset("full")
+    state.set("tabs", open=None)
+    state.set("ramp", steps=5)
+    settle_tools()
+
+
 def run_tools(label):
     """Every colour tool, opened by its tab at two widths: nothing cut off, and what one refresh costs."""
     d = {}
     reset_docker("square", "hsb")
+    first_parts()
     put_colour(FIXED)
     for width in (240, 400):
         floating(width, 960)

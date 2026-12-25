@@ -6,8 +6,17 @@ param(
     [string]$Work = (Join-Path $env:TEMP "okpicker-harness"),
     # Where Krita 5.3.4 is installed
     [string]$KritaDir = "C:\Program Files\Krita (x64)",
-    # per phase (phase 1 does the checks, phase 2 is a restart in the light theme)
+    # per phase (1 does the checks, 2 is a restart in the light theme, 3 works the docker with a hand)
     [int]$TimeoutSec = 900,
+    # Which phases to run. 2 needs the settings 1 left in the scratch profile
+    [string]$Phases = "1,2,3",
+    # Phase 3: only these walks (their names are in walks.py). All of them without it
+    [string]$Walks = "",
+    # Phase 3: Krita's theme, and the scale of the display it is made to believe in
+    [ValidateSet("dark", "light")][string]$HandTheme = "dark",
+    [string]$Scale = "",
+    # Phase 3: with the pen of a tablet instead of the mouse
+    [switch]$Pen,
     # Wipe the scratch profile first (first-run behaviour)
     [switch]$Fresh
 )
@@ -76,7 +85,7 @@ if ($Samples) {
 $before = & "$here\realprofile.ps1"
 
 # 5. isolation: every path Qt derives from the profile lands in the scratch folder. The environment is put back afterwards.
-$names = @("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "QT_QPA_PLATFORM", "OKH_OUT", "OKH_SAMPLES", "OKH_PHASE", "OKH_THEME", "OKH_WATCHDOG")
+$names = @("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "QT_QPA_PLATFORM", "OKH_OUT", "OKH_SAMPLES", "OKH_PHASE", "OKH_THEME", "OKH_WATCHDOG", "OKH_WALKS", "OKH_PEN", "QT_SCALE_FACTOR")
 $saved = @{}
 foreach ($n in $names) { $saved[$n] = [Environment]::GetEnvironmentVariable($n, "Process") }
 $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -111,6 +120,9 @@ function Invoke-Phase($n, $theme, $themeName) {
         $env:OKH_PHASE = "$n"
         $env:OKH_THEME = $theme
         $env:OKH_WATCHDOG = "$($TimeoutSec - 40)"
+        $env:OKH_WALKS = $Walks
+        $env:OKH_PEN = if ($Pen) { "1" } else { "" }
+        if ($n -eq 3 -and $Scale) { $env:QT_SCALE_FACTOR = $Scale }
         $cmd = Join-Path $out "go$n.cmd"
         Set-Content -Path $cmd -Encoding ASCII -Value @(
             "@echo off",
@@ -124,9 +136,16 @@ function Invoke-Phase($n, $theme, $themeName) {
     if (Test-Path "$out\krita$n.exitcode.txt") { Write-Output ("phase {0}: krita exit code {1}" -f $n, (Get-Content "$out\krita$n.exitcode.txt").Trim()) }
 }
 
-# phase 1: the checks, in Krita's dark theme; phase 2: a restart in the bright theme, which finds the saved settings
-Invoke-Phase 1 "dark" "Krita dark"
-if (Test-Path "$out\results-1.json") { Invoke-Phase 2 "light" "Krita bright" } else { Write-Output "phase 1 left no results; not starting phase 2" }
+# phase 1: the checks, in Krita's dark theme; phase 2: a restart in the bright theme, which finds the saved settings;
+# phase 3: the docker worked by a hand, with real window messages
+$wanted = @([int[]]($Phases -split "[ ,]+"))  # as text: with -File PowerShell reads 1,2 as the number 12
+$themes = @{ dark = "Krita dark"; light = "Krita bright" }
+if ($wanted -contains 1) { Invoke-Phase 1 "dark" $themes["dark"] }
+if ($wanted -contains 2) {
+    if ($wanted -notcontains 1 -or (Test-Path "$out\results-1.json")) { Invoke-Phase 2 "light" $themes["light"] }
+    else { Write-Output "phase 1 left no results; not starting phase 2" }
+}
+if ($wanted -contains 3) { Invoke-Phase 3 $HandTheme $themes[$HandTheme] }
 Write-Output ("{0:n1} s" -f $sw.Elapsed.TotalSeconds)
 
 # 6. the real profile must be exactly as it was
@@ -138,9 +157,9 @@ if (@(Compare-Object $before $after).Count -eq 0) {
     Compare-Object $before $after | ForEach-Object { Write-Output ("  {0} {1}" -f $_.SideIndicator, $_.InputObject) }
 }
 
-# 7. the harness's own summary, both phases
+# 7. the harness's own summary, every phase
 $failed = 0
-foreach ($n in 1, 2) {
+foreach ($n in $wanted) {
     $results = Join-Path $out "results-$n.json"
     if (-not (Test-Path $results)) { Write-Output "phase ${n}: no results-$n.json: the harness did not get to run (see $out\krita$n.stderr.txt)"; $failed = 1; continue }
     $r = Get-Content $results -Raw | ConvertFrom-Json

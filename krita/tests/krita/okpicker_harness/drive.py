@@ -1,7 +1,7 @@
 """Driving the docker: Qt events sent straight to its widgets, never real input, and a watch on what it writes to Krita."""
 
 from PyQt5.QtCore import QEvent, QPointF, Qt
-from PyQt5.QtGui import QKeyEvent, QMouseEvent
+from PyQt5.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
 from PyQt5.QtWidgets import QApplication
 from . import live
 from .krita_side import gap16, krita_rgb16
@@ -67,6 +67,12 @@ def type_into(edit, text):
         QApplication.sendEvent(edit, QKeyEvent(QEvent.KeyPress, k, Qt.NoModifier, ch))
         QApplication.sendEvent(edit, QKeyEvent(QEvent.KeyRelease, k, Qt.NoModifier, ch))
     press_return(edit)
+    wait(30)
+
+
+def leave(edit):
+    """The keyboard goes elsewhere."""
+    QApplication.sendEvent(edit, QFocusEvent(QEvent.FocusOut, Qt.MouseFocusReason))
     wait(30)
 
 

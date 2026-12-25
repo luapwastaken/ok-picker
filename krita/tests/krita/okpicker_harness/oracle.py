@@ -50,6 +50,12 @@ def oklch_to_linear(L, c, h):
     )
 
 
+def contrast(a, b):
+    """WCAG's contrast of two sRGB colours: 1 to 21."""
+    low, high = sorted(sum(m * s2l(v) for m, v in zip((0.2126, 0.7152, 0.0722), rgb)) for rgb in (a, b))
+    return (high + 0.05) / (low + 0.05)
+
+
 def in_gamut(L, c, h, eps=1e-9):
     return all(-eps <= v <= 1 + eps for v in oklch_to_linear(L, c, h))
 

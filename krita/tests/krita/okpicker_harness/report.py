@@ -48,8 +48,10 @@ def hook(t, v, tb):
 
 
 def check(name, ok, detail=""):
+    """Notes a check; gives back whether it passed."""
     R["checks"].append({"name": name, "ok": bool(ok), "detail": str(detail)})
     log("CHECK", "PASS" if ok else "FAIL", name, "|", detail)
+    return bool(ok)
 
 
 def pump():

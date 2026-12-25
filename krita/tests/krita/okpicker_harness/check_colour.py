@@ -9,6 +9,7 @@ from .drive import (
     area_pt,
     drag,
     key,
+    leave,
     mouse_mod,
     put_colour,
     reset_docker,
@@ -268,8 +269,7 @@ def run_colour_field(label):
         "Can't read" in live.D.note.text() and krita_rgb16() == before,
         d["unreadable"],
     )
-    live.D.colour_edit.left.emit()
-    wait(30)
+    leave(live.D.colour_edit)
     check(
         "[%s] colour field: idle again shows the hex" % label,
         live.D.colour_edit.text() == live.S.hex() and "Can't read" not in live.D.note.text(),

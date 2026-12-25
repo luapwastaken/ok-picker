@@ -4,3 +4,4 @@ WIN = None  # Krita's main window
 D = None  # the docker under test
 VIEW = None  # the view of the document in front
 S = None  # the docker's Session
+HAND = None  # phase 3: the hand (hand.py)

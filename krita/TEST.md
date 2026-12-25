@@ -3,8 +3,9 @@
 `tests/krita/` already checks the colour round trip (8-bit, 16-bit, float, CMYK, grey and wide-gamut documents), every
 style and model, drags on the areas, the ring, the tracks and the planes, Hold value across hue sweeps, Hold hue, Match,
 the colour field, the number fields, outside colour changes, document switching, the two actions, saved settings across a
-restart, the layout at several widths and screenshots in the dark and the light theme, all in the real Krita 5.3.4. These are
-the things only a person at the screen can check. Krita 5.3.4 unless a step says otherwise.
+restart, the layout at several widths and screenshots in the dark and the light theme, all in the real Krita 5.3.4. It also
+works every control, menu and tool with a hand of its own (posted window messages: clicks, drags, the wheel, the keyboard).
+These are the things only a person at the screen can check. Krita 5.3.4 unless a step says otherwise.
 
 Run `python pack.py` first for the zip.
 
@@ -31,18 +32,19 @@ Run `python pack.py` first for the zip.
    Expect: the colour from before the drag comes back; click again and you are back where you were.
 7. **Copy as.** Choose each format from the arrow beside **Copy**, then paste somewhere (a text box, Design Tools).
    Expect: the text matches the format, pastes back into the colour field as the same colour, and the button now names the
-   last format. (The harness cannot touch the clipboard.)
+   last format. (The harness has a stand-in for the clipboard.)
 8. **Display scale.** Set Windows display scaling to 150% or 200% and restart Krita.
    Expect: everything is readable and the areas work. A slightly soft area is known and fine.
-9. **Resizing.** Float the docker and drag it from about 240 px wide to 600 px, then dock it on the left and the right.
+9. **Resizing.** Float the docker and drag it from as narrow as it goes to 600 px, then dock it on the left and the right.
    Expect: the areas grow and shrink with it, nothing is cut off, and no horizontal scrollbar appears.
 10. **Krita 6.** On a Krita 6 build (Qt6), install the plugin and repeat step 1. This has never been tried.
     Expect: the docker loads and steps 2 and 3 work.
 11. **Palette files.** In the **Palette** tool add a ramp, then *Save as > Krita (.kpl)* in the folder it offers. Restart Krita.
     Expect: Krita's own Palette docker lists it. Then **Open** the same file, a picture and an `.ase` file.
-    Expect: each opens as a palette of its own.
+    Expect: each opens as a palette of its own. (The harness saves and opens every format through Qt's file dialog, not
+    Windows' own.)
 12. **Parts.** Press **⋯** after the tabs and drag a tool by its dots above the picker's parts, set it to **Pinned**, press
     **Done**, and restart Krita.
     Expect: the row follows the pointer, and the tool is open in its new place, also after the restart.
-13. **Menus.** Open the menus of the colour tools and right-click a ramp step and a loose colour.
-    Expect: each opens at its button and closes on a click elsewhere. (The harness never opens a menu.)
+13. **Menus.** Open the menus of the colour tools and right-click a ramp step and a loose colour, on each of your screens.
+    Expect: each opens at its button, whole on that screen, and closes on a click elsewhere. (The harness has one screen.)
