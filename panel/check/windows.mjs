@@ -334,6 +334,23 @@ await wait(1600);
 assert.equal(await hexText(), older);
 ok('an old colour that stays in Clip Studio is taken over');
 
+// and after a hang: it tells the colours it got before in turn, long after they were sent. None of them is a new choice
+await clickTrack(0.2);
+const beforeHang = await hexText();
+await wait(1700);
+await clickTrack(0.5);
+const newest = await hexText();
+await report(rgbOf(beforeHang));
+await wait(60);
+assert.equal(await hexText(), newest, 'an old one of ours does not take the panel back');
+await report(rgbOf(newest));
+await wait(1700);
+assert.equal(await hexText(), newest);
+await report(rgbOf(beforeHang));
+await wait(60);
+assert.equal(await hexText(), beforeHang, 'once the newest has arrived, the same colour is a choice made there');
+ok('colours reported late after a hang do not pull the panel back');
+
 // 11. the mouse taken away in the middle of moving the window, and let go elsewhere: the drag is over when it comes back
 const [titleX, titleY] = await middle(() => document.querySelector('.title .tab'));
 await page.mouse.move(titleX, titleY);

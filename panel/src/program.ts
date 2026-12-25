@@ -22,7 +22,7 @@ export type CspColor = {
   /** the last colour sent waits for the program (Photoshop) */ held?: boolean;
 };
 
-/** how long a sent colour still counts as ours when CSP reports it back */
+/** how long a sent colour still counts as ours when CSP reports it back, once the newest one has come back */
 const ECHO_MS = 1500;
 /** a colour that waits this long for CSP to be free says so: CSP is busy for a moment after every colour it gets */
 const WAITING_MS = 800;
@@ -63,6 +63,8 @@ export function useProgram() {
   // Echo rule, widened: while the panel is dragged, CSP is polled every 30 ms and can report any colour sent in the
   // last moments, not only the newest. Each one counts as ours, or the picker jumps back a step (the jittery line).
   const recent = useRef(new Map<string, number>());
+  /** the newest colour sent has come back: until then CSP may be hanging, and tell older ones of ours long after */
+  const answered = useRef(true);
   const [waiting, setWaiting] = useState(false);
   const waitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const waits = useCallback(() => {
@@ -84,6 +86,7 @@ export function useProgram() {
       if (l && l[0] === rgb[0] && l[1] === rgb[1] && l[2] === rgb[2]) return;
       lastSent.current = rgb;
       recent.current.set(rgb.join(','), performance.now());
+      answered.current = false;
       clearTimeout(overtaken.current);
       bridge.setColor(rgb[0], rgb[1], rgb[2]);
     },
@@ -136,11 +139,13 @@ export function useProgram() {
         return;
       }
       const key = `${c.r},${c.g},${c.b}`;
+      const newest = lastSent.current?.join(',');
+      if (key === newest) answered.current = true;
       if (key === lastIn.current) return; // same colour again: nothing to redraw
       lastIn.current = key;
       const now = performance.now();
-      for (const [k, at] of recent.current) if (now - at > ECHO_MS) recent.current.delete(k);
-      const newest = lastSent.current?.join(',');
+      if (answered.current || !newest)
+        for (const [k, at] of recent.current) if (now - at > ECHO_MS) recent.current.delete(k);
       if (key === newest || recent.current.has(key)) {
         // an echo of something we sent (the newest however late: CSP may have been busy): keep our own OKLCH
         if (key === newest) setMain({ r: c.r, g: c.g, b: c.b }); // the swatch shows only the newest
