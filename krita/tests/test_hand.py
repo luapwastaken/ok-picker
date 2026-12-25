@@ -336,6 +336,23 @@ class Hand(unittest.TestCase):
         shown = [c for c in self.docker.recent_row.cells if c]
         self.assertEqual(shown[0][1].lower(), self.session.recent[0])
 
+    def test_another_theme_reaches_every_part(self):
+        """Krita changes its theme while it runs: under a style sheet the docker kept dark words on a dark ground."""
+        app = self.widgets.QApplication.instance()
+        self.addCleanup(app.setPalette, app.palette())
+        colour, roles = self.gui.QColor, self.gui.QPalette.ColorRole
+        self.open("palette")
+        self.docker.show_sheet()
+        settle(self.docker)
+        theme = self.gui.QPalette(colour("#3a3a3a"), colour("#474747"))
+        app.setPalette(theme)
+        settle(self.docker)
+        kept = [w for w in self.docker.findChildren(self.widgets.QWidget) if not getattr(w, "isChecked", bool)()]
+        for role in (roles.WindowText, roles.Button, roles.Base):
+            wanted = {w: theme.color(w.palette().currentColorGroup(), role) for w in kept}
+            behind = {type(w).__name__ for w in kept if w.palette().color(role) != wanted[w]}
+            self.assertEqual(behind, set(), role)
+
     def test_a_closed_window_leaves_the_docker_of_the_other_one_working(self):
         """Krita deletes the docker and the actions of a window that is closed; the plugin still has them in its lists."""
         sip = importlib.import_module(f"{QT}.sip")

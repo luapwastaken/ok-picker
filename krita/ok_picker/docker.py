@@ -12,6 +12,7 @@ from .qt import (
     QApplication,
     QButtonGroup,
     QColor,
+    QEvent,
     QFrame,
     QHBoxLayout,
     QIcon,
@@ -112,6 +113,9 @@ class Docker(DockWidget):
         self._note_timer.setSingleShot(True)
         self._note_timer.setInterval(30)
         self._note_timer.timeout.connect(self._show_notes)
+        self._theme_timer = QTimer(self)
+        self._theme_timer.setSingleShot(True)
+        self._theme_timer.timeout.connect(self._restyle)
         self.session = Session(_Io(self), Krita.instance())
         self.message = QLabel()
         self.message.setWordWrap(True)
@@ -417,6 +421,17 @@ class Docker(DockWidget):
         self.sheet.setStyleSheet(CHECKED)
         self._outer.insertWidget(1, self.sheet)
         self.controls.hide()
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.Type.PaletteChange:
+            self._theme_timer.start()
+
+    def _restyle(self):
+        """Another theme: under a style sheet Qt keeps the colours it had, until the sheet is set again."""
+        for w in filter(None, (self.controls, self.sheet)):
+            w.setStyleSheet(CHECKED)
+        self.tools.soon()
 
     # ---- Krita ----
 
