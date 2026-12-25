@@ -9,6 +9,7 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.os.Build
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
@@ -58,10 +59,12 @@ class PickerWindows(
     private var outsideAt = 0L
     private var iconDownAt = 0L
     private var keyboardShows = false
+    private var keyboardTop = Int.MAX_VALUE // counted as panelLp.y is; known once the panel reaches below it
 
     // Title-bar drag and edge resize run on raw touch coordinates; the page only says which one started.
     private var gesture: String? = null
     private var touching = false // a finger is on the panel: a page "start" that arrives after its lift is dropped
+    private val waiting = mutableListOf<() -> Unit>() // for that finger to lift
     private var downX = 0f
     private var downY = 0f
     private var grabX = 0f // where the finger holds the panel, in the panel
@@ -99,9 +102,18 @@ class PickerWindows(
         this.panel.visibility = if (panel) View.VISIBLE else View.GONE
     }
 
+    /** the screen was turned, or has another size */
+    fun turned() {
+        keyboardTop = Int.MAX_VALUE
+        placeIcon()
+        placePanel()
+    }
+
     /** the panel is about to open or close: a drag under way ends */
     fun endGesture() {
         gesture = null
+        touching = false
+        settle()
     }
 
     /** the page says what the finger that is down has hold of: "move", or an edge */
@@ -126,7 +138,7 @@ class PickerWindows(
 
     fun fit(height: Int) {
         fitH = height
-        if (compact) placePanel()
+        if (compact) afterTouch(::placePanel)
     }
 
     fun display(mode: String) {
@@ -142,7 +154,23 @@ class PickerWindows(
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
         PixelFormat.TRANSLUCENT
-    ).apply { gravity = Gravity.TOP or Gravity.START }
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        noMoveAnimation(this)
+    }
+
+    // Android would let a moved window slide, and slide again from its old place when the keyboard goes: a finger on a
+    // button at that moment would be lifted somewhere else.
+    private fun noMoveAnimation(window: WindowManager.LayoutParams) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            window.setCanPlayMoveAnimation(false)
+            return
+        }
+        runCatching { // the same on Android 13, where it has no public name yet
+            val flags = WindowManager.LayoutParams::class.java.getField("privateFlags")
+            flags.setInt(window, flags.getInt(window) or PRIVATE_FLAG_NO_MOVE_ANIMATION)
+        }
+    }
 
     // Window coordinates start below the status bar (the overlay's parent frame), so this rect starts at 0,0.
     private val screen get() = wm.currentWindowMetrics.let { m ->
@@ -257,10 +285,7 @@ class PickerWindows(
                 false
             }
             setOnApplyWindowInsetsListener { _, insets ->
-                val shows = insets.isVisible(WindowInsets.Type.ime())
-                // Back put it away: the next keys are CSP's. From one field to the next it goes only for a moment.
-                if (keyboardShows && !shows) postDelayed({ if (!keyboardShows) dropFocus() }, KEYBOARD_GONE_MS)
-                keyboardShows = shows
+                keyboard(insets)
                 insets
             }
         }
@@ -317,7 +342,7 @@ class PickerWindows(
 
     // Android keeps the whole window on screen. A place further down would only be remembered, not shown, and the next
     // drag would start from there.
-    private fun lowest(s: Rect) = (s.bottom - panelLp.height).coerceAtLeast(s.top)
+    private fun lowest(s: Rect) = (s.bottom.coerceAtMost(keyboardTop) - panelLp.height).coerceAtLeast(s.top)
 
     // Anchored next to the icon, on the canvas side, unless it was dragged off to float.
     fun placePanel() {
@@ -325,10 +350,7 @@ class PickerWindows(
         val gap = (4 * dp).toInt()
         val width = if (compact) ui.getInt("compactW", 200) else ui.getInt("panelW", 320)
         panelLp.width = width.times(dp).toInt().coerceAtMost(s.width())
-        // Compact follows its contents' height; the full panel keeps the height it was given.
-        val height = if (compact && fitH > 0) fitH else ui.getInt("panelH", 640)
-        val fullH = ceil(height * dp).toInt().coerceAtMost(s.height()) // ceil: a px short shows a scrollbar
-        panelLp.height = if (minimized) (34 * dp).toInt() else fullH
+        panelLp.height = if (minimized) (34 * dp).toInt() else fullHeight(s)
         if (floating) {
             panelLp.x = ui.getInt("floatX", s.left).coerceIn(s.left, s.right - panelLp.width)
             panelLp.y = ui.getInt("floatY", s.top).coerceIn(s.top, lowest(s))
@@ -340,6 +362,13 @@ class PickerWindows(
         if (panel.isAttachedToWindow) wm.updateViewLayout(panel, panelLp)
         keepIconClear()
         sendLayout()
+    }
+
+    // Compact follows its contents' height; the full panel keeps the height it was given.
+    private fun fullHeight(s: Rect): Int {
+        val height = if (compact && fitH > 0) fitH else ui.getInt("panelH", 640)
+        val most = s.height().coerceAtMost(keyboardTop)
+        return ceil(height * dp).toInt().coerceAtMost(most) // ceil: a px short shows a scrollbar
     }
 
     // The square keeps its place as a fraction of the screen, a floating panel in pixels, so after a rotation the
@@ -394,18 +423,38 @@ class PickerWindows(
                     val lifted = e.actionMasked == MotionEvent.ACTION_UP
                     if (gesture == "move" && floating && overIcon && lifted) floating = false
                     lightIcon(false)
-                    gesture = null
                     keepPlace()
+                    gesture = null
                     placePanel()
                 }
+                panel.postDelayed(::settle, CLICK_MS)
             }
         }
     }
 
+    /**
+     * What moves the panel or changes its size or its focus: with a finger on it the web view would drop the press, so it
+     * waits for the lift, and for the click the page makes of it.
+     */
+    private fun afterTouch(then: () -> Unit) {
+        if (touching) waiting += then else then()
+    }
+
+    private fun settle() {
+        if (touching) return
+        val due = waiting.toList()
+        waiting.clear()
+        due.forEach { it() }
+    }
+
     private fun keepPlace() {
-        val e = ui.edit().putBoolean("floating", floating).putInt("floatX", panelLp.x).putInt("floatY", panelLp.y)
+        val e = ui.edit().putBoolean("floating", floating).putInt("floatX", panelLp.x)
         e.putInt(if (compact) "compactW" else "panelW", (panelLp.width / dp).roundToInt())
-        if (!minimized && !compact) e.putInt("panelH", (panelLp.height / dp).roundToInt())
+        val pulled = gesture.orEmpty()
+        // only what was pulled at: with the keyboard out the panel may be higher up and lower than it was made
+        if (pulled == "move" || "top" in pulled) e.putInt("floatY", panelLp.y)
+        val resized = "top" in pulled || "bottom" in pulled
+        if (resized && !minimized && !compact) e.putInt("panelH", (panelLp.height / dp).roundToInt())
         e.apply()
     }
 
@@ -429,7 +478,8 @@ class PickerWindows(
                 panelLp.x = x0 + w0 - panelLp.width
             }
             if ("right" in g) panelLp.width = (w0 + dx).coerceAtLeast(minW)
-            if ("bottom" in g && !compact) panelLp.height = (h0 + dy).coerceAtLeast(minH) // compact keeps fitH
+            if (compact && !minimized) panelLp.height = fullHeight(screen)
+            if ("bottom" in g && !compact) panelLp.height = (h0 + dy).coerceAtLeast(minH)
             if ("top" in g && !compact) { // the bottom stays put; the top may not leave the screen
                 val bottom = y0 + h0
                 panelLp.height = (h0 - dy).coerceIn(minH, (bottom - screen.top).coerceAtLeast(minH))
@@ -455,6 +505,34 @@ class PickerWindows(
 
     // ---- the keyboard ----
 
+    /**
+     * The panel keeps clear of the keyboard, lower if it has to be. Not left to Android: it cuts off what does not fit
+     * without a word to the page, and moves the panel back under a finger that has just left the field for a button.
+     */
+    private fun keyboard(insets: WindowInsets) {
+        val shows = insets.isVisible(WindowInsets.Type.ime())
+        // Back put it away: the next keys are CSP's. From one field to the next it goes only for a moment.
+        if (keyboardShows && !shows) panel.postDelayed({ if (!keyboardShows) afterTouch(::dropFocus) }, KEYBOARD_GONE_MS)
+        val covered = insets.getInsets(WindowInsets.Type.ime()).bottom
+        val top = when {
+            !shows -> Int.MAX_VALUE
+            covered > 0 && settled() -> panelLp.y + panelLp.height - covered
+            else -> keyboardTop
+        }
+        if (shows == keyboardShows && top == keyboardTop) return
+        keyboardShows = shows
+        keyboardTop = top
+        panel.post { afterTouch(::placePanel) }
+    }
+
+    /** the panel is where it was last told to be, and as high */
+    private fun settled(): Boolean {
+        val at = IntArray(2)
+        panel.getLocationOnScreen(at)
+        val statusBar = wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()).top
+        return at[1] - statusBar == panelLp.y && panel.height == panelLp.height
+    }
+
     private fun dropFocus() {
         if (panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0) return
         leaveField()
@@ -463,7 +541,9 @@ class PickerWindows(
 
     private fun leaveField() = web.evaluateJavascript("document.activeElement && document.activeElement.blur()", null)
 
-    fun setFocusable(on: Boolean) {
+    fun setFocusable(on: Boolean) = afterTouch { focusable(on) }
+
+    private fun focusable(on: Boolean) {
         if (on && panel.visibility != View.VISIBLE) {
             leaveField() // tapped just before the panel went: it would come back with the keyboard, and take CSP's keys
             return
@@ -472,7 +552,7 @@ class PickerWindows(
         if ((panelLp.flags and f == 0) == on) return
         panelLp.flags = if (on) panelLp.flags and f.inv() else panelLp.flags or f
         panelLp.softInputMode = if (on) {
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
         } else {
             WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
         }
@@ -481,6 +561,8 @@ class PickerWindows(
     }
 
     private companion object {
+        const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 1 shl 6
+        const val CLICK_MS = 150L
         const val KEYBOARD_GONE_MS = 400L
         const val PICK_MS = 600L // a pick is over by then; the end of a touch on the canvas is not reported here
         const val ICON_FRAME = 0xFF3D3D3D.toInt()

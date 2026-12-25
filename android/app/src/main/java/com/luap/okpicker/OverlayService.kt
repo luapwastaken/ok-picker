@@ -134,8 +134,7 @@ class OverlayService :
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        windows?.placeIcon()
-        windows?.placePanel()
+        windows?.turned()
     }
 
     // ---- CSP ----

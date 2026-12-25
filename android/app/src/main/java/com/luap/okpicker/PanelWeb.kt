@@ -20,6 +20,10 @@ private val FIELD_FOCUS =
       document.addEventListener('focusout', (e) => {
         if (field(e.target) && !field(e.relatedTarget)) AndroidBridge.focus(false);
       });
+      // the panel gets lower for the keyboard: the field being typed in stays in sight
+      window.addEventListener('resize', () => {
+        if (field(document.activeElement)) document.activeElement.scrollIntoView({ block: 'center' });
+      });
     })();
     """.trimIndent()
 
