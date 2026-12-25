@@ -74,8 +74,8 @@ class MixBar(OwnKeys, QWidget):
         d = {Qt.Key.Key_Right: 0.05, Qt.Key.Key_Left: -0.05}.get(e.key())
         if d is None:
             return super().keyPressEvent(e)
-        with self.tool.host.docker.session.gesture():
-            self.tool.mix_to(clamp((0.5 if self.tool.pos is None else self.tool.pos) + d, 0, 1))
+        to = clamp((0.5 if self.tool.pos is None else self.tool.pos) + d, 0, 1)
+        self.tool.host.docker._gesture(lambda _s: self.tool.mix_to(to))
 
     def paintEvent(self, _event):
         p = QPainter(self)

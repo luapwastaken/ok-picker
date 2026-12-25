@@ -50,6 +50,12 @@ class Hand(unittest.TestCase):
     def release(self, widget, at):
         self.mouse(widget, "MouseButtonRelease", at, held="NoButton")
 
+    def key(self, widget, name, text=""):
+        event = self.gui.QKeyEvent(
+            self.core.QEvent.Type.KeyPress, getattr(self.Qt.Key, name), self.Qt.KeyboardModifier.NoModifier, text
+        )
+        self.widgets.QApplication.sendEvent(widget, event)
+
     def keeps(self, widget, name, *modifiers):
         """Whether the widget keeps a key from Krita's shortcuts."""
         held = self.Qt.KeyboardModifier.NoModifier
@@ -129,6 +135,16 @@ class Hand(unittest.TestCase):
                 self.assertTrue(self.keeps(widget, "Key_Right", "ShiftModifier"))
                 if widget not in fields:  # there Ctrl goes from word to word
                     self.assertFalse(self.keeps(widget, "Key_Left", "ControlModifier"))
+
+    def test_the_arrows_on_the_mix_bar_show_in_recent(self):
+        mix = self.open("mix")
+        settle(self.docker)
+        self.press(mix.bar, (100, 6))
+        self.release(mix.bar, (100, 6))
+        for _ in range(5):
+            self.key(mix.bar, "Key_Left")
+        shown = [c for c in self.docker.recent_row.cells if c]
+        self.assertEqual(shown[0][1].lower(), self.session.recent[0])
 
 
 if __name__ == "__main__":
