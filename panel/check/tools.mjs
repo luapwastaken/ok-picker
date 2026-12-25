@@ -718,6 +718,23 @@ if (wanted('toasts')) {
   await wait(8400);
   assert.deepEqual(await toasts(), [], 'it goes by itself although the window is not active');
   await done(page, 'toasts');
+
+  // two rows are gone, and Dismiss says that is fine: the offer before it would bring back both
+  const other = await open(browser, base, { width: 260, height: 520, dsf: 1 });
+  await press(other, 'Add to palette');
+  await press(other, 'Palette');
+  await csp(other, 10, 90, 200);
+  await press(other, 'Add colour');
+  for (let row = 0; row < 2; row++) {
+    await other.$eval('.krow .kx', (button) => button.click());
+    await wait(80);
+    await press(other, 'Remove');
+  }
+  await other.click('.toasts > :last-child [aria-label=Dismiss]', { delay: 40 });
+  await wait(300);
+  const left = await other.$$eval('.toasts > :not([data-leaving])', (all) => all.map((el) => el.textContent));
+  assert.ok(!left.some((words) => words.includes('Undo')), `Dismiss leaves no older offer behind: ${left}`);
+  await done(other, 'dismissed');
   ok('toasts: one at a time, gone after 8 s without the focus, Undo only while nothing else has changed');
 }
 // ── Check on a palette, Suggest, and what a colour can be told ──

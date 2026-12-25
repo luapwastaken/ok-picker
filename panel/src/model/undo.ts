@@ -36,7 +36,11 @@ export function undoable(message: string, change: () => void) {
       quietly(() => restore(was));
       addEventListener('pointerdown', pressedOn, true);
     },
-    onClose: () => offers.delete(id),
+    onClose: (reason) => {
+      offers.delete(id);
+      // the change is accepted: an older offer would take it back, too
+      if (reason === 'dismiss') offers.forEach((older) => toast.dismiss(older));
+    },
   });
   offers.add(id);
 }
