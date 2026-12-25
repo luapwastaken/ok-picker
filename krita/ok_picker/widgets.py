@@ -9,6 +9,7 @@ from .qt import (
     QBrush,
     QColor,
     QConicalGradient,
+    QEvent,
     QFontMetrics,
     QGridLayout,
     QImage,
@@ -109,7 +110,29 @@ def paint_art(w, p, rect, art, line=None, empty_text=""):
     p.drawRect(rect)
 
 
-class Surface(QWidget):
+ARROWS = frozenset((Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right))
+
+
+class OwnKeys:
+    """The keys a widget uses itself (`own_keys`, alone or with Shift) are not shortcuts while it has the keyboard. Krita
+    has actions on some of them: with its Move tool on, the arrows move the layer."""
+
+    own_keys = ARROWS
+
+    def event(self, e):
+        if e.type() == QEvent.Type.ShortcutOverride and self._is_own(e):
+            e.accept()
+            return True
+        return super().event(e)
+
+    def _is_own(self, e):
+        others = (
+            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.MetaModifier
+        )
+        return e.key() in self.own_keys and not e.modifiers() & others
+
+
+class Surface(OwnKeys, QWidget):
     """An area or a plane: art scaled to the widget, a ring where the colour is, the pointer reported as (u, v) 0..1 from
     the left and the bottom. A plane (`axes`) also has tick labels and a crosshair."""
 
@@ -248,7 +271,7 @@ class Surface(QWidget):
             p.drawText(QPointF(r.left() - 4 - fm.horizontalAdvance(t), y + fm.ascent() / 2 - 1), t)
 
 
-class WheelSurface(QWidget):
+class WheelSurface(OwnKeys, QWidget):
     """The hue ring, red at the top and clockwise, with an area inside it. A press on the ring steers the hue (the angle
     from the centre, so a drag may leave the ring); a press in the area picks as an area does."""
 
@@ -364,7 +387,7 @@ class WheelSurface(QWidget):
             p.drawRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5))
 
 
-class TrackBar(QWidget):
+class TrackBar(OwnKeys, QWidget):
     """A gradient track with a needle: the colours its number gives, the others held. Where sRGB has no colour a strip is
     clear, with a tick at each end of a run; a track bent short (chroma) is marked where its colours end."""
 
@@ -478,7 +501,7 @@ class TrackBar(QWidget):
             p.drawRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5))
 
 
-class NumField(QLineEdit):
+class NumField(OwnKeys, QLineEdit):
     """A number box: Enter commits what is typed (an expression, with the unit allowed), Up and Down step it (Shift x10,
     a hue wraps), Esc puts the number back. `committed(value)` is a number the field accepted; `refused(text)` is why it did
     not."""

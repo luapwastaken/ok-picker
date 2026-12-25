@@ -21,14 +21,15 @@ from .qt import (
 )
 from .space import clamp, hex_of
 from .toolkit import Chips, Item, Pick, Switch, Words, bands_icon, button, columns, flow, menu_button, popup, qcolour
-from .widgets import Swatch, _faint, _halo, _ink, _role, draw_ring
+from .widgets import OwnKeys, Swatch, _faint, _halo, _ink, _role, draw_ring
 from .tool_base import Tool, WHITE
 
 
-class MixBar(QWidget):
+class MixBar(OwnKeys, QWidget):
     """The mix from one end to the other: a drag along it picks, and the diamond under it moves the middle."""
 
     BAR, MIDDLE = 26, 14
+    own_keys = frozenset((Qt.Key.Key_Left, Qt.Key.Key_Right))
 
     def __init__(self, tool):
         super().__init__()

@@ -50,6 +50,16 @@ class Hand(unittest.TestCase):
     def release(self, widget, at):
         self.mouse(widget, "MouseButtonRelease", at, held="NoButton")
 
+    def keeps(self, widget, name, *modifiers):
+        """Whether the widget keeps a key from Krita's shortcuts."""
+        held = self.Qt.KeyboardModifier.NoModifier
+        for modifier in modifiers:
+            held |= getattr(self.Qt.KeyboardModifier, modifier)
+        event = self.gui.QKeyEvent(self.core.QEvent.Type.ShortcutOverride, getattr(self.Qt.Key, name), held)
+        event.ignore()
+        widget.event(event)
+        return event.isAccepted()
+
     def open(self, tid):
         self.docker.tools.tabs[tid].click()
         settle(self.docker)
@@ -104,6 +114,21 @@ class Hand(unittest.TestCase):
         self.press(tools.undo, (8, 8))
         self.release(tools.undo, (8, 8))
         self.assertEqual(tools.state.palettes, before)
+
+    # ---- keys ----
+
+    def test_the_arrows_are_not_krita_shortcuts_where_the_docker_uses_them(self):
+        d = self.docker
+        mix, light = self.open("mix"), self.open("light")
+        fields = (d.num_fields[0], d.value_field, light.findChildren(type(d.value_field))[0])
+        sliders = light.findChildren(self.widgets.QSlider)[:1]
+        for widget in (d.area, d.wheel, d.bar, mix.bar, *fields, *sliders):
+            with self.subTest(widget=type(widget).__name__):
+                self.assertTrue(self.keeps(widget, "Key_Up") or widget is mix.bar)
+                self.assertTrue(self.keeps(widget, "Key_Left"))
+                self.assertTrue(self.keeps(widget, "Key_Right", "ShiftModifier"))
+                if widget not in fields:  # there Ctrl goes from word to word
+                    self.assertFalse(self.keeps(widget, "Key_Left", "ControlModifier"))
 
 
 if __name__ == "__main__":

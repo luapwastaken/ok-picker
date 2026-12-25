@@ -35,7 +35,7 @@ from .qt import (
 )
 from .space import hex_of
 from .value import grey_of, value_of
-from .widgets import NumField, _faint, _halo, _ink, _role
+from .widgets import NumField, OwnKeys, _faint, _halo, _ink, _role
 
 GAP = 4
 CHIP, CHIP_GAP = 28, 3  # a swatch is at least this wide: a row too narrow for them splits into even rows
@@ -294,7 +294,7 @@ class Switch(QWidget):
         self.buttons[v].setChecked(True)
 
 
-class _Slider(QSlider):
+class _Slider(OwnKeys, QSlider):
     def wheelEvent(self, e):
         e.ignore()  # the docker scrolls; a slider on the way must not change
 

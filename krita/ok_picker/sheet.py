@@ -19,17 +19,18 @@ from .qt import (
 )
 from .toolkit import Switch, button
 from .toolstate import PARTS, PRESETS, TOOLS
-from .widgets import _faint, _ink, _role
+from .widgets import OwnKeys, _faint, _ink, _role
 
 PLACES = (("off", "Off"), ("tab", "Tab"), ("pinned", "Pinned"))
 
 
-class Grip(QWidget):
+class Grip(OwnKeys, QWidget):
     """Six dots to drag a row by. `moved(y)` is where the pointer is, in the grip; `stepped(-1 or 1)` a key."""
 
     moved = pyqtSignal(int)
     stepped = pyqtSignal(int)
     held = pyqtSignal(bool)
+    own_keys = frozenset((Qt.Key.Key_Up, Qt.Key.Key_Down))
 
     def __init__(self, name):
         super().__init__()
