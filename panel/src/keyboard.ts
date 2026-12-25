@@ -50,9 +50,8 @@ function pressEnds() {
   // after the click, which may open a menu or a field
   setTimeout(() => {
     if (pressing) return; // the next press is already under way, and its end is what counts
-    // the press put the caret in the middle of the value: typing is to replace it
-    const field = entered;
-    if (field && field === document.activeElement && field.selectionStart === field.selectionEnd) field.select();
+    // the press put the caret in the middle of the value, or with Shift held selected a part of it: typing is to replace all
+    if (entered && entered === document.activeElement) entered.select();
     entered = null;
     for (const then of waiting.splice(0)) then();
     report();

@@ -227,6 +227,27 @@ assert.ok(await isOpen('harmony'), 'and that click counts, too');
 assert.equal(await page.$('[role=alert]'), null);
 ok('a click while a field shows an error does what it was meant to do');
 
+// the first click into a field takes the whole value, whatever keys are held for Clip Studio
+const fresh = await open(browser, base, {
+  saved: { compact: 1 },
+  width: 220,
+  height: 700,
+  dsf: 1,
+  main: [220, 60, 40],
+});
+const [freshX, freshY] = await fresh.$eval('[aria-label="Value"]', (el) => {
+  const box = el.getBoundingClientRect();
+  return [box.x + box.width / 2, box.y + box.height / 2];
+});
+await fresh.keyboard.down('Shift');
+await fresh.mouse.click(freshX, freshY, { delay: 40 });
+await fresh.keyboard.up('Shift');
+await wait(80);
+await fresh.keyboard.type('40');
+assert.equal(await fresh.$eval('[aria-label="Value"]', (el) => el.value), '40');
+await fresh.close();
+ok('a click with Shift held selects the whole value, too');
+
 // 7. Clip Studio is busy for a moment after every colour: nothing is said about that, only about a long wait
 const report = (more) =>
   page.evaluate((colour) => window.cspPicker.onCspColor(colour), { index: 0, canSet: true, ...more });
