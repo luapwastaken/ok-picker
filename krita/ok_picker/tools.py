@@ -30,7 +30,7 @@ def shared_state():
 
         def changed():
             timer.start()
-            for d in list(registry.DOCKERS):
+            for d in registry.living(registry.DOCKERS):
                 d.tools.soon()
 
         state.on_change = changed

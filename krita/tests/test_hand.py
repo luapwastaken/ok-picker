@@ -336,6 +336,25 @@ class Hand(unittest.TestCase):
         shown = [c for c in self.docker.recent_row.cells if c]
         self.assertEqual(shown[0][1].lower(), self.session.recent[0])
 
+    def test_a_closed_window_leaves_the_docker_of_the_other_one_working(self):
+        """Krita deletes the docker and the actions of a window that is closed; the plugin still has them in its lists."""
+        sip = importlib.import_module(f"{QT}.sip")
+        registry = sys.modules["ok_picker.registry"]
+        second = sys.modules["ok_picker.docker"].Docker()
+        actions = [self.gui.QAction() if QT == "PyQt6" else self.widgets.QAction() for _ in range(2)]
+        for action in actions:
+            action.setCheckable(True)
+        registry.ACTIONS["value"] = list(actions)
+        sip.delete(second)
+        sip.delete(actions[0])
+        self.docker.hold_value.click()
+        self.assertEqual(self.errors, [])
+        self.assertTrue(self.docker.hold_value.isChecked())
+        self.assertTrue(actions[1].isChecked())
+        ramp = self.open("ramp")
+        self.assertEqual(self.errors, [])
+        self.assertTrue(ramp.isVisible())
+
 
 if __name__ == "__main__":
     unittest.main()

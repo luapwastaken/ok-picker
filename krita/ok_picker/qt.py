@@ -22,6 +22,7 @@ try:
         QPixmap,
         QPolygonF,
     )
+    from PyQt6.sip import isdeleted  # noqa: F401
     from PyQt6.QtWidgets import (  # noqa: F401
         QApplication,
         QButtonGroup,
@@ -64,6 +65,7 @@ except ImportError:
         QPixmap,
         QPolygonF,
     )
+    from PyQt5.sip import isdeleted  # noqa: F401
     from PyQt5.QtWidgets import (  # noqa: F401
         QAction,
         QApplication,

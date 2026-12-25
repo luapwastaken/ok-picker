@@ -5,6 +5,8 @@ import weakref
 
 from krita import Krita
 
+from .qt import isdeleted
+
 DOCKERS = weakref.WeakSet()
 TOOLS = {}  # what the colour tools share between dockers: their state, its timer, the last folder used
 ACTIONS = {}  # "value" / "hue" -> the Krita actions (one per window)
@@ -15,13 +17,18 @@ NAMES = {
 KEYS = {"value": "hold_value", "hue": "hold_hue"}
 
 
+def living(things):
+    """Those Qt still has. Closing a window of Krita's deletes its docker and its actions, while Python keeps its side."""
+    return [t for t in things if not isdeleted(t)]
+
+
 def is_on(which):
     return Krita.instance().readSetting("ok_picker", KEYS[which], "false") == "true"
 
 
 def set_hold(which, on):
     """Turn a hold on or off everywhere: the dockers that exist, and the saved setting for the ones to come."""
-    dockers = list(DOCKERS)
+    dockers = living(DOCKERS)
     if not dockers:
         Krita.instance().writeSetting("ok_picker", KEYS[which], "true" if on else "false")
     for d in dockers:
@@ -37,7 +44,7 @@ def sync():
     """Show the holds' state on their actions."""
     for which, actions in ACTIONS.items():
         on = is_on(which)
-        for action in actions:
+        for action in living(actions):
             if action.isChecked() != on:
                 action.blockSignals(True)
                 action.setChecked(on)
