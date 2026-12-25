@@ -18,8 +18,8 @@ sealed class ConnectionState {
     object Connected : ConnectionState()
 
     /**
-     * CSP answered the login with an error. PasswordMismatch and VersionMismatch end the attempts; ServerUnready is
-     * retried.
+     * CSP answered the login with an error, and there are no more attempts: PasswordMismatch, VersionMismatch, and any
+     * other but ServerUnready for a QR code just read. What is tried again is [Disconnected].
      */
     data class Refused(val reason: String) : ConnectionState()
     data class Disconnected(val reason: String) : ConnectionState()
@@ -81,7 +81,10 @@ class CspClient(
 
     @Volatile private var worker: Thread? = null
     private val wanted = AtomicReference<IntArray?>(null)
-    private val altWanted = AtomicReference<Boolean?>(null)
+
+    @Volatile private var altWanted = false
+
+    @Volatile private var altIsDown = false
     private var serial = 0L
 
     @Synchronized
@@ -102,7 +105,7 @@ class CspClient(
 
     /** Holds or releases Alt in CSP (DoModeChange). With a brush, CSP's default makes Alt its eyedropper. */
     fun holdAlt(down: Boolean) {
-        altWanted.set(down)
+        altWanted = down
         LockSupport.unpark(worker)
     }
 
@@ -117,7 +120,8 @@ class CspClient(
 
     fun close() {
         running = false
-        runCatching { socket?.close() }
+        // with Alt held the worker lets go of it first and closes then, or CSP would go on picking colours
+        if (!altIsDown) runCatching { socket?.close() }
         LockSupport.unpark(worker)
     }
 
@@ -138,10 +142,13 @@ class CspClient(
                     s.tcpNoDelay = true
                     val io = Io(BufferedInputStream(s.getInputStream()), BufferedOutputStream(s.getOutputStream()))
                     serial = 0
+                    val firstPairing = saved == null
                     val refused = login(io)
                     if (refused != null) {
-                        listener.safe { onConnection(ConnectionState.Refused(refused)) }
-                        if (refused != "ServerUnready") return
+                        if (isFinal(refused, firstPairing)) {
+                            return listener.safe { onConnection(ConnectionState.Refused(refused)) }
+                        }
+                        if (running) listener.safe { onConnection(ConnectionState.Disconnected("login: $refused")) }
                     } else {
                         up = true
                         listener.safe { onConnection(ConnectionState.Connected) }
@@ -160,6 +167,10 @@ class CspClient(
             }
         }
     }
+
+    /** A pairing that has worked is given up only when CSP says that its password is no longer good. */
+    private fun isFinal(refused: String, firstPairing: Boolean) = refused == "PasswordMismatch" ||
+        refused == "VersionMismatch" || (firstPairing && refused != "ServerUnready")
 
     // CSP stops listening while a client is connected, and listens on 0.0.0.0, so loopback works too (2a).
     // Loopback first: on the same tablet it answers at once, while a QR address can be stale after a Wi-Fi change.
@@ -207,35 +218,35 @@ class CspClient(
     private fun session(io: Io) {
         var last: ColorState? = null
         var canSet = true
+        var refused = false // the colour wanted, the last time it was sent
         var nextBeat = 0L
         var nextPoll = 0L
         var changedAt = 0L
         while (running) {
             // CSP refuses setters mid-stroke and under dialogs (canSet false): hold the latest colour until it frees up.
-            if (canSet) {
-                wanted.getAndSet(null)?.let { c ->
-                    io.request(
-                        "SetCurrentColor",
-                        JSONObject().put("IsColorTransparent", false).put("RGBColorR", c[0]).put("RGBColorG", c[1])
-                            .put("RGBColorB", c[2]).toString()
-                    )
+            val c = if (canSet) wanted.get() else null
+            if (c != null) {
+                refused = sendColor(io, c).type != TYPE_OK
+                if (refused) {
+                    canSet = false
+                    nextPoll = ms() + poll
+                } else {
+                    // forgotten only now, unless a newer one has come: a stroke just begun or a lost connection must not
+                    // swallow the last colour of a drag
+                    wanted.compareAndSet(c, null)
                 }
             }
-            altWanted.getAndSet(null)?.let { down ->
-                io.request(
-                    "DoModeChange",
-                    JSONObject().put("FlagShift", false).put("FlagControl", false).put("FlagAlt", true)
-                        .put("ProxyKeyboardEventKind", if (down) "KeyDown" else "KeyUp").toString()
-                )
-            }
+            if (altWanted != altIsDown) sendAlt(io, altWanted)
             val now = ms()
             if (now >= nextBeat) {
                 io.request("TellHeartbeat", "")
                 nextBeat = now + 1000
             }
             if (now >= nextPoll) {
-                readState(io)?.let { st ->
-                    canSet = st.canSet
+                readState(io)?.let { read ->
+                    canSet = read.canSet
+                    // the panel would take the old colour for CSP's choice while the new one still waits here
+                    val st = read.copy(canSet = read.canSet && !refused)
                     if (st != last) {
                         last = st
                         changedAt = now
@@ -246,12 +257,25 @@ class CspClient(
                 // poll fast while the colour is moving, and at the set interval once it settles.
                 nextPoll = now + if (now - changedAt < BURST_MS) FAST_POLL_MS else poll
             }
-            if ((wanted.get() == null || !canSet) &&
-                altWanted.get() == null
-            ) {
+            if ((wanted.get() == null || !canSet) && altWanted == altIsDown) {
                 LockSupport.parkNanos((minOf(nextBeat, nextPoll) - ms()).coerceAtLeast(1) * 1_000_000)
             }
         }
+        if (altIsDown) sendAlt(io, false)
+    }
+
+    private fun sendColor(io: Io, c: IntArray): Packet {
+        val detail = JSONObject().put("IsColorTransparent", false)
+            .put("RGBColorR", c[0]).put("RGBColorG", c[1]).put("RGBColorB", c[2])
+        return io.request("SetCurrentColor", detail.toString())
+    }
+
+    private fun sendAlt(io: Io, down: Boolean) {
+        val detail = JSONObject().put("FlagShift", false).put("FlagControl", false).put("FlagAlt", true)
+            .put("ProxyKeyboardEventKind", if (down) "KeyDown" else "KeyUp")
+        if (down) altIsDown = true // before CSP has it: a close in between must not cut the connection
+        io.request("DoModeChange", detail.toString())
+        altIsDown = down
     }
 
     private fun readState(io: Io): ColorState? {

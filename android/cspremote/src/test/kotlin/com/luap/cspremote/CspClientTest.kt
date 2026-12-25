@@ -211,8 +211,8 @@ class CspClientTest {
         host.refuse = "ServerUnready" // transient: retried
         val rec = Rec()
         fresh(rec)
-        await("refused") { ConnectionState.Refused("ServerUnready") in rec.conn }
         await("retry") { host.logins.size >= 2 }
+        assertTrue(rec.conn.none { it is ConnectionState.Refused })
         host.refuse = null
         await("connected") { ConnectionState.Connected in rec.conn }
     }
@@ -236,6 +236,51 @@ class CspClientTest {
         host.canSet = true // the stroke ends: the held colour goes out without another setColor
         await("held colour sent") { host.rgb.toList() == listOf(4, 5, 6) }
         assertEquals(1, host.colorsReceived.size)
+    }
+
+    @Test fun refusedColourIsSentAgain() {
+        val rec = Rec()
+        val c = fresh(rec)
+        await("connected") { rec.colors.isNotEmpty() }
+        host.colorErrors = 2 // a stroke began since the last poll
+        c.setColor(7, 8, 9)
+        await("the colour taken") { host.rgb.toList() == listOf(7, 8, 9) }
+        // while it waits, the old colour must not look like CSP's choice
+        assertTrue(rec.colors.filter { it.r == 10 }.drop(1).none { it.canSet })
+    }
+
+    @Test fun lastColourSurvivesALostConnection() {
+        val rec = Rec()
+        val c = fresh(rec)
+        await("connected") { rec.colors.isNotEmpty() }
+        host.dropOnColor = true
+        c.setColor(40, 50, 60)
+        await("the colour taken after the reconnect") { host.rgb.toList() == listOf(40, 50, 60) }
+        assertEquals(listOf("fresh", "reconnect"), host.logins.toList())
+    }
+
+    @Test fun failedLoginKeepsThePairing() {
+        val a = Rec()
+        val c1 = fresh(a)
+        await("connected") { ConnectionState.Connected in a.conn }
+        c1.close()
+        await("host free") { !host.connected }
+        host.loginErrors = 1
+        val b = Rec()
+        saved(b, a.password!!)
+        await("connected on the second try") { ConnectionState.Connected in b.conn }
+        assertTrue(b.conn.none { it is ConnectionState.Refused })
+    }
+
+    @Test fun closingLetsGoOfAlt() {
+        val rec = Rec()
+        val c = fresh(rec)
+        await("connected") { ConnectionState.Connected in rec.conn }
+        c.holdAlt(true)
+        await("Alt held") { host.altKeys.toList() == listOf("KeyDown") }
+        c.close()
+        await("host free") { !host.connected }
+        assertEquals(listOf("KeyDown", "KeyUp"), host.altKeys.toList())
     }
 
     @Test fun hostAcceptsOneClientAtATime() {

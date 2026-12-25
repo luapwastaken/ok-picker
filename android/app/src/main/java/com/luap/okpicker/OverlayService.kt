@@ -123,7 +123,6 @@ class OverlayService :
         destroyed = true
         DialogActivity.changed = null
         watch?.stop()
-        if (altHeld) client?.holdAlt(false)
         client?.close()
         main.removeCallbacksAndMessages(null)
         windows?.remove()
@@ -184,6 +183,8 @@ class OverlayService :
         "ECONNREFUSED" in raw ->
             "CSP isn't accepting the picker (connection refused on port ${store.port}). " +
                 "Is CSP open? After a restart of CSP, open Connect to smartphone once."
+
+        raw.startsWith("login") -> "CSP isn't ready for the picker yet ($raw)"
 
         "ETIMEDOUT" in raw || "timed out" in raw || "after 3000ms" in raw -> "CSP didn't answer in time ($raw)"
 
