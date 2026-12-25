@@ -599,6 +599,8 @@ class Docker(DockWidget):
     # ---- showing ----
 
     def refresh(self):
+        if self._syncing:
+            return  # a drag that ends because its surface is being hidden: the refresh under way shows what it did
         s = self.session
         self._syncing = True
         try:

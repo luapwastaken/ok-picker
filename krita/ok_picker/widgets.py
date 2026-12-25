@@ -132,7 +132,55 @@ class OwnKeys:
         return e.key() in self.own_keys and not e.modifiers() & others
 
 
-class Surface(OwnKeys, QWidget):
+class Dragged(OwnKeys, QWidget):
+    """Something to press with the left button and drag: `on_begin`, `_follow` for the press and each move, `on_end`. A
+    drag is also over when the widget goes from sight or is switched off in the middle: no release comes then."""
+
+    def __init__(self):
+        super().__init__()
+        self.on_begin = self.on_end = None
+        self._down = False
+
+    def _takes(self, _event):
+        """Whether a press here starts a drag."""
+        return True
+
+    def _follow(self, event):
+        raise NotImplementedError
+
+    def mousePressEvent(self, e):
+        if e.button() != Qt.MouseButton.LeftButton or not self._takes(e):
+            return
+        self._down = True
+        if self.on_begin:
+            self.on_begin()
+        self._follow(e)
+
+    def mouseMoveEvent(self, e):
+        if self._down:
+            self._follow(e)
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._let_go()
+
+    def _let_go(self):
+        if self._down:
+            self._down = False
+            if self.on_end:
+                self.on_end()
+
+    def hideEvent(self, e):
+        self._let_go()
+        super().hideEvent(e)
+
+    def changeEvent(self, e):
+        if e.type() == QEvent.Type.EnabledChange and not self.isEnabled():
+            self._let_go()
+        super().changeEvent(e)
+
+
+class Surface(Dragged):
     """An area or a plane: art scaled to the widget, a ring where the colour is, the pointer reported as (u, v) 0..1 from
     the left and the bottom. A plane (`axes`) also has tick labels and a crosshair."""
 
@@ -146,8 +194,7 @@ class Surface(OwnKeys, QWidget):
         self.crosshair = None  # None, 'both' or 'v' (a plane's lines through the colour)
         self.xticks = []  # [(fraction 0..1, label)]
         self.ylabels = ()  # top to bottom
-        self.on_begin = self.on_move = self.on_end = self.on_key = self.on_resize = None
-        self._down = False
+        self.on_move = self.on_key = self.on_resize = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         policy.setHeightForWidth(True)
@@ -198,25 +245,9 @@ class Surface(OwnKeys, QWidget):
             min(1.0, max(0.0, 1 - (pos.y() - r.top()) / r.height())),
         )
 
-    def mousePressEvent(self, e):
-        if e.button() != Qt.MouseButton.LeftButton:
-            return
-        self.setFocus(Qt.FocusReason.MouseFocusReason)
-        self._down = True
-        if self.on_begin:
-            self.on_begin()
+    def _follow(self, e):
         if self.on_move:
             self.on_move(*self._uv(e))
-
-    def mouseMoveEvent(self, e):
-        if self._down and self.on_move:
-            self.on_move(*self._uv(e))
-
-    def mouseReleaseEvent(self, e):
-        if self._down:
-            self._down = False
-            if self.on_end:
-                self.on_end()
 
     def keyPressEvent(self, e):
         d = {Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Up: (0, 1), Qt.Key.Key_Down: (0, -1)}.get(
@@ -271,7 +302,7 @@ class Surface(OwnKeys, QWidget):
             p.drawText(QPointF(r.left() - 4 - fm.horizontalAdvance(t), y + fm.ascent() / 2 - 1), t)
 
 
-class WheelSurface(OwnKeys, QWidget):
+class WheelSurface(Dragged):
     """The hue ring, red at the top and clockwise, with an area inside it. A press on the ring steers the hue (the angle
     from the centre, so a drag may leave the ring); a press in the area picks as an area does."""
 
@@ -282,7 +313,7 @@ class WheelSurface(OwnKeys, QWidget):
         self.u = self.v = 0.5
         self.hue = 0.0
         self.hue_locked = False
-        self.on_begin = self.on_hue = self.on_area = self.on_end = self.on_key = self.on_resize = None
+        self.on_hue = self.on_area = self.on_key = self.on_resize = None
         self._mode = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -319,23 +350,13 @@ class WheelSurface(OwnKeys, QWidget):
             min(1.0, max(0.0, 1 - (pos.y() - rect.top()) / rect.height())),
         )
 
-    def mousePressEvent(self, e):
-        if e.button() != Qt.MouseButton.LeftButton:
-            return
+    def _takes(self, e):
         geo, ox, oy = self.geometry_box()
         pos = event_pos(e)
-        hit = layout.wheel_hit(geo, pos.x() - ox, pos.y() - oy)
-        if hit is None or (hit == "ring" and self.hue_locked):
-            return
-        self.setFocus(Qt.FocusReason.MouseFocusReason)
-        self._mode = hit
-        if self.on_begin:
-            self.on_begin()
-        self.mouseMoveEvent(e)
+        self._mode = layout.wheel_hit(geo, pos.x() - ox, pos.y() - oy)
+        return self._mode == "area" or (self._mode == "ring" and not self.hue_locked)
 
-    def mouseMoveEvent(self, e):
-        if self._mode is None:
-            return
+    def _follow(self, e):
         geo, ox, oy = self.geometry_box()
         pos = event_pos(e)
         if self._mode == "ring":
@@ -343,12 +364,6 @@ class WheelSurface(OwnKeys, QWidget):
                 self.on_hue(layout.hue_at(geo, pos.x() - ox, pos.y() - oy))
         elif self.on_area:
             self.on_area(*self._uv(self.square_rect(geo, ox, oy), pos))
-
-    def mouseReleaseEvent(self, e):
-        if self._mode is not None:
-            self._mode = None
-            if self.on_end:
-                self.on_end()
 
     def keyPressEvent(self, e):
         d = {Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Up: (0, 1), Qt.Key.Key_Down: (0, -1)}.get(
@@ -387,7 +402,7 @@ class WheelSurface(OwnKeys, QWidget):
             p.drawRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5))
 
 
-class TrackBar(OwnKeys, QWidget):
+class TrackBar(Dragged):
     """A gradient track with a needle: the colours its number gives, the others held. Where sRGB has no colour a strip is
     clear, with a tick at each end of a run; a track bent short (chroma) is marked where its colours end."""
 
@@ -398,8 +413,7 @@ class TrackBar(OwnKeys, QWidget):
         self.frac = 0.0
         self.track = None
         self.reason = None  # why it doesn't drag
-        self.on_begin = self.on_drag = self.on_end = self.on_step = None
-        self._down = False
+        self.on_drag = self.on_step = None
         self._strip = None  # ((key, width), image, ends)
         self.setFixedHeight(18)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -424,24 +438,12 @@ class TrackBar(OwnKeys, QWidget):
         r = self.bar()
         return min(1.0, max(0.0, (event_pos(e).x() - r.left()) / r.width()))
 
-    def mousePressEvent(self, e):
-        if e.button() != Qt.MouseButton.LeftButton or self.reason:
-            return
-        self.setFocus(Qt.FocusReason.MouseFocusReason)
-        self._down = True
-        if self.on_begin:
-            self.on_begin()
-        self.mouseMoveEvent(e)
+    def _takes(self, _event):
+        return not self.reason
 
-    def mouseMoveEvent(self, e):
-        if self._down and self.on_drag:
+    def _follow(self, e):
+        if self.on_drag:
             self.on_drag(self._frac_at(e), bool(e.modifiers() & Qt.KeyboardModifier.AltModifier))
-
-    def mouseReleaseEvent(self, e):
-        if self._down:
-            self._down = False
-            if self.on_end:
-                self.on_end()
 
     def keyPressEvent(self, e):
         d = {Qt.Key.Key_Right: 1, Qt.Key.Key_Up: 1, Qt.Key.Key_Left: -1, Qt.Key.Key_Down: -1}.get(e.key())

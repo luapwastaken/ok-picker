@@ -136,6 +136,37 @@ class Hand(unittest.TestCase):
                 if widget not in fields:  # there Ctrl goes from word to word
                     self.assertFalse(self.keeps(widget, "Key_Left", "ControlModifier"))
 
+    # ---- drags ----
+
+    def test_another_button_does_not_end_a_drag(self):
+        area = self.docker.area
+        self.press(area, (40, 40))
+        self.mouse(area, "MouseButtonPress", (40, 40), button="RightButton")
+        self.mouse(area, "MouseButtonRelease", (40, 40), button="RightButton")
+        self.mouse(area, "MouseMove", (90, 60))
+        there = self.session.value
+        self.mouse(area, "MouseMove", (140, 60))
+        self.assertNotEqual(self.session.value, there)
+        self.release(area, (140, 60))
+        self.assertEqual(self.session._depth, 0)
+
+    def test_a_drag_is_over_when_its_surface_goes(self):
+        area = self.docker.area
+        cuts = {
+            "hidden": (self.docker.hide, self.docker.show),
+            "no document": (lambda: self.docker.canvasChanged(None), self.again),
+        }
+        for name, (cut, mend) in cuts.items():
+            self.press(area, (40, 40))
+            self.mouse(area, "MouseMove", (90, 60))
+            cut()
+            with self.subTest(name=name):
+                self.assertEqual(self.session._depth, 0)
+            mend()
+
+    def again(self):
+        self.docker.canvasChanged(self.docker.canvas())
+
     def test_the_arrows_on_the_mix_bar_show_in_recent(self):
         mix = self.open("mix")
         settle(self.docker)

@@ -19,12 +19,12 @@ from .qt import (
 )
 from .toolkit import Switch, button
 from .toolstate import PARTS, PRESETS, TOOLS
-from .widgets import OwnKeys, _faint, _ink, _role
+from .widgets import Dragged, _faint, _ink, _role
 
 PLACES = (("off", "Off"), ("tab", "Tab"), ("pinned", "Pinned"))
 
 
-class Grip(OwnKeys, QWidget):
+class Grip(Dragged):
     """Six dots to drag a row by. `moved(y)` is where the pointer is, in the grip; `stepped(-1 or 1)` a key."""
 
     moved = pyqtSignal(int)
@@ -34,6 +34,8 @@ class Grip(OwnKeys, QWidget):
 
     def __init__(self, name):
         super().__init__()
+        self.on_begin = lambda: self.held.emit(True)
+        self.on_end = lambda: self.held.emit(False)
         self.setFixedWidth(14)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -43,16 +45,8 @@ class Grip(OwnKeys, QWidget):
     def sizeHint(self):
         return QSize(14, 20)
 
-    def mousePressEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton:
-            self.held.emit(True)
-
-    def mouseMoveEvent(self, e):
-        if e.buttons() & Qt.MouseButton.LeftButton:
-            self.moved.emit(round(event_pos(e).y()))
-
-    def mouseReleaseEvent(self, _e):
-        self.held.emit(False)
+    def _follow(self, e):
+        self.moved.emit(round(event_pos(e).y()))
 
     def keyPressEvent(self, e):
         d = {Qt.Key.Key_Up: -1, Qt.Key.Key_Down: 1}.get(e.key())

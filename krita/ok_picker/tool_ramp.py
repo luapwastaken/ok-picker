@@ -18,7 +18,7 @@ from .qt import (
 )
 from .space import clamp, hex_of, turn_between, wrap
 from .toolkit import BandButton, Chips, Item, Pick, Slide, Switch, Words, button, columns, flow, qcolour, small_font
-from .widgets import NumField, _faint, _ink, _role
+from .widgets import Dragged, NumField, _faint, _ink, _role
 from .tool_base import MATERIAL_NAMES, Tool
 
 
@@ -70,11 +70,12 @@ class LightRow(QWidget):
         self.kelvin.set_value(colour_to_kelvin(r["light"]))
 
 
-class Curves(QWidget):
+class Curves(Dragged):
     """One channel through the ramp's steps; the column over a step drags its point up or down."""
 
     CHANNELS = (("Lightness", 0), ("Chroma", 1), ("Hue", 2))
     PAD, C_MAX, H_SPAN = 9, 0.4, 60
+    own_keys = frozenset()
 
     def __init__(self, tool):
         super().__init__()
@@ -99,15 +100,14 @@ class Curves(QWidget):
         u = clamp(self.unit(ch, self.steps[i].oklch), 0, 1)
         return QPointF((i + 0.5) / len(self.steps) * self.width(), self.PAD + (1 - u) * (self.height() - 2 * self.PAD))
 
-    def mousePressEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton and self.steps:
-            i = int(clamp(event_pos(e).x() / self.width() * len(self.steps), 0, len(self.steps) - 1))
-            self.drag = (self.steps[i], self.base, self.tool.host.ramp())
-            self.mouseMoveEvent(e)
+    def _takes(self, e):
+        if not self.steps:
+            return False
+        i = int(clamp(event_pos(e).x() / self.width() * len(self.steps), 0, len(self.steps) - 1))
+        self.drag = (self.steps[i], self.base, self.tool.host.ramp())
+        return True
 
-    def mouseMoveEvent(self, e):
-        if not self.drag:
-            return
+    def _follow(self, e):
         step, base, r = self.drag
         u = clamp(1 - (event_pos(e).y() - self.PAD) / (self.height() - 2 * self.PAD), 0, 1)
         l, c, h = step.oklch
@@ -120,9 +120,6 @@ class Curves(QWidget):
         )
         state = self.tool.state
         state.edit_step(r if state.ramp["follow"] else state.ramp, step.step, o)
-
-    def mouseReleaseEvent(self, _e):
-        self.drag = None
 
     def paintEvent(self, _event):
         p = QPainter(self)

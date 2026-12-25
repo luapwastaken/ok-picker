@@ -21,11 +21,11 @@ from .qt import (
 )
 from .space import clamp, hex_of
 from .toolkit import Chips, Item, Pick, Switch, Words, bands_icon, button, columns, flow, menu_button, popup, qcolour
-from .widgets import OwnKeys, Swatch, _faint, _halo, _ink, _role, draw_ring
+from .widgets import Dragged, Swatch, _faint, _halo, _ink, _role, draw_ring
 from .tool_base import Tool, WHITE
 
 
-class MixBar(OwnKeys, QWidget):
+class MixBar(Dragged):
     """The mix from one end to the other: a drag along it picks, and the diamond under it moves the middle."""
 
     BAR, MIDDLE = 26, 14
@@ -34,6 +34,7 @@ class MixBar(OwnKeys, QWidget):
     def __init__(self, tool):
         super().__init__()
         self.tool, self.stops, self.at, self.mid, self.mode = tool, [], None, 0.5, None
+        self.on_begin, self.on_end = self._begin, self._end
         self.setFixedHeight(self.BAR + self.MIDDLE)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -45,27 +46,26 @@ class MixBar(OwnKeys, QWidget):
     def _along(self, e):
         return clamp(event_pos(e).x() / max(1, self.width()), 0, 1)
 
-    def mousePressEvent(self, e):
-        if e.button() != Qt.MouseButton.LeftButton:
-            return
+    def _takes(self, e):
         self.mode = "bar" if event_pos(e).y() < self.BAR else "middle"
+        return True
+
+    def _begin(self):
         if self.mode == "bar":
             self.tool.host.docker.session.begin()
-        self.mouseMoveEvent(e)
 
-    def mouseMoveEvent(self, e):
+    def _follow(self, e):
         if self.mode == "bar":
             self.tool.mix_to(self._along(e))
-        elif self.mode == "middle":
+        else:
             self.tool.pin(mid=clamp(self._along(e), MID_MIN, MID_MAX))
 
-    def mouseReleaseEvent(self, _e):
+    def _end(self):
         if self.mode == "bar":
             self.tool.host.docker._end()
-        self.mode = None
 
     def mouseDoubleClickEvent(self, e):
-        if event_pos(e).y() >= self.BAR:
+        if e.button() == Qt.MouseButton.LeftButton and event_pos(e).y() >= self.BAR:
             self.tool.pin(mid=0.5)
         else:
             self.mousePressEvent(e)
