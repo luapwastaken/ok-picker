@@ -166,6 +166,9 @@ class PickerWindows(
             val edge = (8 * u).toInt()
             background = LayerDrawable(arrayOf(frame, swatch)).apply { setLayerInset(1, edge, edge, edge, edge) }
             contentDescription = "OK Picker"
+            addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                v.systemGestureExclusionRects = listOf(Rect(0, 0, v.width, v.height))
+            }
         }
         iconLp = overlay((40 * u).toInt(), (40 * u).toInt())
         placeIcon()
@@ -195,6 +198,8 @@ class PickerWindows(
                         wm.updateViewLayout(icon, iconLp)
                     }
                 }
+
+                MotionEvent.ACTION_CANCEL -> placeIcon()
 
                 MotionEvent.ACTION_UP -> if (moved) {
                     val s = screen
@@ -237,6 +242,7 @@ class PickerWindows(
         panel = FrameLayout(context).apply {
             addView(web, FrameLayout.LayoutParams(-1, -1))
             visibility = View.GONE
+            addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.systemGestureExclusionRects = sideGrips(v) }
             setOnTouchListener { _, e ->
                 if (e.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == "popup" && !floating && gesture == null) {
                     outsideAt = SystemClock.uptimeMillis()
@@ -258,6 +264,17 @@ class PickerWindows(
         panelLp = overlay(0, 0)
         placePanel()
         wm.addView(panel, panelLp)
+    }
+
+    /** At the edge of the screen Android's Back gesture would take the finger away from the grips, and Back goes to CSP. */
+    private fun sideGrips(panel: View): List<Rect> {
+        val wide = (20 * dp).toInt()
+        val middle = panel.height / 2
+        val reach = (60 * dp).toInt() // Android leaves 200 dp of each edge to the windows, the square's 40 among them
+        return listOf(
+            Rect(0, middle - reach, wide, middle + reach),
+            Rect(panel.width - wide, middle - reach, panel.width, middle + reach)
+        )
     }
 
     fun rebuildWeb() {
