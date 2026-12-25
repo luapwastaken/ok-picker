@@ -56,6 +56,10 @@ class Hand(unittest.TestCase):
         )
         self.widgets.QApplication.sendEvent(widget, event)
 
+    def type(self, widget, text):
+        for letter in text:
+            self.key(widget, "Key_" + letter, letter)
+
     def keeps(self, widget, name, *modifiers):
         """Whether the widget keeps a key from Krita's shortcuts."""
         held = self.Qt.KeyboardModifier.NoModifier
@@ -135,6 +139,65 @@ class Hand(unittest.TestCase):
                 self.assertTrue(self.keeps(widget, "Key_Right", "ShiftModifier"))
                 if widget not in fields:  # there Ctrl goes from word to word
                     self.assertFalse(self.keeps(widget, "Key_Left", "ControlModifier"))
+
+    # ---- fields ----
+
+    def test_a_click_that_slips_still_selects_the_number(self):
+        field = self.docker.num_fields[0]
+        self.press(field, (10, 8))
+        self.mouse(field, "MouseMove", (13, 8))
+        self.release(field, (13, 8))
+        self.assertEqual(field.selectedText(), field.text())
+        self.press(field, (4, 8))  # a second click puts the caret
+        self.release(field, (4, 8))
+        self.assertEqual(field.selectedText(), "")
+
+    def test_after_enter_the_keyboard_stays_in_the_number(self):
+        for style in ("square", "wheel", "sliders"):
+            self.docker.style_buttons[style].click()
+            settle(self.docker)
+            field = self.docker.num_fields[1]
+            self.press(field, (10, 8))
+            self.release(field, (10, 8))
+            self.type(field, "42")
+            self.key(field, "Key_Return")
+            settle(self.docker)
+            with self.subTest(style=style):
+                self.assertIs(self.docker.focusWidget(), field)
+                self.assertEqual((field.text(), field.selectedText()), ("42", "42"))
+
+    def test_enter_on_an_untouched_number_changes_nothing(self):
+        before = self.session.value
+        field = self.docker.num_fields[0]
+        self.press(field, (10, 8))
+        self.release(field, (10, 8))
+        self.key(field, "Key_Return")
+        self.assertEqual(self.session.value, before)
+
+    def test_a_fields_own_menu_leaves_what_is_typed(self):
+        popup, other = self.Qt.FocusReason.PopupFocusReason, self.Qt.FocusReason.OtherFocusReason
+        out = self.core.QEvent.Type.FocusOut
+        for field in (self.docker.num_fields[0], self.docker.colour_edit):
+            before = self.session.value
+            self.press(field, (10, 8))
+            self.release(field, (10, 8))
+            field.selectAll()
+            self.type(field, "77")
+            field.focusOutEvent(self.gui.QFocusEvent(out, popup))
+            with self.subTest(field=type(field).__name__):
+                self.assertEqual((field.text(), self.session.value), ("77", before))
+            field.focusOutEvent(self.gui.QFocusEvent(out, other))
+
+    def test_esc_puts_the_colour_code_back(self):
+        field = self.docker.colour_edit
+        code = field.text()
+        self.press(field, (10, 8))
+        self.release(field, (10, 8))
+        self.type(field, "77")
+        self.assertTrue(self.keeps(field, "Key_Escape"))
+        self.key(field, "Key_Escape")
+        self.assertEqual((field.text(), field.selectedText()), (code, code))
+        self.assertFalse(self.keeps(field, "Key_Escape"))
 
     # ---- drags ----
 

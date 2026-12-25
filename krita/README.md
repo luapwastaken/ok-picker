@@ -40,8 +40,8 @@ off and the docker says so.
   value at the same hue and chroma. **Hold hue** keeps the hue while you drag. **Match** sets this colour's value to
   Krita's background colour's or a recent colour's.
 - **Colour field:** type any colour (hex, `rgb()`, `hsl()`, `oklch()`, `color(display-p3 ...)`, a name, a
-  labelled hex, a list: the first colour wins) and press Enter. It shows the hex when idle, and says when it can't
-  read what you typed. **Copy** copies the colour to the clipboard in the format on the button; the arrow picks
+  labelled hex, a list: the first colour wins) and press Enter; Esc puts the hex back. It shows the hex when idle, and
+  says when it can't read what you typed. **Copy** copies the colour to the clipboard in the format on the button; the arrow picks
   another (Hex, RGB, HSL, OKLCH, OKLab, Display P3, Linear RGB, After Effects) and remembers it.
 - **Swatches:** the wide one is the colour Krita has; the small one is the colour before your last edit or outside
   pick (click to go back, click again to swap). **Tints** are the same hue at nine lightnesses (click one to set the
@@ -120,8 +120,8 @@ function: numbers to 1e-9, hexes, pixels and text byte for byte. The colour tool
 `scene`, `zones`, `km`, `mix`, `paintrecipe`, `layers`, `generate`, `variations`, `checks`, `names`, `palread`,
 `palwrite`, `extract`, `adjust`, `finish`, `lit`, `still`) is a port too, checked the same way against `tests/fixtures_tools.json`. The docker's logic that
 needs no Qt (`session`, `channels`, `layout`, `artcache`) is unit-tested here, and so is what the tools keep
-(`toolstate`). `test_tools_ui.py` drives the docker and its tools with a stand-in for Krita; it needs PyQt6 or PyQt5
-and is skipped without one. The Krita calls (`kritaio.py`) only run inside Krita.
+(`toolstate`). `test_tools_ui.py` and `test_hand.py` (clicks, keys and drags) work the docker and its tools with a stand-in
+for Krita; they need PyQt6 or PyQt5 and are skipped without one. The Krita calls (`kritaio.py`) only run inside Krita.
 
 Slow work (the layers, the paint recipes, the schemes, the checks, the colours of a picture, the lit object) runs in slices
 of a few milliseconds between Krita's own events (`toolkit.Jobs`), so nothing waits for it. While its light turns the

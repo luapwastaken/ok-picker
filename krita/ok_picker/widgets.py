@@ -24,7 +24,6 @@ from .qt import (
     QRectF,
     QSize,
     QSizePolicy,
-    QTimer,
     QWidget,
     Qt,
     event_pos,
@@ -503,7 +502,102 @@ class TrackBar(Dragged):
             p.drawRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5))
 
 
-class NumField(OwnKeys, QLineEdit):
+class TypeField(OwnKeys, QLineEdit):
+    """A box to type in. The click that puts the caret in it selects all of it, wherever it lands and however the hand
+    slips, so typing replaces what is there. Its own menu takes the keyboard only for a while: what is typed stays."""
+
+    own_keys = ARROWS | {Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape}
+
+    def __init__(self):
+        super().__init__()
+        self._edited = False
+        self._entered = False  # the keyboard has just come here: the first click selects all
+        self.textEdited.connect(self._on_edited)
+
+    def _on_edited(self, _t):
+        self._edited = True
+
+    def _show(self, text):
+        """Another text; where all of the one before was selected, all of it is again."""
+        if text == self.text():
+            return
+        whole = self.hasSelectedText() and self.selectedText() == self.text()
+        self.setText(text)
+        if whole:
+            self.selectAll()
+
+    def _put_back(self):
+        """Esc: what is typed goes, and the box shows what counts."""
+        raise NotImplementedError
+
+    def _left(self):
+        """The keyboard has gone elsewhere."""
+        raise NotImplementedError
+
+    def _is_own(self, e):
+        return super()._is_own(e) and (self._edited or e.key() != Qt.Key.Key_Escape)
+
+    def mousePressEvent(self, e):
+        super().mousePressEvent(e)
+        if self._entered:
+            self.selectAll()
+
+    def mouseMoveEvent(self, e):
+        if not self._entered:
+            super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._entered = False
+        super().mouseReleaseEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        if self._edited:
+            return super().mouseDoubleClickEvent(e)
+        self._entered = True
+        self.selectAll()
+
+    def keyPressEvent(self, e):
+        self._entered = False
+        if e.key() == Qt.Key.Key_Escape and self._edited:
+            self._put_back()
+            self.selectAll()
+        else:
+            super().keyPressEvent(e)
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        if e.reason() != Qt.FocusReason.PopupFocusReason:
+            self._entered = True
+            self.selectAll()
+
+    def focusOutEvent(self, e):
+        if e.reason() != Qt.FocusReason.PopupFocusReason:
+            self._left()
+        super().focusOutEvent(e)
+
+
+class ColourField(TypeField):
+    """The colour field: Enter commits, Esc puts the code back, and so does leaving it."""
+
+    left = pyqtSignal()
+
+    def show_code(self, code):
+        """Show `code`, unless someone is typing."""
+        if not self._edited:
+            self._show(code)
+
+    def taken(self):
+        """What was typed is the colour now."""
+        self._edited = False
+
+    def _left(self):
+        self._edited = False
+        self.left.emit()
+
+    _put_back = _left
+
+
+class NumField(TypeField):
     """A number box: Enter commits what is typed (an expression, with the unit allowed), Up and Down step it (Shift x10,
     a hue wraps), Esc puts the number back. `committed(value)` is a number the field accepted; `refused(text)` is why it did
     not."""
@@ -514,10 +608,8 @@ class NumField(OwnKeys, QLineEdit):
     def __init__(self, lo=0, hi=100, step=1, precision=0, unit="", wrap=False):
         super().__init__()
         self.value = 0.0
-        self._edited = False
         self.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.textEdited.connect(self._on_edited)
         self.configure(lo, hi, step, precision, unit, wrap)
 
     def configure(self, lo, hi, step, precision, unit="", wrap=False):
@@ -534,22 +626,29 @@ class NumField(OwnKeys, QLineEdit):
         """Show `v`, unless someone is typing."""
         self.value = v
         if not self._edited:
-            self.setText(self._text(v))
+            self._show(self._text(v))
 
-    def _on_edited(self, _t):
-        self._edited = True
+    def _put_back(self):
+        self._edited = False
+        self._show(self._text(self.value))
+
+    def _left(self):
+        if self._edited:
+            self._commit()
 
     def _commit(self):
         v, why = arith.read_field(
             self.text(), self.lo, self.hi, self.step, self.unit or None, self.precision, self.wrap
         )
-        self._edited = False
         if v is None:
-            self.setText(self._text(self.value))
+            self._put_back()
             self.refused.emit(why)
             return
+        self._take(v)
+
+    def _take(self, v):
         self.value = v
-        self.setText(self._text(v))
+        self._put_back()
         self.committed.emit(v)
 
     def _stepped(self, d, big):
@@ -557,21 +656,16 @@ class NumField(OwnKeys, QLineEdit):
         v = arith.step_field(
             self.value, typed, d, self.lo, self.hi, self.step, self.unit or None, self.precision, self.wrap, big
         )
-        self._edited = False
-        self.value = v
-        self.setText(self._text(v))
-        self.committed.emit(v)
+        self._take(v)
 
     def keyPressEvent(self, e):
         k = e.key()
         if k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self._commit()
+            if self._edited:
+                self._commit()
             self.selectAll()
         elif k in (Qt.Key.Key_Up, Qt.Key.Key_Down):
             self._stepped(1 if k == Qt.Key.Key_Up else -1, bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier))
-        elif k == Qt.Key.Key_Escape and self._edited:
-            self._edited = False
-            self.setText(self._text(self.value))
             self.selectAll()
         else:
             super().keyPressEvent(e)
@@ -582,15 +676,6 @@ class NumField(OwnKeys, QLineEdit):
             e.accept()
         else:
             e.ignore()
-
-    def focusInEvent(self, e):
-        super().focusInEvent(e)
-        QTimer.singleShot(0, self.selectAll)
-
-    def focusOutEvent(self, e):
-        if self._edited:
-            self._commit()
-        super().focusOutEvent(e)
 
 
 class Reflow(QWidget):

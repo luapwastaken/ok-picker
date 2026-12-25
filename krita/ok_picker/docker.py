@@ -17,7 +17,6 @@ from .qt import (
     QHBoxLayout,
     QIcon,
     QLabel,
-    QLineEdit,
     QMenu,
     QPixmap,
     QPushButton,
@@ -27,12 +26,11 @@ from .qt import (
     QToolButton,
     QVBoxLayout,
     QWidget,
-    pyqtSignal,
 )
 from .session import MODELS, PLANE_IDS, STYLES, Session
 from .sheet import PartsSheet
 from .tools import Tools
-from .widgets import NumField, Reflow, Surface, Swatch, SwatchRow, TrackBar, WheelSurface
+from .widgets import ColourField, NumField, Reflow, Surface, Swatch, SwatchRow, TrackBar, WheelSurface
 
 NO_DOCUMENT = "Open a document to pick colours."
 TOO_OLD = "Needs Krita 5.3.3 or later"
@@ -44,16 +42,6 @@ MAX_TIP = "Most chroma sRGB has here"
 KEEP = 24  # art kept per kind
 # a checked button must read at a glance in any theme: the theme's own selection colours, from the palette
 CHECKED = "QToolButton:checked { background-color: palette(highlight); color: palette(highlighted-text); }"
-
-
-class ColourField(QLineEdit):
-    """The colour field: Enter commits; losing focus puts the hex back."""
-
-    left = pyqtSignal()
-
-    def focusOutEvent(self, e):
-        super().focusOutEvent(e)
-        self.left.emit()
 
 
 class ChannelRow:
@@ -118,7 +106,6 @@ class Docker(DockWidget):
         self._view = None  # the View wrapper foregroundColorChanged is connected on: keep it alive
         self._usable = False
         self._syncing = False
-        self._colour_dirty = False
         self._tint_colours = []
         self.arts = artcache.LRU(KEEP)
         self.session = Session(_Io(self), Krita.instance())
@@ -334,7 +321,6 @@ class Docker(DockWidget):
         row.setSpacing(4)
         self.colour_edit = ColourField()
         self.colour_edit.setToolTip("Type any colour: hex, rgb(), hsl(), oklch(), a name ...")
-        self.colour_edit.textEdited.connect(lambda _t: setattr(self, "_colour_dirty", True))
         self.colour_edit.returnPressed.connect(self._on_colour)
         self.colour_edit.left.connect(self._colour_left)
         self.copy_button = QToolButton()
@@ -530,13 +516,12 @@ class Docker(DockWidget):
         s = self.session
         ok = s.set_text(self.colour_edit.text())
         if ok:
-            self._colour_dirty = False
+            self.colour_edit.taken()
         self.refresh()
         if ok:
             self.colour_edit.selectAll()
 
     def _colour_left(self):
-        self._colour_dirty = False
         self.session.message = None
         self.refresh()
 
@@ -645,14 +630,13 @@ class Docker(DockWidget):
         elif ok:
             self._update_plane()
         if sq or wh:
-            for i, lab in enumerate(self.num_labels):
-                lab.setVisible(False)
-                self.num_fields[i].setVisible(False)
-            for i, ch in enumerate(s.fields()):
+            fields = s.fields()
+            for i in range(len(self.num_fields)):  # one that stays is never hidden, or it loses the keyboard
+                self.num_labels[i].setVisible(i < len(fields))
+                self.num_fields[i].setVisible(i < len(fields))
+            for i, ch in enumerate(fields):
                 self.num_labels[i].setText(ch.label)
-                self.num_labels[i].setVisible(True)
                 f = self.num_fields[i]
-                f.setVisible(True)
                 f.configure(ch.lo, ch.hi, ch.step, ch.precision, ch.unit, ch.wrap)
                 f.set_value(ch.value)
         if rows:
@@ -670,8 +654,7 @@ class Docker(DockWidget):
         self.hold_hue.setChecked(s.state.hue_lock)
         self.value_field.set_value(s.value_pct())
         # the colour, the notes, the swatches
-        if not self._colour_dirty:
-            self.colour_edit.setText(s.hex())
+        self.colour_edit.show_code(s.hex())
         for fid, a in self.copy_actions.items():
             a.setChecked(fid == s.copy_format)
         label = dict(COPY_FORMATS)[s.copy_format]
