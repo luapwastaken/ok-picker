@@ -42,6 +42,23 @@ class Palettes(Same):
         self.assertEqual(data[30:38], b"mimetype")
         self.assertEqual(data[38:65], b"application/x-krita-palette")
 
+    def test_a_kpl_opens_in_the_order_it_was_saved_in(self):
+        def ramp(name):
+            return [palwrite.Swatch(f"{name} {i}", (0.4 + i / 10, 0.1, 20), name, i) for i in range(3)]
+
+        def loose(name):
+            return [palwrite.Swatch(name, (0.3, 0.05, 200))]
+
+        for parts in (
+            [ramp("A"), ramp("B"), loose("last")],
+            [ramp("A"), loose("middle"), ramp("B")],
+            [loose("first"), ramp("A"), ramp("B")],
+        ):
+            swatches = [s for part in parts for s in part]
+            _, found = palread.read("kpl", palwrite.kpl("P", swatches), "File")
+            with self.subTest(parts=[part[0].name for part in parts]):
+                self.assertEqual([n.split(" / ")[-1] for n, _ in found], [s.name for s in swatches])
+
     def test_readers(self):
         def cases():
             for ext, data, name, want in T["readers"]:

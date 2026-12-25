@@ -2,6 +2,7 @@
 writer takes a name and `Swatch`es and gives bytes."""
 
 import io
+import itertools
 import json
 import math
 import re
@@ -140,10 +141,12 @@ def _attr(s):
 
 
 def kpl(name, swatches):
-    """Each ramp a group laid out light to dark; the colours in no ramp fill the palette's own group. Krita looks for the
-    mimetype in the raw bytes, so that entry comes first and stored; it drops swatches where a group has no `rows`, and
-    refuses the file on an empty profiles.xml."""
+    """Each ramp a group laid out light to dark; the colours in no ramp fill the palette's own group. That one has no name,
+    and Krita shows it first; it is written where its first colour stands, so that the file opens in the same order here.
+    Krita looks for the mimetype in the raw bytes, so that entry comes first and stored; it drops swatches where a group has
+    no `rows`, and refuses the file on an empty profiles.xml."""
     loose = [s for s in swatches if s.group is None]
+    before_loose = {s.group for s in itertools.takewhile(lambda s: s.group is not None, swatches)}
     ramps = _sets(name, [s for s in swatches if s.group is not None])
     columns = min(4096, max(1, min(_ROW, len(loose)), *(len(g) for _, g in ramps)))
 
@@ -155,11 +158,7 @@ def kpl(name, swatches):
             yield f'{pad} <Position row="{i // width}" column="{i % width}"/>'
             yield f"{pad}</ColorSetEntry>"
 
-    lines = [
-        f'<ColorSet version="2.0" name="{_attr(name.strip() or "Palette")}" comment="" columns="{columns}" '
-        f'rows="{math.ceil(len(loose) / _ROW)}">',
-        *entries(loose, _ROW, " "),
-    ]
+    parts = []
     taken = set()
     for title, group in ramps:
         base = unique = _xml_text(title) or "Ramp"
@@ -167,10 +166,14 @@ def kpl(name, swatches):
         while unique in taken:  # Krita merges groups of one name
             unique, n = f"{base} {n}", n + 1
         taken.add(unique)
-        lines.append(f' <Group name="{_attr(unique)}" rows="{math.ceil(len(group) / columns)}">')
-        lines += entries(sorted(group, key=lambda s: s.step), columns, "  ")
-        lines.append(" </Group>")
-    xml = "\n".join([*lines, "</ColorSet>", ""])
+        start = f' <Group name="{_attr(unique)}" rows="{math.ceil(len(group) / columns)}">'
+        parts.append([start, *entries(sorted(group, key=lambda s: s.step), columns, "  "), " </Group>"])
+    parts.insert(len(before_loose), entries(loose, _ROW, " "))
+    head = (
+        f'<ColorSet version="2.0" name="{_attr(name.strip() or "Palette")}" comment="" columns="{columns}" '
+        f'rows="{math.ceil(len(loose) / _ROW)}">'
+    )
+    xml = "\n".join([head, *itertools.chain(*parts), "</ColorSet>", ""])
     return _zip(
         [
             ("mimetype", b"application/x-krita-palette", zipfile.ZIP_STORED),
