@@ -4,7 +4,7 @@ refreshed only while its tab is open. Nothing here touches the document."""
 
 from krita import Krita
 from . import kritaio, registry, toolstate
-from .qt import QApplication, QHBoxLayout, QPoint, Qt, QTimer, QToolButton, QVBoxLayout, QWidget
+from .qt import QApplication, QHBoxLayout, QPoint, Qt, QTimer, QVBoxLayout, QWidget
 from .models import hex_to_oklch
 from .session import from_rgb16
 from .toolkit import Item, Jobs, Words, button, flow
@@ -40,13 +40,6 @@ def shared_state():
     return state
 
 
-class Undo(QToolButton):
-    """It comes up where something else may just have been pressed: the second press of that double click is not for it."""
-
-    def mouseDoubleClickEvent(self, e):
-        e.accept()
-
-
 class Tools(QWidget):
     """The tabs and the open tool. A pinned tool sits among the picker's parts, and the line that says what just happened
     (`notice`) at the docker's lower edge: the docker puts them there."""
@@ -67,7 +60,10 @@ class Tools(QWidget):
         col = self.column = QVBoxLayout(self)
         col.setContentsMargins(0, 4, 0, 0)
         col.setSpacing(6)
-        self.tabs = {tid: button(label, lambda t=tid: self.press(t), True, wide=True) for tid, label in toolstate.TOOLS}
+        self.tabs = {
+            tid: button(label, lambda t=tid: self.press(t), True, wide=True, once=True)
+            for tid, label in toolstate.TOOLS
+        }
         self.tab_row = flow([*self.tabs.values(), button("⋯", docker.show_sheet, tip="Parts")], fill=True, gap=2)
         col.addWidget(self.tab_row)
         col.addStretch(1)
@@ -75,9 +71,7 @@ class Tools(QWidget):
         row = QHBoxLayout(self.notice)
         row.setContentsMargins(4, 0, 4, 4)
         self.notice_words = Words()
-        self.undo = Undo()
-        self.undo.setText("Undo")
-        self.undo.clicked.connect(lambda _c=False: self._undo())
+        self.undo = button("Undo", self._undo, once=True)
         row.addWidget(self.notice_words, 1)
         row.addWidget(self.undo)
         self.notice.hide()

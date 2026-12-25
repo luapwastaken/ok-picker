@@ -286,7 +286,7 @@ def run_room(hand):
 
 
 def run_opened(hand):
-    """A tool opened by its tab in a low docker comes into sight, and a double click on the tab presses nothing else."""
+    """A tool opened by its tab in a low docker comes into sight. A double click on the tab is one press, on nothing else."""
     ask, d = hand.on_gui, live.D
     ask(lambda: floating(260, 420))
     for tid, tab in d.tools.tabs.items():
@@ -304,8 +304,8 @@ def run_opened(hand):
         hand.click(point, hold=0.03)
         hand.click(point, hold=0.03)
         hand.rest(0.35)
-        same = ask(lambda: d.tools.state.tabs["open"]) == tid and ask(live.S.hex) == before
-        check("%s: its tab pressed twice in a row leaves all as it was" % tid, same)
+        now = (ask(lambda: d.tools.state.tabs["open"]), ask(live.S.hex))
+        check("%s: a double click on its tab closes it and picks no colour" % tid, now == (None, before), now)
     ask(lambda: floating(340, 900))
 
 

@@ -150,7 +150,6 @@ def run_quick(hand):
     for name, w, read in (
         ("Hold hue", d.hold_hue, lambda: d.hold_hue.isChecked()),
         ("Hold value", d.hold_value, lambda: d.hold_value.isChecked()),
-        ("the Harmony tab", d.tools.tabs["harmony"], lambda: d.tools.state.tabs["open"]),
     ):
         was = ask(read)
         bring(hand, w)

@@ -186,6 +186,16 @@ class Hand(unittest.TestCase):
         self.wait(0.4)
         self.assertEqual(self.docker.tools.minimumHeight(), 0)
 
+    def test_a_double_click_on_a_tab_is_one_press(self):
+        tools = self.docker.tools
+        tab = tools.tabs["mix"]
+        for opened in ("mix", None):
+            self.press(tab, (10, 8))
+            self.release(tab, (10, 8))
+            self.mouse(tab, "MouseButtonDblClick", (10, 8))
+            self.release(tab, (10, 8))
+            self.assertEqual(tools.state.tabs["open"], opened)
+
     def test_a_shorter_tool_opens_right_under_the_tabs(self):
         self.open("light")
         self.docker.tools.tabs["vary"].click()

@@ -159,8 +159,16 @@ def _beside(button, height):
 # ── buttons ─────────────────────────────────────────────────────────────────────────────────────
 
 
-def button(text, fn, checkable=False, tip="", wide=False):
-    b = QToolButton()
+class Once(QToolButton):
+    """A double click on it is one press; and where it comes up under something just pressed, the second press of that double
+    click is not for it."""
+
+    def mouseDoubleClickEvent(self, e):
+        e.accept()
+
+
+def button(text, fn, checkable=False, tip="", wide=False, once=False):
+    b = Once() if once else QToolButton()
     b.setText(text)
     b.setToolTip(tip)
     b.setCheckable(checkable)
