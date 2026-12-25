@@ -354,6 +354,11 @@ await ts.tap(...(await middle('.chex input')));
 await settle();
 assert.equal(await typingIn(), 'Colour');
 assert.equal(await page.evaluate(() => window.gaps), 0, 'the focus goes from one field right to the other');
+assert.equal(
+  await page.evaluate(() => document.activeElement.enterKeyHint),
+  'done',
+  "Android's keyboard ends the typing here, instead of going on to a field far down in a tool",
+);
 await page.keyboard.type('#00ff88');
 const [titleX, titleY] = await middle('.title .tab');
 await ts.touchStart(titleX, titleY);
