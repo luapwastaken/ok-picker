@@ -249,6 +249,26 @@ const theme = async (t) => {
   }, t);
   await wait(200);
 };
+await press(panel, 'Ramp');
+for (const look of ['darkest', 'dark', 'light', 'lightest']) {
+  await theme(look);
+  const contrast = await panel.evaluate(() => {
+    const ink = document.createElement('canvas').getContext('2d');
+    const luminance = (colour) => {
+      ink.fillStyle = colour;
+      ink.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...ink.getImageData(0, 0, 1, 1).data].map((v) => (v / 255) ** 2.2);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const track = document.querySelector('.slide > div > span + div > i');
+    const both = [getComputedStyle(track), getComputedStyle(document.querySelector('.body').parentElement)].map(
+      (look) => luminance(look.backgroundColor),
+    );
+    return (Math.max(...both) + 0.05) / (Math.min(...both) + 0.05);
+  });
+  assert.ok(contrast > 1.35, `${look}: a slider's track shows on the panel (${contrast.toFixed(2)})`);
+}
+await press(panel, 'Palette');
 await theme('lightest');
 assert.equal(await panel.evaluate(() => document.documentElement.dataset.theme), 'light');
 if (process.argv[2])

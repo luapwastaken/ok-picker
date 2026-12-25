@@ -40,7 +40,8 @@
   --shadow: rgba(0, 0, 0, 0.55);
   --highlight: rgba(255, 255, 255, 0.05);
   --scrim: rgba(0, 0, 0, 0.45);
-  --track: #333333;
+  /* of the panel’s own colour, which the program sets: a fixed grey is not to be seen on some */
+  --track: color-mix(in oklab, var(--module), black 40%);
   --rule: #313131;
   --edge: rgba(0, 0, 0, 0.42);
   --on-content-bg: rgba(0, 0, 0, 0.38);
