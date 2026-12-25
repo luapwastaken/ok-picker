@@ -163,36 +163,34 @@ async function dragWithTheMouseTaken() {
   assert.ok(Math.abs((await value()) - 180) < 6, `and the next drag works: ${await value()}`);
 }
 
-/** the browser gives a finger's touch to what can be tapped near it: what is dragged has to keep its own */
-async function fingersOnDrags() {
+/** the browser gives a finger's touch to what can be tapped near it: a small handle beside a button has to keep its own */
+async function fingersOnHandles() {
   const page = await panel({ state: 'platform=android' });
   await page.setViewport({ width: 320, height: 1500, isMobile: true, hasTouch: true });
   await page.waitForSelector('.tabs [role=tab]');
-  await press(page, 'Square');
-  await press(page, 'Mix');
-  await page.evaluate(() => {
-    const note = (event) => {
-      window.touched = event.target;
-      event.stopImmediatePropagation();
-    };
-    addEventListener('pointerdown', note, { capture: true });
-  });
   const session = await page.createCDPSession();
   const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
-  for (const dragged of ['.gmid', '[data-track="H"]', '.grip[data-edge="right"]']) {
-    const box = await (await page.waitForSelector(dragged, { timeout: 5000 })).boundingBox();
+  /** the places on the handle, across and down, from which the finger got something else */
+  const lostBy = async (handle) => {
+    const box = await (await page.waitForSelector(handle, { timeout: 5000 })).boundingBox();
     const lost = [];
     for (const across of [0.1, 0.3, 0.5, 0.7, 0.9]) {
       for (const down of [0.2, 0.5, 0.8]) {
         const [x, y] = [box.x + box.width * across, box.y + box.height * down];
         await touch('touchStart', [{ x, y, radiusX: FINGERTIP, radiusY: FINGERTIP }]);
         await touch('touchCancel', []);
-        const kept = await page.evaluate((selector) => !!window.touched.closest(selector), dragged);
+        const kept = await page.evaluate((selector) => !!window.touched.closest(selector), handle);
         if (!kept) lost.push(`${across} across, ${down} down`);
       }
     }
-    assert.deepEqual(lost, [], `${dragged} loses the finger to what is beside it`);
-  }
+    return lost;
+  };
+  await page.evaluate(() => addEventListener('pointerdown', (event) => (window.touched = event.target), true));
+  await press(page, 'Mix');
+  assert.deepEqual(await lostBy('.gmid'), [], 'the midpoint of Mix loses the finger to what is beside it');
+  await press(page, 'Palette menu');
+  await press(page, 'Panel parts…');
+  assert.deepEqual(await lostBy('.pgrip'), [], 'the handle of a row loses the finger to what is beside it');
 }
 
 /** the host moves the window with the first finger: a second one on the title or an edge must not start that */
@@ -219,7 +217,7 @@ async function secondFingerOnTheTitle() {
 }
 
 const checks = {
-  'a finger on what is dragged gets it': fingersOnDrags,
+  'a finger on a small handle gets it': fingersOnHandles,
   'a second finger on the title moves no window': secondFingerOnTheTitle,
   'a drag goes on when another window takes the mouse': dragWithTheMouseTaken,
   'no colour the oldest web view does not know': nothingTooNew,
