@@ -47,7 +47,7 @@ PART_IDS = tuple(i for i, _ in PARTS + TOOLS)
 # what a layout starts from: the parts shown, and the tools behind tabs
 PRESETS = {
     "full": (tuple(i for i, _ in PARTS if i != "sliders"), TOOL_IDS),
-    "compact": (("area", "holds", "hex"), TOOL_IDS),
+    "compact": (("area", "holds", "hex", "current", "recent"), TOOL_IDS),
     "minimal": (("area",), ()),
 }
 LAYER_KEYS = ("rim", "mood", "light", "shadow2", "shadow", "cast")
