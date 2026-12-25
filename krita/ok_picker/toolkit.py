@@ -243,9 +243,12 @@ class Pick(Drawn):
 class BandButton(Drawn):
     """Rows of colours side by side, with a caption under them."""
 
+    MARGIN, TOP, GAP = 5, 4, 2
+
     def __init__(self, fn, checkable=False, band=11):
         super().__init__()
         self.rows, self.caption, self.band, self.faded = [], "", band, False
+        self.pressed_colour = None  # the one under the pointer when it was pressed with the mouse
         self.setCheckable(checkable)
         self.clicked.connect(lambda _c=False: fn(self))
 
@@ -256,9 +259,26 @@ class BandButton(Drawn):
             self.updateGeometry()
             self.update()
 
+    def colour_at(self, point):
+        """The colour at a point, or None beside them."""
+        row, below = divmod(point.y() - self.TOP, self.band + self.GAP)
+        along = (point.x() - self.MARGIN) / max(1, self.width() - 2 * self.MARGIN)
+        if not (0 <= row < len(self.rows) and below < self.band and 0 <= along < 1):
+            return None
+        colours = self.rows[int(row)]
+        return colours[int(along * len(colours))]
+
+    def mousePressEvent(self, e):
+        self.pressed_colour = self.colour_at(event_pos(e))
+        super().mousePressEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        super().mouseReleaseEvent(e)
+        self.pressed_colour = None
+
     def sizeHint(self):
         words = self.fontMetrics().height() + 2 if self.caption else 0
-        return QSize(80, 8 + max(1, len(self.rows)) * (self.band + 2) - 2 + words)
+        return QSize(80, 2 * self.TOP + max(1, len(self.rows)) * (self.band + self.GAP) - self.GAP + words)
 
     def minimumSizeHint(self):
         return QSize(40, self.sizeHint().height())
@@ -266,12 +286,12 @@ class BandButton(Drawn):
     def draw(self, p, ink):
         if self.faded:
             p.setOpacity(0.4)
-        y = 4
+        y, width = self.TOP, self.width() - 2 * self.MARGIN
         for colours in self.rows:
-            paint_bands(p, QRectF(5, y, self.width() - 10, self.band), colours)
-            y += self.band + 2
+            paint_bands(p, QRectF(self.MARGIN, y, width, self.band), colours)
+            y += self.band + self.GAP
         if self.caption:
-            self.words(p, QRectF(5, y, self.width() - 10, self.fontMetrics().height()), self.caption, ink)
+            self.words(p, QRectF(self.MARGIN, y, width, self.fontMetrics().height()), self.caption, ink)
 
 
 class Switch(QWidget):

@@ -86,7 +86,8 @@ Square and the Wheel.
   colour vision see it, with the colours that come too close; **Fix** moves their values apart, **Ignore** leaves a grey
   pair alone, and **Min ΔE** and **Min value** say how close is too close. **Print** gives the current colour as ≈CMYK,
   whether sRGB and P3 have it, and the nearest Riso ink; **Map into sRGB** brings in the palette's colours outside it.
-- **Vary:** other colour schemes, or other lights, for what you have. **More like this** goes on from the chosen one,
+- **Vary:** other colour schemes, or other lights, for what you have. A click on a colour in a card paints with it and
+  chooses the card. **More like this** goes on from the chosen one,
   **Subjects** says what is in the picture, **Locks** keeps a ramp as it is, **Use** makes a palette of it.
 
 ### Keys

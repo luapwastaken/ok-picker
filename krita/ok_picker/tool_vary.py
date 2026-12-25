@@ -61,7 +61,10 @@ class VaryTool(Tool):
         self._go(path=[], **patch)
 
     def _choose(self, b):
+        """A press on one of the card's colours paints with it, too; the ramp the cards are made from stays."""
         self.at = self.cell_buttons.index(b)
+        if b.pressed_colour:
+            self.host.take("ramp", self.host.ramp()["base"], b.pressed_colour)
         self.refresh()
 
     def _add(self, p):
