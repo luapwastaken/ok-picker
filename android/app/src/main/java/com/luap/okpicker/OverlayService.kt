@@ -140,6 +140,7 @@ class OverlayService :
     private fun connect() {
         client?.close()
         client = null
+        status = JSONObject().put("state", "connecting")
         if (!store.paired) {
             onConnection(ConnectionState.Unpaired)
             return
@@ -152,6 +153,8 @@ class OverlayService :
 
     override fun onConnection(state: ConnectionState) = main.post {
         if (destroyed) return@post
+        // tried again every few seconds while CSP is away: the reason stays on screen, and the panel keeps its height
+        if (state == ConnectionState.Connecting && status.optString("state") == "disconnected") return@post
         if (state == ConnectionState.Connected) pairNote = null
         status = when (state) {
             // the last pairing's failure stays on screen until a pairing works
