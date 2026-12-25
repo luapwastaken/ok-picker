@@ -1115,6 +1115,15 @@ if (wanted('small')) {
 }
 
 // ── nothing runs off the side at the narrowest widths ──
+const lowForAFinger = (page) =>
+  page.$$eval('.tool button', (all) => {
+    const FINGER = 26;
+    return all
+      .map((el) => ({ name: el.ariaLabel || el.textContent, height: Math.round(el.getBoundingClientRect().height) }))
+      .filter(({ height }) => height > 0 && height < FINGER)
+      .map(({ name, height }) => `"${name}" ${height}px`);
+  });
+
 if (wanted('widths')) {
   for (const [q, width] of [
     ['docked=1', 180],
@@ -1162,6 +1171,13 @@ if (wanted('widths')) {
       if (over.length) {
         console.log(`over the side: ${q} ${width}px ${t} ${sub ?? ''}: ${over}`);
         process.exitCode = 1;
+      }
+      if (q.includes('android')) {
+        const low = await lowForAFinger(page);
+        if (low.length) {
+          console.log(`too low for a finger: ${q} ${width}px ${t} ${sub ?? ''}: ${low}`);
+          process.exitCode = 1;
+        }
       }
     }
     await done(page, q);

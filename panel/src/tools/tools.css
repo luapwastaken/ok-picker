@@ -561,6 +561,9 @@
   text-align: left;
   white-space: nowrap;
 }
+[data-platform='android'] .zone {
+  min-height: var(--ib-xs);
+}
 .zone:hover,
 .zone:active {
   background: var(--well);
@@ -725,6 +728,10 @@
 .pair2 .chip {
   width: 22px;
   height: 18px;
+}
+[data-platform='android'] .pair2 .chip {
+  width: 26px;
+  height: var(--ib-xs);
 }
 .pair2 small {
   margin-left: 5px;
