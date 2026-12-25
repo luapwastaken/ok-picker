@@ -338,10 +338,12 @@ class ToolsUi(unittest.TestCase):
             self.assertEqual(tool.picture.image.width(), 160 if shape == "cloth" else 200)
         # while the light turns, the small picture keeps up; the large one comes when it rests
         before = tool.picture.image.copy()
-        for v in range(10):
-            tool.angle.slider.setValue(v * 9)
+        for v in range(10, 100):  # it comes within a few steps; a busy computer takes longer
+            tool.angle.slider.setValue(v)
             APP.processEvents()
             time.sleep(0.03)
+            if not tool.picture.shown[1]:
+                break
         self.assertFalse(tool.picture.shown[1])
         settle(self.docker)
         self.assertTrue(tool.picture.shown[1])

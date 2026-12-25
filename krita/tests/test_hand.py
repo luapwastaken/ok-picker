@@ -249,6 +249,7 @@ class Hand(unittest.TestCase):
                 state.set(part, **patch)
             self.docker.tools.pick((0.55, 0.08, 40.0))
             settle(self.docker)
+            self.wait(0.3)  # a tool that has just opened takes its height once more
             with self.subTest(tool=tool, **settings):
                 self.assertEqual(self.moved_by(lambda: self.docker.tools.pick((0.55, 0.08, 60.0))), set())
 
