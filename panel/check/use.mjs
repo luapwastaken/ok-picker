@@ -116,7 +116,54 @@ async function twiceWithAFinger() {
   assert.equal(await tab.evaluate((element) => element.getAttribute('aria-selected')), 'true', 'it stays open');
 }
 
+/** Another window takes the mouse in the middle of a drag: Clip Studio does when it is made active */
+const takeTheMouse = (page, selector) =>
+  page.$eval(selector, (element) => {
+    for (const id of [1, 2, 3]) if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
+  });
+
+async function dragWithTheMouseTaken() {
+  const page = await panel({ width: 260, height: 640 });
+  await press(page, 'Sliders');
+  const red = '.parea [data-track]';
+  const box = await page.$eval(red, (element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y: y + height / 2, width };
+  });
+  const value = () => page.$eval('.parea .pnums input, .parea input', (field) => Number(field.value));
+  const to = (share) => page.mouse.move(box.x + box.width * share, box.y, { steps: 3 });
+  await to(0.2);
+  await page.mouse.down();
+  await to(0.3);
+  await takeTheMouse(page, red);
+  await to(0.8);
+  const far = await value();
+  await page.mouse.up();
+  await to(0.4);
+  assert.ok(far > 270, `the drag goes on while the button is held: ${far} of 360`);
+  assert.equal(await value(), far, 'and is over when it is let go');
+
+  // let go where the panel cannot see it
+  await to(0.8);
+  await page.mouse.down();
+  await to(0.7);
+  await takeTheMouse(page, red);
+  await page.evaluate(() => {
+    const deaf = (event) => event.stopImmediatePropagation();
+    addEventListener('pointerup', deaf, { capture: true, once: true });
+  });
+  const before = await value();
+  await page.mouse.up();
+  await to(0.3);
+  assert.equal(await value(), before, 'let go elsewhere, nothing sticks to the mouse');
+  await page.mouse.down();
+  await to(0.5);
+  await page.mouse.up();
+  assert.ok(Math.abs((await value()) - 180) < 6, `and the next drag works: ${await value()}`);
+}
+
 const checks = {
+  'a drag goes on when another window takes the mouse': dragWithTheMouseTaken,
   'no colour the oldest web view does not know': nothingTooNew,
   'a double tap with a finger on a tab is one press': twiceWithAFinger,
   'a double click on a button with a menu opens it': twiceOnMenuButtons,
