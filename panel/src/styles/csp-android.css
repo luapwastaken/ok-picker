@@ -90,6 +90,11 @@
   --module-head: #3d3d3d;
 }
 
+/* a touch leaves the ring on the square or the wheel, but the panel has the keyboard only for its fields */
+[data-platform='android'] :focus-visible:not(input) {
+  outline: 0;
+}
+
 /* title strip: menu, tab, minimize, close, each a real touch target */
 [data-platform='android'] .tb,
 [data-platform='android'] .title > .tb:first-child {
