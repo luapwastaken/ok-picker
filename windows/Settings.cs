@@ -38,7 +38,11 @@ namespace OkPicker
             try
             {
                 Directory.CreateDirectory(Folder);
-                File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this));
+                // written beside the old one and then put in its place: ended halfway, the program still has the old one
+                var written = FilePath + ".new";
+                File.WriteAllText(written, new JavaScriptSerializer().Serialize(this));
+                if (File.Exists(FilePath)) File.Replace(written, FilePath, null);
+                else File.Move(written, FilePath);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
