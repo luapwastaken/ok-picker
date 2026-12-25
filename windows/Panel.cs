@@ -24,7 +24,13 @@ namespace OkPicker
         readonly IntPtr csp;
         readonly uint cspPid;
         readonly Settings settings;
-        readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Ground };
+        // a picture or a link dropped on the panel would open in its place
+        readonly WebView2 web = new WebView2
+        {
+            Dock = DockStyle.Fill,
+            DefaultBackgroundColor = Ground,
+            AllowExternalDrop = false
+        };
         readonly JavaScriptSerializer json = new JavaScriptSerializer();
         CspClient client;
         CspColor? last;
