@@ -165,7 +165,6 @@ def button(text, fn, checkable=False, tip="", wide=False):
     b.setCheckable(checkable)
     if wide:
         b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        b.setMinimumWidth(10)
     b.clicked.connect(lambda _c=False: fn())
     return b
 

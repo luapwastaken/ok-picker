@@ -99,8 +99,6 @@ class PartsSheet(QWidget):
             h.addWidget(grip)
             if (pid, name) in TOOLS:
                 self.shows[pid] = Switch(PLACES, lambda to, i=pid: self._do(state.place, i, to))
-                for b in self.shows[pid].buttons.values():
-                    b.setMinimumWidth(0)  # its own minimum: the words always show whole
                 h.addWidget(QLabel(name), 1)
                 h.addWidget(self.shows[pid])
             else:

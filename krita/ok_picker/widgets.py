@@ -624,6 +624,10 @@ class ColourField(TypeField):
 
     left = pyqtSignal()
 
+    def __init__(self):
+        super().__init__()
+        self.setMinimumWidth(self.fontMetrics().horizontalAdvance("#DDDDDD") + 14)  # the widest hex shows whole
+
     def show_code(self, code):
         """Show `code`, unless someone is typing."""
         if not self._edited:

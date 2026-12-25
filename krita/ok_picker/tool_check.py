@@ -28,12 +28,14 @@ class CheckRow(QWidget):
         self.close = []
         for i in range(self.MOST):
             c = Swatch(20, clickable=True)
-            c.setFixedWidth(20)
+            c.setMinimumWidth(14)
+            c.setMaximumWidth(20)
             c.clicked.connect(lambda i=i: tool.host.pick(self.problem.swatches[i].oklch))
             self.close.append(c)
         self.ignore = button("Ignore", lambda: tool.ignore(self.problem.pairs))
         self.fix = button("Fix", lambda: tool.move(self.problem.fix))
-        self.line = columns(*self.close, QWidget(), self.ignore, self.fix, stretch=(0,) * self.MOST + (1,))
+        wide = (100,) * self.MOST + (1,)  # the swatches first, the gap after them takes the rest
+        self.line = columns(*self.close, QWidget(), self.ignore, self.fix, stretch=wide)
         col.addWidget(columns(QLabel(name), self.words, stretch=(0, 1)))
         col.addWidget(self.bands)
         col.addWidget(self.line)

@@ -25,7 +25,6 @@ class LightTool(Tool):
         for z in zones.ZONES:
             b = button(" " + zones.ZONE_NAMES[z], lambda z=z: self._take(z), wide=True)
             b.setAutoRaise(True)
-            b.setMinimumWidth(0)
             b.setIconSize(QSize(16, 14))
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             col.addWidget(b)

@@ -21,6 +21,7 @@ from .qt import (
     QPixmap,
     QPushButton,
     QScrollArea,
+    QSize,
     QSizePolicy,
     Qt,
     QTimer,
@@ -111,6 +112,26 @@ class ChannelRow:
         self.docker._gesture(lambda s: s.set_channel(self.model, self.index, v, True))
 
 
+class Scroll(QScrollArea):
+    """Scrolls up and down only: it is never narrower than what is in it, which nobody could reach otherwise."""
+
+    def __init__(self):
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+    def minimumSizeHint(self):
+        bar = self.verticalScrollBar().sizeHint().width()
+        inside = self.widget().minimumSizeHint().width() if self.widget() else 0
+        return QSize(inside + bar, super().minimumSizeHint().height())
+
+    def eventFilter(self, watched, e):
+        if e.type() == QEvent.Type.LayoutRequest:
+            self.updateGeometry()
+        return super().eventFilter(watched, e)
+
+
 class Docker(DockWidget):
     def __init__(self):
         super().__init__()
@@ -132,10 +153,7 @@ class Docker(DockWidget):
         self.message.setWordWrap(True)
         self.controls = QWidget()
         self.controls.setStyleSheet(self._chosen_style())
-        scroll = self.scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll = self.scroll = Scroll()
         root = QWidget()
         outer = QVBoxLayout(root)
         outer.setContentsMargins(4, 4, 4, 4)
