@@ -35,7 +35,7 @@ from .qt import (
 )
 from .space import hex_of
 from .value import grey_of, value_of
-from .widgets import NumField, OwnKeys, _faint, _halo, _ink, _role
+from .widgets import NumField, OwnKeys, _halo, _ink, _role, chosen_colours, quiet_ink
 
 GAP = 4
 CHIP, CHIP_GAP = 28, 3  # a swatch is at least this wide: a row too narrow for them splits into even rows
@@ -192,9 +192,8 @@ class Drawn(QToolButton):
         self.style().drawComplexControl(QStyle.ComplexControl.CC_ToolButton, opt, p, self)
         if not self.isEnabled():
             p.setOpacity(0.5)
-        self.draw(
-            p, _role(self, QPalette.ColorRole.HighlightedText if self.isChecked() else QPalette.ColorRole.ButtonText)
-        )
+        chosen = self.isChecked()
+        self.draw(p, chosen_colours(self.palette())[1] if chosen else _role(self, QPalette.ColorRole.ButtonText))
 
     def words(self, p, rect, text, ink, font=None):
         p.setFont(font or self.font())
@@ -227,7 +226,7 @@ class Pick(Drawn):
     def draw(self, p, ink):
         half = (self.height() - 6) / 2
         r = QRectF(5, 2, self.width() - 9, half + 1)
-        self.words(p, r, self.label, _faint(ink, 170), small_font(self))
+        self.words(p, r, self.label, quiet_ink(self.palette()), small_font(self))
         r = r.translated(0, half + 1)
         if self.colour:
             side = 11 if self.value else r.width()
@@ -374,8 +373,7 @@ class Words(QLabel):
         p = QPainter(self)
         text = self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, self.width())
         self.setToolTip(self.text() if text != self.text() else "")
-        ink = _ink(self)
-        p.setPen(_faint(ink, 170) if self.faint else ink)
+        p.setPen(quiet_ink(self.palette()) if self.faint else _ink(self))
         if not self.isEnabled():
             p.setOpacity(0.5)
         p.drawText(self.rect(), int(self.alignment() | Qt.AlignmentFlag.AlignVCenter), text)

@@ -5,6 +5,7 @@ the widget's palette; the colours of the art itself are the picker's own pixels.
 from . import arith, layout
 from .areas import hue_bar
 from .jsnum import js_str
+from .okcolor import srgb_to_linear
 from .qt import (
     QBrush,
     QColor,
@@ -46,6 +47,47 @@ def _ink(w):
 
 def _halo(w):
     return _role(w, QPalette.ColorRole.Window)
+
+
+def _luminance(c):
+    r, g, b = (srgb_to_linear(v) for v in (c.redF(), c.greenF(), c.blueF()))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b):
+    """WCAG's contrast of two colours: 1 to 21. Words need 4.5."""
+    low, high = sorted((_luminance(a), _luminance(b)))
+    return (high + 0.05) / (low + 0.05)
+
+
+def over(c, ground):
+    """A see-through colour as it shows on a ground."""
+    a = c.alphaF()
+    return QColor(*(round(x * a + y * (1 - a)) for x, y in zip(c.getRgb()[:3], ground.getRgb()[:3])))
+
+
+def chosen_colours(palette):
+    """(background, words) of a chosen button: the theme's highlight, darker or lighter where its words would be hard to read.
+    A little more than they need, since Krita's style draws a button lighter than it is told."""
+    back, words = (palette.color(role) for role in (QPalette.ColorRole.Highlight, QPalette.ColorRole.HighlightedText))
+    dark_words = _luminance(words) < _luminance(back)
+    words = QColor("#000000" if dark_words else "#ffffff")
+    while contrast(back, words) < 5.5:
+        back = back.lighter(104) if dark_words else back.darker(104)
+    return back, words
+
+
+def quiet_ink(palette):
+    """The ink of words that matter less: as faint as can still be read on the docker and on a button, which Krita's style
+    draws lighter than it is told."""
+    ink = palette.color(QPalette.ColorRole.WindowText)
+    window, button = (palette.color(role) for role in (QPalette.ColorRole.Window, QPalette.ColorRole.Button))
+    grounds = (window, button, button.lighter(130))
+    for alpha in range(170, 255, 10):
+        faint = _faint(ink, alpha)
+        if all(contrast(over(faint, ground), ground) >= 5 for ground in grounds):
+            return faint
+    return ink
 
 
 def _faint(c, alpha):
@@ -289,7 +331,7 @@ class Surface(Dragged):
     def _paint_axes(self, p, r):
         p.setFont(self._small())
         fm = p.fontMetrics()
-        p.setPen(QPen(_faint(_ink(self), 190)))
+        p.setPen(QPen(quiet_ink(self.palette())))
         if self.xticks:
             centres = [r.left() + f * r.width() for f, _ in self.xticks]
             widths = [fm.horizontalAdvance(t) for _, t in self.xticks]

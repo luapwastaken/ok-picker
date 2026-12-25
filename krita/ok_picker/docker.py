@@ -31,7 +31,18 @@ from .qt import (
 from .session import MODELS, PLANE_IDS, STYLES, Session
 from .sheet import PartsSheet
 from .tools import Tools
-from .widgets import ColourField, MenuBox, NumField, Reflow, Surface, Swatch, SwatchRow, TrackBar, WheelSurface
+from .widgets import (
+    ColourField,
+    MenuBox,
+    NumField,
+    Reflow,
+    Surface,
+    Swatch,
+    SwatchRow,
+    TrackBar,
+    WheelSurface,
+    chosen_colours,
+)
 
 NO_DOCUMENT = "Open a document to pick colours."
 TOO_OLD = "Needs Krita 5.3.3 or later"
@@ -42,7 +53,7 @@ VALUE_TIP = "Rec. 709 luma: the grey a greyscale view shows. L and C change whil
 MAX_TIP = "Most chroma sRGB has here"
 KEEP = 24  # art kept per kind
 # a checked button must read at a glance in any theme: the theme's own selection colours, from the palette
-CHECKED = "QToolButton:checked { background-color: palette(highlight); color: palette(highlighted-text); }"
+CHECKED = "QToolButton:checked { background-color: %s; color: %s; }"
 
 
 class ChannelRow:
@@ -120,7 +131,7 @@ class Docker(DockWidget):
         self.message = QLabel()
         self.message.setWordWrap(True)
         self.controls = QWidget()
-        self.controls.setStyleSheet(CHECKED)
+        self.controls.setStyleSheet(self._chosen_style())
         scroll = self.scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -418,9 +429,12 @@ class Docker(DockWidget):
             self.controls.show()
 
         self.sheet = PartsSheet(self.tools.state, self.tools.use_preset, done)
-        self.sheet.setStyleSheet(CHECKED)
+        self.sheet.setStyleSheet(self._chosen_style())
         self._outer.insertWidget(1, self.sheet)
         self.controls.hide()
+
+    def _chosen_style(self):
+        return CHECKED % tuple(c.name() for c in chosen_colours(self.palette()))
 
     def changeEvent(self, e):
         super().changeEvent(e)
@@ -430,7 +444,7 @@ class Docker(DockWidget):
     def _restyle(self):
         """Another theme: under a style sheet Qt keeps the colours it had, until the sheet is set again."""
         for w in filter(None, (self.controls, self.sheet)):
-            w.setStyleSheet(CHECKED)
+            w.setStyleSheet(self._chosen_style())
         self.tools.soon()
 
     # ---- Krita ----
