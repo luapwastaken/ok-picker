@@ -1,5 +1,5 @@
-// Vary: six whole palettes from the one there, to compare and keep one.
-import { useMemo, useState } from 'react';
+// Vary: six whole palettes from the one there, to compare, paint with and keep.
+import { useMemo, useState, type MouseEvent } from 'react';
 import { ArrowsClockwiseIcon, LockIcon, LockOpenIcon } from '@phosphor-icons/react';
 import { cssColor } from 'dt:shared/color/index.ts';
 import { toast } from 'dt:renderer/ui/toast.ts';
@@ -14,6 +14,7 @@ import {
   paletteOf,
   basesOf,
   varyStore,
+  type Ramp,
 } from '../model/vary.ts';
 import { addPalette, current, freeName, usePalettes } from '../model/palettes.ts';
 import { useRamp } from '../model/ramp.ts';
@@ -35,6 +36,7 @@ export function VaryTool(p: PartProps) {
   const key = JSON.stringify([bases, like, s]);
   const cells = useMemo(() => cellsOf(bases, like, s), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const cell = cells[at];
+  const cards = cells.map((c) => cellRamps(c, like));
   /** cells made the same way are told apart by a number */
   const names = cells.map((c, i) => {
     const same = cells.filter((x) => x.label === c.label);
@@ -43,6 +45,15 @@ export function VaryTool(p: PartProps) {
   const again = (patch: Parameters<typeof set>[0]) => {
     set({ path: [], ...patch });
     setAt(0);
+  };
+  /** a press on one of a card's colours paints with it, too; the ramp the cards are made from stays as it is */
+  const press = (event: MouseEvent, i: number, ramps: Ramp[]) => {
+    setAt(i);
+    const colour = (event.target as Element).closest('.strip i');
+    if (!colour) return;
+    const strip = colour.parentElement!;
+    const strips = [...event.currentTarget.querySelectorAll('.strip')];
+    p.take('ramp', r.base, ramps[strips.indexOf(strip)].steps[[...strip.children].indexOf(colour)].oklch);
   };
   const use = () => {
     const made = paletteOf(freeName(cell.label), cell, like, bases);
@@ -61,7 +72,7 @@ export function VaryTool(p: PartProps) {
         onChange={(mode) => again({ mode })}
       />
       <div className="cells" role="radiogroup" aria-label="Variations">
-        {cells.map((c, i) => (
+        {cards.map((ramps, i) => (
           <button
             key={i}
             type="button"
@@ -69,9 +80,9 @@ export function VaryTool(p: PartProps) {
             role="radio"
             aria-checked={i === at}
             aria-label={names[i]}
-            onClick={() => setAt(i)}
+            onClick={(event) => press(event, i, ramps)}
           >
-            {cellRamps(c, like).map((x, k) => (
+            {ramps.map((x, k) => (
               <Strip key={k} colours={x.steps.map((y) => y.oklch)} />
             ))}
             <small>{names[i]}</small>
