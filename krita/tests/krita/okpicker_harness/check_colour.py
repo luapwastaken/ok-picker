@@ -354,6 +354,7 @@ def run_fields(label):
     )
     set_holds(value=False)
     set_model("cmyk")
+    wait(100)  # a note comes 30 ms after the button is let go
     check(
         "[%s] CMYK: four fields and the estimate note" % label,
         sum(1 for f in live.D.num_fields if f.isVisible()) == 4 and "Estimate" in live.D.note.text(),
