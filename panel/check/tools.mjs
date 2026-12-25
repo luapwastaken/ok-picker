@@ -1184,7 +1184,7 @@ if (wanted('widths')) {
       const over = await page.evaluate(() => {
         const b = document.querySelector('.body'),
           r = b.getBoundingClientRect();
-        const wider = (e) => e.matches('.gswitch button') && e.scrollWidth > e.clientWidth + 1;
+        const wider = (half) => half.matches('.gswitch button') && half.scrollWidth > half.clientWidth + 1;
         return [...b.querySelectorAll('.tool *')]
           .filter((e) => e.getBoundingClientRect().right > r.right + 1 || wider(e))
           .map((e) => `${e.className || e.tagName} "${e.textContent.slice(0, 20)}"`)
