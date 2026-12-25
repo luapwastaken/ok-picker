@@ -11,6 +11,8 @@ namespace OkPicker
     {
         public const int WS_EX_NOACTIVATE = 0x08000000, WS_EX_TOOLWINDOW = 0x80,
             GWL_EXSTYLE = -20, GWLP_HWNDPARENT = -8, GW_OWNER = 4;
+        /// <summary>ERROR_BUSY, "The requested resource is in use", as an exception carries it.</summary>
+        public const int E_IN_USE = unchecked((int)0x800700AA);
         public const uint EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003, EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
         public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
 

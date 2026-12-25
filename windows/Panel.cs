@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -115,18 +116,14 @@ namespace OkPicker
             Rescale(Native.GetDpiForWindow(h));
             Bounds = FirstBounds();
             Connect(settings.SavedPairing());
-            try
-            {
-                var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "WebView"));
-                await web.EnsureCoreWebView2Async(env);
-            }
+            try { await StartBrowser(); }
             catch (Exception e)
             {
                 if (destroyed || IsDisposed) return;
-                MessageBox.Show(
-                    "OK Picker could not start its panel.\n\n" + e.Message
-                    + "\n\nIt needs the Microsoft Edge WebView2 runtime, which is part of Windows 11.",
-                    "OK Picker");
+                var advice = e is WebView2RuntimeNotFoundException
+                    ? "It needs the Microsoft Edge WebView2 runtime, which is part of Windows 11."
+                    : "Quit it from its icon next to the clock and start it again.";
+                MessageBox.Show("OK Picker could not start its panel.\n\n" + e.Message + "\n\n" + advice, "OK Picker");
                 return;
             }
             if (destroyed || IsDisposed) return;
@@ -152,6 +149,26 @@ namespace OkPicker
                 Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "panel"),
                 CoreWebView2HostResourceAccessKind.DenyCors);
             core.Navigate("https://okpicker.local/index.html");
+        }
+
+        /// <summary>
+        /// The browser inside. That of a panel just closed can take a while to let go of the folder they share: until it does,
+        /// this one is refused, and tries again.
+        /// </summary>
+        async Task StartBrowser()
+        {
+            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "WebView"));
+            var giveUp = DateTime.UtcNow.AddSeconds(20);
+            while (!destroyed && !IsDisposed)
+            {
+                try
+                {
+                    await web.EnsureCoreWebView2Async(env);
+                    return;
+                }
+                catch (COMException e) when (e.HResult == Native.E_IN_USE && DateTime.UtcNow < giveUp) { }
+                await Task.Delay(300);
+            }
         }
 
         /// <summary>Every half second from the host.</summary>
