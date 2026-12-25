@@ -1,6 +1,7 @@
 // The tools' tabs, under the picker. The open tab pressed again closes, so the picker can have the whole panel.
 import { useEffect, useRef } from 'react';
 import { PARTS } from './index.tsx';
+import { pressOnce } from '../double-press.ts';
 import { pressTab, tabsOf, type Layout } from './store.ts';
 import type { PartProps } from './types.ts';
 
@@ -35,7 +36,10 @@ export function Tabs({ layout, p }: { layout: Layout; p: PartProps }) {
             id={`tab-${id}`}
             aria-selected={id === open}
             aria-controls="tool"
-            onClick={() => pressTab(p.layout, id)}
+            onClick={() => {
+              pressOnce();
+              pressTab(p.layout, id);
+            }}
           >
             {PARTS[id].label}
           </button>

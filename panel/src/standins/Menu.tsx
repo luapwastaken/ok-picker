@@ -8,6 +8,7 @@ import { Icon } from 'dt:renderer/ui/Icon.tsx';
 import { isAction, menu, menuStore, type MenuAction, type MenuItem, type OpenMenu } from 'dt:renderer/ui/menu.ts';
 import { SwatchStrip } from 'dt:renderer/ui/SwatchStrip.tsx';
 import s from 'dt:renderer/ui/Menu.module.css';
+import { pressOnce } from '../double-press.ts';
 import './menu.css';
 
 const EDGE = 4; // clearance from the window's edges
@@ -66,6 +67,7 @@ function Popup({ open }: { open: OpenMenu }) {
     byKeys.current = true;
     keys[event.key]();
   };
+  useEffect(pressOnce, []);
   const keyHandler = useRef(onKey);
   keyHandler.current = onKey;
 

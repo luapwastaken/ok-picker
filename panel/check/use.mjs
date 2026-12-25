@@ -6,6 +6,7 @@ import { launch, open, press, serve, wait } from './lib.mjs';
 const { srv, base } = await serve();
 const browser = await launch();
 const SETTLED = 1100; // a colour is in Recent once it has stayed a moment
+const TABS_REST = 320; // a press this long after the last is no double click
 const ORANGE = [198, 88, 52];
 const BLUE = [40, 90, 200];
 
@@ -44,7 +45,61 @@ const clickAt = async (page, selector) => {
 };
 const menuRows = (page) => page.$$eval('.pmenu [role^=menuitem]', (rows) => rows.map((row) => row.textContent.trim()));
 
+/** a double click on a tab is one press, and does not press what has come under the pointer by then */
+async function twiceOnEveryTab(size) {
+  const page = await panel(size);
+  for (const tab of await page.$$('.tabs [role=tab]')) {
+    const now = () => tab.evaluate((element) => `${element.textContent} ${element.getAttribute('aria-selected')}`);
+    for (const first of ['opens', 'closes']) {
+      await tab.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const box = await tab.boundingBox();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      const [was, colours] = [await now(), (await sent(page)).length];
+      await page.mouse.click(x, y);
+      await wait(70);
+      await page.mouse.click(x, y);
+      await wait(TABS_REST);
+      assert.notEqual(await now(), was, `the first press ${first} it`);
+      assert.equal(
+        (await sent(page)).length,
+        colours,
+        `${was}, the first press ${first} it: the second picked a colour`,
+      );
+    }
+  }
+}
+
+/** a menu lies on its button in a low panel: a double click there must not choose a line of it */
+async function twiceOnMenuButtons() {
+  const page = await panel({ state: 'docked=1', width: 240, height: 320 });
+  await press(page, 'Ramp');
+  const buttons = () => page.$$eval('.tool [aria-haspopup]', (all) => all.map((button) => button.textContent));
+  const before = await buttons();
+  assert.ok(before.length > 3, String(before));
+  for (const button of await page.$$('.tool [aria-haspopup]')) {
+    await button.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const box = await button.boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.click(x, y);
+    await wait(70);
+    await page.mouse.click(x, y);
+    await wait(TABS_REST);
+    assert.ok(await page.$('.pmenu'), 'the menu stays open');
+    await page.keyboard.press('Escape');
+    await wait(100);
+  }
+  assert.deepEqual(await buttons(), before);
+}
+
 const checks = {
+  'a double click on a button with a menu opens it': twiceOnMenuButtons,
+  'a double click on a tab, docked and low': () => twiceOnEveryTab({ state: 'docked=1', width: 240, height: 300 }),
+  'a double click on a tab, docked': () => twiceOnEveryTab({ state: 'docked=1', width: 240, height: 420 }),
+  'a double click on a tab, floating and low': () => twiceOnEveryTab({ width: 260, height: 420 }),
+  'a double click on a tab, floating': () => twiceOnEveryTab({ width: 260, height: 1050 }),
+  'a double click on a tab, on the tablet': () =>
+    twiceOnEveryTab({ state: 'platform=android', width: 300, height: 520 }),
+
   async 'docked: the patch beside the code is the current colour, and Recent is there'() {
     const page = await panel({ state: 'docked=1', width: 240, height: 300 });
     await reported(page, BLUE);
