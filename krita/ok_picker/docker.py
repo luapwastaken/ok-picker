@@ -56,7 +56,7 @@ HOLD_HUE_TIP = "Keeps the hue while you drag."
 VALUE_TIP = "Rec. 709 luma: the grey a greyscale view shows. L and C change while this is held."
 MAX_TIP = "Most chroma sRGB has here"
 KEEP = 24  # art kept per kind
-# a checked button must read at a glance in any theme: the theme's own selection colours, from the palette
+# a checked button must read at a glance in any theme: the theme's selection colours, made readable (widgets.chosen_colours)
 CHECKED = "QToolButton:checked { background-color: %s; color: %s; }"
 
 
