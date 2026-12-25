@@ -179,6 +179,14 @@ class PickerWindows(
         var ox = 0
         var oy = 0
         var moved = false
+        fun follow(e: MotionEvent) {
+            if (abs(e.rawX - sx) + abs(e.rawY - sy) > 10 * dp) moved = true
+            if (!moved) return
+            val s = screen // Android keeps it on screen: a place outside would only be remembered, for the next drag
+            iconLp.x = (ox + (e.rawX - sx).toInt()).coerceIn(s.left, s.right - iconLp.width)
+            iconLp.y = (oy + (e.rawY - sy).toInt()).coerceIn(s.top, s.bottom - iconLp.height)
+            wm.updateViewLayout(icon, iconLp)
+        }
         icon.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -190,35 +198,35 @@ class PickerWindows(
                     iconDownAt = SystemClock.uptimeMillis()
                 }
 
-                MotionEvent.ACTION_MOVE -> {
-                    if (abs(e.rawX - sx) + abs(e.rawY - sy) > 10 * dp) moved = true
-                    if (moved) {
-                        iconLp.x = ox + (e.rawX - sx).toInt()
-                        iconLp.y = oy + (e.rawY - sy).toInt()
-                        wm.updateViewLayout(icon, iconLp)
-                    }
-                }
+                MotionEvent.ACTION_MOVE -> follow(e)
 
                 MotionEvent.ACTION_CANCEL -> placeIcon()
 
-                MotionEvent.ACTION_UP -> if (moved) {
-                    val s = screen
-                    val snap = 24 * dp
-                    val x = when {
-                        iconLp.x - s.left < snap -> 0f
-                        s.right - (iconLp.x + iconLp.width) < snap -> 1f
-                        else -> (iconLp.x - s.left).toFloat() / (s.width() - iconLp.width)
+                MotionEvent.ACTION_UP -> {
+                    follow(e) // a flick ends past its last move
+                    if (moved) {
+                        dropIcon()
+                    } else if (outsideAt < iconDownAt - 50) { // else this press already closed it as an outside touch
+                        showPanel(!panelOpen())
                     }
-                    val y = (iconLp.y - s.top).toFloat() / (s.height() - iconLp.height)
-                    ui.edit().putFloat("iconX", x).putFloat("iconY", y).apply()
-                    placeIcon()
-                    placePanel()
-                } else if (outsideAt < iconDownAt - 50) { // else this press already closed it as an outside touch
-                    showPanel(!panelOpen())
                 }
             }
             true
         }
+    }
+
+    private fun dropIcon() {
+        val s = screen
+        val snap = 24 * dp
+        val x = when {
+            iconLp.x - s.left < snap -> 0f
+            s.right - (iconLp.x + iconLp.width) < snap -> 1f
+            else -> (iconLp.x - s.left).toFloat() / (s.width() - iconLp.width)
+        }
+        val y = (iconLp.y - s.top).toFloat() / (s.height() - iconLp.height)
+        ui.edit().putFloat("iconX", x).putFloat("iconY", y).apply()
+        placeIcon()
+        placePanel()
     }
 
     // Stored as fractions of the free range, so it keeps its place across rotation.
