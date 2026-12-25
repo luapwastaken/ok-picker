@@ -3,7 +3,6 @@ package com.luap.okpicker
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
-import android.provider.OpenableColumns
 import android.widget.Toast
 import java.io.File
 
@@ -40,11 +39,7 @@ class FetchActivity : DialogActivity() {
         val uri = data?.data
         if (res == RESULT_OK && uri != null) {
             runCatching {
-                val name =
-                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                        if (it.moveToFirst()) it.getString(0) else null
-                    }
-                        ?: "file"
+                val name = nameOf(uri) ?: "file"
                 val file = File(cacheDir, "opened")
                 contentResolver.openInputStream(uri)!!.use { from -> file.outputStream().use { from.copyTo(it) } }
                 if (file.length() > MAX) error("the file is over ${MAX / 1024 / 1024} MB")
