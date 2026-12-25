@@ -66,10 +66,14 @@ const plugin = {
     swap(/ui[\\/]menu\.ts$/, [
       [/^  open\(anchor.*\{$/m, '$&\n    if (opts.owner && opts.owner === current?.opts.owner) return menu.close();'],
     ]);
-    // the message about a text that is no colour goes after the click that ends the typing, not under it
+    // the message about a text that is no colour goes after the click that ends the typing, not under it; and Android's
+    // keyboard has Done for the field, not a step on to the next one, which may be far down in a tool
     swap(
       /HexField\.tsx$/,
-      [[/tryCommit\(\) \|\| revert\(\)/, 'tryCommit() || afterPress(revert)']],
+      [
+        [/tryCommit\(\) \|\| revert\(\)/, 'tryCommit() || afterPress(revert)'],
+        [/autoComplete="off"/, '$& enterKeyHint="done"'],
+      ],
       `import { afterPress } from '${norm(path.join(here, 'src/keyboard.ts'))}';`,
     );
   },

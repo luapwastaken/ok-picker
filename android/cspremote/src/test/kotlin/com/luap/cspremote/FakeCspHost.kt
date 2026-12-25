@@ -1,6 +1,7 @@
 package com.luap.cspremote
 
 import java.io.BufferedInputStream
+import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -38,6 +39,15 @@ class FakeCspHost(val qrPassword: String = "qrpass12", val generation: String = 
     /** Fail every login with this AuthErrorReason. */
     @Volatile var refuse: String? = null
 
+    /** Answer this many logins with an error that gives no reason. */
+    @Volatile var loginErrors = 0
+
+    /** Refuse this many colours although [canSet] says otherwise: a stroke that has just begun. */
+    @Volatile var colorErrors = 0
+
+    /** Close the connection instead of answering the next colour. */
+    @Volatile var dropOnColor = false
+
     @Volatile private var password: String? = null
 
     @Volatile private var client: Socket? = null
@@ -47,6 +57,7 @@ class FakeCspHost(val qrPassword: String = "qrpass12", val generation: String = 
     val colorsReceived = CopyOnWriteArrayList<List<Int>>()
     val acks = CopyOnWriteArrayList<Pair<String, Long>>()
     val commands = CopyOnWriteArrayList<String>()
+    val altKeys = CopyOnWriteArrayList<String>() // "KeyDown", "KeyUp"
 
     @Volatile var connected = false
 
@@ -110,13 +121,23 @@ class FakeCspHost(val qrPassword: String = "qrpass12", val generation: String = 
 
         "SetCurrentColor" -> {
             val d = JSONObject(p.detail)
-            if (!canSet) {
+            if (dropOnColor) {
+                dropOnColor = false
+                throw IOException("dropped")
+            }
+            if (!canSet || colorErrors > 0) {
+                if (colorErrors > 0) colorErrors--
                 TYPE_ERROR to ""
             } else {
                 rgb = intArrayOf(d.getInt("RGBColorR"), d.getInt("RGBColorG"), d.getInt("RGBColorB"))
                 colorsReceived += rgb.toList()
                 TYPE_OK to ""
             }
+        }
+
+        "DoModeChange" -> {
+            altKeys += JSONObject(p.detail).getString("ProxyKeyboardEventKind")
+            TYPE_OK to ""
         }
 
         "SyncSubViewUIState" -> TYPE_OK to JSONObject()
@@ -146,6 +167,10 @@ class FakeCspHost(val qrPassword: String = "qrpass12", val generation: String = 
         val second = authUnhex(a.getString(2))
         val reconnect = first == RECONNECT_MARKER
         logins += if (reconnect) "reconnect" else "fresh"
+        if (loginErrors > 0) {
+            loginErrors--
+            return TYPE_ERROR to ""
+        }
         val bad = refuse ?: when {
             a.getString(0) != generation -> "VersionMismatch"
             reconnect && second != password -> "PasswordMismatch"

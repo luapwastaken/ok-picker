@@ -57,7 +57,8 @@ class SetupActivity : Activity() {
         )
 
         overlay = step(
-            col, "Display over other apps", "Lets the picker sit on top of Clip Studio.",
+            col, "Display over other apps",
+            "Lets the picker sit on top of Clip Studio. Find OK Picker in the list and turn it on.",
             "Open setting" to
                 { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
         ) { c ->

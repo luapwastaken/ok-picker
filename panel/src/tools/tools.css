@@ -52,6 +52,8 @@
 
 .gswitch {
   display: flex;
+  /* in the narrowest columns a word that does not fit has a row of its own */
+  flex-wrap: wrap;
   min-width: 0;
   background: var(--well);
   border-radius: var(--r-ctl);
@@ -60,7 +62,6 @@
 }
 .gswitch button {
   flex: 1;
-  min-width: 0;
   height: calc(var(--ctl) - 4px);
   padding: 0 4px;
   border-radius: calc(var(--r-ctl) - 1px);
@@ -561,6 +562,9 @@
   text-align: left;
   white-space: nowrap;
 }
+[data-platform='android'] .zone {
+  min-height: var(--ib-xs);
+}
 .zone:hover,
 .zone:active {
   background: var(--well);
@@ -726,6 +730,10 @@
 .pair2 .chip {
   width: 22px;
   height: 18px;
+}
+[data-platform='android'] .pair2 .chip {
+  width: 26px;
+  height: var(--ib-xs);
 }
 .pair2 small {
   margin-left: 5px;

@@ -201,5 +201,5 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-if (!android) watchKeyboard();
+watchKeyboard();
 watchMessages();

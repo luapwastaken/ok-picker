@@ -53,7 +53,7 @@ class OverlayService :
     private var watch: CspWatch? = null
     private var destroyed = false
 
-    @Volatile internal var altHeld = false
+    @Volatile private var altHeld = false
 
     override fun onBind(intent: Intent?) = null
 
@@ -92,7 +92,10 @@ class OverlayService :
 
             ACTION_STOP -> stopSelf()
 
-            ACTION_PAIRED -> connect()
+            ACTION_PAIRED -> {
+                pairNote = null
+                connect()
+            }
 
             ACTION_PAIR_FAILED -> {
                 pairFailed(intent.getStringExtra(EXTRA_WHY) ?: "no reason given")
@@ -123,7 +126,6 @@ class OverlayService :
         destroyed = true
         DialogActivity.changed = null
         watch?.stop()
-        if (altHeld) client?.holdAlt(false)
         client?.close()
         main.removeCallbacksAndMessages(null)
         windows?.remove()
@@ -132,8 +134,7 @@ class OverlayService :
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        windows?.placeIcon()
-        windows?.placePanel()
+        windows?.turned()
     }
 
     // ---- CSP ----
@@ -141,6 +142,7 @@ class OverlayService :
     private fun connect() {
         client?.close()
         client = null
+        status = JSONObject().put("state", "connecting")
         if (!store.paired) {
             onConnection(ConnectionState.Unpaired)
             return
@@ -153,9 +155,11 @@ class OverlayService :
 
     override fun onConnection(state: ConnectionState) = main.post {
         if (destroyed) return@post
+        // tried again every few seconds while CSP is away: the reason stays on screen, and the panel keeps its height
+        if (state == ConnectionState.Connecting && status.optString("state") == "disconnected") return@post
         if (state == ConnectionState.Connected) pairNote = null
+        // the last pairing's failure stays on screen until a pairing works, also where an older, void one is still saved
         status = when (state) {
-            // the last pairing's failure stays on screen until a pairing works
             ConnectionState.Unpaired -> JSONObject().put("state", "unpaired")
                 .apply { pairNote?.let { put("detail", it) } }
 
@@ -166,12 +170,12 @@ class OverlayService :
             is ConnectionState.Refused -> JSONObject().put("state", "unpaired")
                 .put(
                     "detail",
-                    "CSP refused the login (${state.reason}). " +
+                    pairNote ?: "CSP refused the login (${state.reason}). " +
                         "Open Connect to smartphone in CSP and Pair again."
                 )
 
             is ConnectionState.Disconnected -> JSONObject().put("state", "disconnected")
-                .put("detail", lost(state.reason))
+                .put("detail", pairNote ?: lost(state.reason))
         }
         Log.i(TAG, "connection: $status")
         event("${status.optString("state")}${status.optString("detail").let { if (it.isEmpty()) "" else ": $it" }}")
@@ -184,6 +188,8 @@ class OverlayService :
         "ECONNREFUSED" in raw ->
             "CSP isn't accepting the picker (connection refused on port ${store.port}). " +
                 "Is CSP open? After a restart of CSP, open Connect to smartphone once."
+
+        raw.startsWith("login") -> "CSP isn't ready for the picker yet ($raw)"
 
         "ETIMEDOUT" in raw || "timed out" in raw || "after 3000ms" in raw -> "CSP didn't answer in time ($raw)"
 
@@ -295,6 +301,7 @@ class OverlayService :
     // else the square, and the panel if open.
     private fun applyVisibility() {
         val on = !hidden && cspFront && !capturing && !DialogActivity.showing
+        if (!on && altHeld) js("onPicked", "null") // no pick is awaited any more
         windows?.show(square = on, panel = on && panelOpen)
         client?.setPollInterval(pollMs())
     }
@@ -323,8 +330,15 @@ class OverlayService :
 
     internal fun pageReady() {
         windows?.pageReady()
+        if (altHeld) holdAlt(false) // a page made again after a crash awaits no pick
         js("onStatus", status.toString())
         sendColor()
+    }
+
+    /** The panel's eyedropper: CSP's own, by holding Alt while the user taps the canvas. */
+    internal fun holdAlt(on: Boolean) {
+        altHeld = on
+        client?.holdAlt(on)
     }
 
     internal fun sendReport() = Report.share(this, client?.log, spec, status.toString(), events.toList())

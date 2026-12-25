@@ -39,7 +39,8 @@ class PairActivity : DialogActivity() {
                     )
                     finish()
                 } else {
-                    AlertDialog.Builder(this).setMessage("Pick a screenshot of CSP's QR instead?")
+                    AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setMessage("Pick a screenshot of CSP's QR instead?")
                         .setPositiveButton("Pick") { _, _ ->
                             startActivityForResult(Intent(MediaStore.ACTION_PICK_IMAGES), REQ_PICK)
                         }

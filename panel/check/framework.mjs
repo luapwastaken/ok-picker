@@ -4,7 +4,7 @@ import { launch, serve, TABLET as DSF } from './lib.mjs';
 
 const NUMBERS = 'div[data-n="3"], div[data-n="4"]';
 const { srv, base } = await serve();
-const browser = await launch();
+const browser = await launch({ ignoreDefaultArgs: ['--hide-scrollbars'] }); // they take room on a tablet, too
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -139,7 +139,15 @@ await clear();
 await page.click('.prev');
 await settle();
 assert.deepEqual((await calls('setColor')).pop(), [217, 100, 74]);
-ok('Previous: shows the colour before, a tap sends it');
+await settle(900);
+await page.evaluate(() => window.cspPicker.onCspColor({ r: 20, g: 140, b: 90, index: 0, canSet: true }));
+await settle(100); // pressed before the new colour has settled
+await page.click('.prev');
+await settle(100);
+await page.click('.prev');
+await settle(100);
+assert.deepEqual((await calls('setColor')).pop(), [20, 140, 90], 'the second tap brings back the colour left just now');
+ok('Previous: shows the colour before, a tap sends it, a second one swaps, however soon');
 
 // 8. Compact: the sheet makes the window taller while it is open
 await open('compact=1');
@@ -158,6 +166,20 @@ await settle(300);
 const during = await fit();
 assert.ok(during > before, `fit grows with the sheet (${before} -> ${during})`);
 ok(`compact: the window grows for the sheet (${before} -> ${during} px)`);
+
+// 9. Compact on a tablet: while a tool opens the window is too low for it. The height it asks for is the same as with
+// room enough, or the two would take turns, and the panel would move under the finger
+await page.evaluate(() => localStorage.clear());
+await open('platform=android&compact=1');
+await page.click('[role=tab]');
+const askedAt = async (height) => {
+  await page.setViewport({ width: 200, height });
+  await settle(200);
+  return fit();
+};
+const whileLow = await askedAt(500);
+assert.equal(await askedAt(1500), whileLow, 'the height asked for in a low window');
+ok(`compact on a tablet: one height for a tool (${whileLow} px)`);
 
 assert.deepEqual(errors, [], errors.join('; '));
 ok('no console errors');

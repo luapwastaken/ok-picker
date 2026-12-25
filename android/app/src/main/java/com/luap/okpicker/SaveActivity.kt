@@ -31,7 +31,7 @@ class SaveActivity : DialogActivity() {
 
             else -> runCatching {
                 contentResolver.openOutputStream(uri, "wt")!!.use { out -> src.inputStream().use { it.copyTo(out) } }
-                "Saved ${src.name}." +
+                "Saved ${nameOf(uri) ?: src.name}." +
                     if (src.extension == "aco") " In CSP: Color Set palette, Import color set." else ""
             }.getOrElse { "Not saved (${it.javaClass.simpleName}: ${it.message})" }
         }

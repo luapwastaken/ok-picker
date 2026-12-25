@@ -21,10 +21,10 @@ object Report {
             "Protocol spec: ${spec ?: "unknown"}",
             "Status: $status",
             "",
-            "Log (last 400 lines):",
             "Pairing and connection (last ${events.size}):",
             events.joinToString("\n").ifEmpty { "none" },
             "",
+            "Log (last 400 lines):",
             log?.text()?.lines()?.takeLast(400)?.joinToString("\n") ?: "(no connection, so no packets)"
         ).joinToString("\n")
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")

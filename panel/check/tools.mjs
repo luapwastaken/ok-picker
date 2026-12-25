@@ -669,6 +669,10 @@ if (wanted('toasts')) {
   await remove();
   await remove();
   assert.deepEqual(await toasts(), ['Colours removedUndo'], 'one toast at a time, and no Ctrl+Z: that is the canvas');
+  await page.$$eval('.toasts > *', (all) =>
+    all.forEach((el) => el.setAttribute('style', el.getAttribute('style').replace(': ', ':'))),
+  );
+  assert.deepEqual(await toasts(), ['Colours removedUndo'], 'also where the web view writes its style without a space');
   const seen = page.evaluate(async () => {
     let most = 0;
     for (const end = performance.now() + 400; performance.now() < end;) {
@@ -1132,6 +1136,15 @@ if (wanted('small')) {
 }
 
 // ── nothing runs off the side at the narrowest widths ──
+const lowForAFinger = (page) =>
+  page.$$eval('.tool button', (all) => {
+    const FINGER = 26;
+    return all
+      .map((el) => ({ name: el.ariaLabel || el.textContent, height: Math.round(el.getBoundingClientRect().height) }))
+      .filter(({ height }) => height > 0 && height < FINGER)
+      .map(({ name, height }) => `"${name}" ${height}px`);
+  });
+
 if (wanted('widths')) {
   for (const [q, width] of [
     ['docked=1', 180],
@@ -1171,14 +1184,22 @@ if (wanted('widths')) {
       const over = await page.evaluate(() => {
         const b = document.querySelector('.body'),
           r = b.getBoundingClientRect();
+        const wider = (e) => e.matches('.gswitch button') && e.scrollWidth > e.clientWidth + 1;
         return [...b.querySelectorAll('.tool *')]
-          .filter((e) => e.getBoundingClientRect().right > r.right + 1)
+          .filter((e) => e.getBoundingClientRect().right > r.right + 1 || wider(e))
           .map((e) => `${e.className || e.tagName} "${e.textContent.slice(0, 20)}"`)
           .slice(0, 3);
       });
       if (over.length) {
         console.log(`over the side: ${q} ${width}px ${t} ${sub ?? ''}: ${over}`);
         process.exitCode = 1;
+      }
+      if (q.includes('android')) {
+        const low = await lowForAFinger(page);
+        if (low.length) {
+          console.log(`too low for a finger: ${q} ${width}px ${t} ${sub ?? ''}: ${low}`);
+          process.exitCode = 1;
+        }
       }
     }
     await done(page, q);

@@ -366,6 +366,7 @@ function Field({
         aria-label={LABEL[entry.what]}
         value={entry.value}
         spellCheck={false}
+        enterKeyHint="done"
         onPaste={onPaste}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

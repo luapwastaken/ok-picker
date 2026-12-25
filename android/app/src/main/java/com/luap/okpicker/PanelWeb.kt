@@ -17,9 +17,12 @@ private val FIELD_FOCUS =
       const field = (t) => t && t.matches && t.matches('input, textarea, [contenteditable="true"]');
       document.addEventListener('pointerdown', (e) => { if (field(e.target)) AndroidBridge.focus(true); }, true);
       document.addEventListener('focusin', (e) => { if (field(e.target)) AndroidBridge.focus(true); });
-      document.addEventListener('focusout', (e) => { if (field(e.target)) AndroidBridge.focus(false); });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && field(e.target)) setTimeout(() => e.target.blur(), 0);
+      document.addEventListener('focusout', (e) => {
+        if (field(e.target) && !field(e.relatedTarget)) AndroidBridge.focus(false);
+      });
+      // the panel gets lower for the keyboard: the field being typed in stays in sight
+      window.addEventListener('resize', () => {
+        if (field(document.activeElement)) document.activeElement.scrollIntoView({ block: 'center' });
       });
     })();
     """.trimIndent()
@@ -33,6 +36,7 @@ internal fun panelWeb(context: Context, bridge: PanelBridge, onTouch: (MotionEve
         settings.textZoom = 100
         settings.setSupportZoom(false)
         overScrollMode = View.OVER_SCROLL_NEVER
+        defaultFocusHighlightEnabled = false // a pale veil over every colour while a field is typed in
         isLongClickable = false
         isHapticFeedbackEnabled = false
         setOnLongClickListener { true }

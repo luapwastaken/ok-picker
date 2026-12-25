@@ -92,11 +92,7 @@ class PanelBridge(private val service: OverlayService, private val main: Handler
 
     @JavascriptInterface fun focus(on: Boolean) = main.post { service.windows?.setFocusable(on) }.let {}
 
-    // The panel's eyedropper: CSP's own, by holding Alt while the user taps the canvas.
-    @JavascriptInterface fun eyedropper(on: Boolean) {
-        service.altHeld = on
-        service.client?.holdAlt(on)
-    }
+    @JavascriptInterface fun eyedropper(on: Boolean) = service.holdAlt(on)
 
     private fun start(intent: Intent) = service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

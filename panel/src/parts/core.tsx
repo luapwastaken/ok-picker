@@ -35,7 +35,7 @@ import { pickFromScreen } from 'dt:renderer/ui/Picker.tsx';
 import s from 'dt:renderer/ui/Picker.module.css';
 import { ICON, Tap, tap } from '../platform.ts';
 import { openMenu } from '../tools/kit.tsx';
-import { usePrevious } from './history.ts';
+import { settle, usePrevious } from './history.ts';
 import { eyedropperArmed, subscribeEyedropper } from '../eyedropper.ts';
 import { useParts } from './store.ts';
 import type { PartProps } from './types.ts';
@@ -297,8 +297,13 @@ export function HoldsPart(p: PartProps) {
 
 /** C2: the colour before the last change; a tap goes back, a second tap swaps again */
 function Previous({ p }: { p: PartProps }) {
-  const prev = usePrevious(toHex(p.value).toLowerCase());
+  const now = toHex(p.value).toLowerCase();
+  const prev = usePrevious(now);
   if (!prev) return null;
+  const goBack = () => {
+    settle(now); // however short it was there: a second tap brings it back
+    p.set(hexToOklch(prev));
+  };
   return (
     <Tooltip content={`Previous colour: ${tap} to go back`}>
       <button
@@ -306,7 +311,7 @@ function Previous({ p }: { p: PartProps }) {
         className="prev"
         aria-label={`Previous colour ${prev}`}
         style={{ background: prev }}
-        onClick={() => p.set(hexToOklch(prev))}
+        onClick={goBack}
       >
         <ArrowCounterClockwiseIcon size={12} weight="bold" />
       </button>
