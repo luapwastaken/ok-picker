@@ -1,7 +1,9 @@
 """What a hand and a keyboard do to the docker's controls, step by step: the click that slips, the keys Krita wants too, the
 drag that is cut short. The real Krita goes through the same with real window messages (tests/krita, phase 3)."""
 
+import contextlib
 import importlib
+import sys
 import unittest
 
 import test_tools_ui
@@ -245,6 +247,45 @@ class Hand(unittest.TestCase):
         )
         self.widgets.QApplication.sendEvent(box, turn)
         self.assertEqual(box.currentIndex(), before)
+
+    def test_the_notes_wait_for_the_release(self):
+        """A note that comes or goes moves what is under it: never between a press and its release."""
+        with self.held_button("docker") as let_go:
+            self.session.message = "That is no colour"
+            self.docker.refresh()
+            settle(self.docker)
+            self.assertTrue(self.docker.note.isHidden())
+            let_go()
+            self.wait(0.1)
+            self.assertFalse(self.docker.note.isHidden())
+
+    def test_the_message_of_the_tools_stays_until_the_release(self):
+        tools = self.docker.tools
+        with self.held_button("tools") as let_go:
+            tools.say("Ramp added")
+            tools._notice_timer.start(1)
+            self.wait(0.05)
+            self.assertFalse(tools.notice.isHidden())
+            let_go()
+            self.wait(0.3)
+            self.assertTrue(tools.notice.isHidden())
+
+    @contextlib.contextmanager
+    def held_button(self, module):
+        """As if a mouse button were down, for one file of the plugin; what it gives is called to let go."""
+        buttons = [self.Qt.MouseButton.LeftButton]
+        module = sys.modules["ok_picker." + module]
+        real = module.QApplication
+        module.QApplication = type("Held", (), {"mouseButtons": staticmethod(lambda: buttons[0])})
+        try:
+            yield lambda: buttons.__setitem__(0, self.Qt.MouseButton.NoButton)
+        finally:
+            module.QApplication = real
+
+    def wait(self, seconds):
+        loop = self.core.QEventLoop()
+        self.core.QTimer.singleShot(int(seconds * 1000), loop.quit)
+        loop.exec()
 
     def test_the_arrows_on_the_mix_bar_show_in_recent(self):
         mix = self.open("mix")

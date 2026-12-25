@@ -22,6 +22,7 @@ from .qt import (
     QScrollArea,
     QSizePolicy,
     Qt,
+    QTimer,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -107,6 +108,10 @@ class Docker(DockWidget):
         self._syncing = False
         self._tint_colours = []
         self.arts = artcache.LRU(KEEP)
+        self._note_timer = QTimer(self)
+        self._note_timer.setSingleShot(True)
+        self._note_timer.setInterval(30)
+        self._note_timer.timeout.connect(self._show_notes)
         self.session = Session(_Io(self), Krita.instance())
         self.message = QLabel()
         self.message.setWordWrap(True)
@@ -659,17 +664,26 @@ class Docker(DockWidget):
         label = dict(COPY_FORMATS)[s.copy_format]
         self.copy_button.setText("Copy " + label)
         self.copy_button.setToolTip("Copy the colour as %s; the arrow picks another format" % label)
-        lines = ([s.message] if s.message else []) + s.notes() + ([] if s.write_ok else [WRITE_FAILED])
-        self.note.setText("\n".join(lines))
-        self.note.setVisible(bool(lines))
-        self.use_srgb.setVisible(s.outside_srgb())
-        self.notes.setVisible(bool(lines) or s.outside_srgb())
+        self._show_notes()
         self.swatch.set_colour(_rgb255(s.value))
         self.previous.set_colour(_rgb255(s.previous if s.previous else s.value))
         rgbs, ts, _near = s.tints(self._tint_base())
         self.tint_row.set_cells([(c, "Set the colour to a tint at L %.0f" % (t[0] * 100)) for c, t in zip(rgbs, ts)])
         self.recent_row.set_cells([(rgb255(hex_to_oklch(h)), h.upper()) for h in s.recent])
         self.tools.soon()
+
+    def _show_notes(self):
+        """The notes, once no button is held down: coming or going in the middle of a press they would move what is pressed
+        from under the pointer."""
+        if QApplication.mouseButtons() != Qt.MouseButton.NoButton:
+            self._note_timer.start()
+            return
+        s = self.session
+        lines = ([s.message] if s.message else []) + s.notes() + ([] if s.write_ok else [WRITE_FAILED])
+        self.note.setText("\n".join(lines))
+        self.note.setVisible(bool(lines))
+        self.use_srgb.setVisible(s.outside_srgb())
+        self.notes.setVisible(bool(lines) or s.outside_srgb())
 
     def _update_area(self):
         s = self.session

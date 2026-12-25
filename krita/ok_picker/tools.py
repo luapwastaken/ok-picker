@@ -4,7 +4,7 @@ refreshed only while its tab is open. Nothing here touches the document."""
 
 from krita import Krita
 from . import kritaio, registry, toolstate
-from .qt import QHBoxLayout, QTimer, QToolButton, QVBoxLayout, QWidget
+from .qt import QApplication, QHBoxLayout, Qt, QTimer, QToolButton, QVBoxLayout, QWidget
 from .session import from_rgb16
 from .toolkit import Item, Jobs, Words, button, flow
 from .tool_base import THROTTLE
@@ -76,7 +76,7 @@ class Tools(QWidget):
         self._back = self._offered = None
         self._notice_timer = QTimer(self)
         self._notice_timer.setSingleShot(True)
-        self._notice_timer.timeout.connect(self.notice.hide)
+        self._notice_timer.timeout.connect(self._notice_over)
 
     # ---- what a tool asks for ----
 
@@ -116,6 +116,13 @@ class Tools(QWidget):
         self.undo.setVisible(back is not None)
         self.notice.show()
         self._notice_timer.start(8000 if back else 4000)
+
+    def _notice_over(self):
+        """Its time is up. In the middle of a press it stays: without it the docker may scroll, under the pointer."""
+        if QApplication.mouseButtons() == Qt.MouseButton.NoButton:
+            self.notice.hide()
+        else:
+            self._notice_timer.start(200)
 
     def _undo(self):
         self.notice.hide()
