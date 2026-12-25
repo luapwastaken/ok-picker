@@ -40,7 +40,7 @@
   --shadow: rgba(0, 0, 0, 0.3);
   --highlight: rgba(255, 255, 255, 0.7);
   --scrim: rgba(0, 0, 0, 0.25);
-  --track: color-mix(in oklab, var(--module), black 22%);
+  --track: rgba(0, 0, 0, 0.28);
   --rule: #9a9a9a;
   --edge: rgba(0, 0, 0, 0.2);
   --on-content-bg: rgba(0, 0, 0, 0.38);

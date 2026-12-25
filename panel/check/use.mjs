@@ -1,6 +1,7 @@
 // What a newcomer needs to see and find without help (the usability review of 2026-12-25).
 //   node panel/check/use.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { launch, open, press, serve, wait } from './lib.mjs';
 
 const { srv, base } = await serve();
@@ -95,7 +96,29 @@ async function twiceOnMenuButtons() {
   assert.deepEqual(await buttons(), before);
 }
 
+/** the oldest web view the panel runs in (build.mjs) has none of these: whatever they colour would be missing */
+async function nothingTooNew() {
+  const css = readFileSync(new URL('../dist/assets/app.css', import.meta.url), 'utf8');
+  const found = css.match(/color-mix\([^;]*|light-dark\([^;]*|\bfrom var\([^;]*/g) ?? [];
+  assert.deepEqual(found, []);
+}
+
+/** a finger meets the same spot less exactly than a mouse */
+async function twiceWithAFinger() {
+  const page = await panel({ state: 'platform=android', width: 300, height: 1300 });
+  const tab = await page.$('.tabs [role=tab]:nth-child(2)');
+  const box = await tab.boundingBox();
+  const [x, y] = [box.x + box.width / 2 - 9, box.y + box.height / 2];
+  await page.touchscreen.tap(x, y);
+  await wait(70);
+  await page.touchscreen.tap(x + 18, y + 4);
+  await wait(TABS_REST);
+  assert.equal(await tab.evaluate((element) => element.getAttribute('aria-selected')), 'true', 'it stays open');
+}
+
 const checks = {
+  'no colour the oldest web view does not know': nothingTooNew,
+  'a double tap with a finger on a tab is one press': twiceWithAFinger,
   'a double click on a button with a menu opens it': twiceOnMenuButtons,
   'a double click on a tab, docked and low': () => twiceOnEveryTab({ state: 'docked=1', width: 240, height: 300 }),
   'a double click on a tab, docked': () => twiceOnEveryTab({ state: 'docked=1', width: 240, height: 420 }),

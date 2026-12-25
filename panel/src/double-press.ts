@@ -2,6 +2,7 @@
 // panel a menu lies on its button: the second press would meet whatever is under the pointer by then.
 const DOUBLE = 250; // ms from the end of the first press to the second
 const NEAR = 12; // px between them
+const NEAR_WITH_A_FINGER = 24; // it meets the same spot less exactly
 
 const NEVER = { x: 0, y: 0, at: -Infinity };
 let last = NEVER; // where and when the pointer clicked last
@@ -15,7 +16,8 @@ export function pressOnce(): void {
 
 function guard(event: MouseEvent): void {
   if (event.type === 'pointerdown') {
-    const near = Math.hypot(event.clientX - once.x, event.clientY - once.y) < NEAR;
+    const reach = (event as PointerEvent).pointerType === 'touch' ? NEAR_WITH_A_FINGER : NEAR;
+    const near = Math.hypot(event.clientX - once.x, event.clientY - once.y) < reach;
     swallowing = near && event.timeStamp - once.at < DOUBLE;
   }
   const byKeyboard = event.type === 'click' && event.detail === 0;
