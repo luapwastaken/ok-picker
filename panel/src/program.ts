@@ -24,6 +24,8 @@ export type CspColor = {
 
 /** how long a sent colour still counts as ours when CSP reports it back, once the newest one has come back */
 const ECHO_MS = 1500;
+/** CSP answers within this, or the connection is given up: the newest colour sent may take this long to come back */
+const ANSWER_MS = 5000;
 /** a colour that waits this long for CSP to be free says so: CSP is busy for a moment after every colour it gets */
 const WAITING_MS = 800;
 
@@ -152,7 +154,10 @@ export function useProgram() {
         observeCspColor(c, true);
         clearTimeout(overtaken.current);
         if (key !== newest)
-          overtaken.current = setTimeout(() => lastIn.current === key && canSet.current && take(c), ECHO_MS);
+          overtaken.current = setTimeout(
+            () => lastIn.current === key && canSet.current && take(c),
+            answered.current ? ECHO_MS : ANSWER_MS,
+          );
         return;
       }
       observeCspColor(c, false);
