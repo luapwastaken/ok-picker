@@ -652,6 +652,23 @@ button {
 .toasts:has(> :not([data-leaving])) > [data-leaving] {
   visibility: hidden;
 }
+/* a press on the words of a message goes to what lies under them. One that only tells something has no button either: it is
+   gone in a moment */
+.toasts {
+  bottom: var(--lift, 0px);
+}
+.toasts > * {
+  pointer-events: none;
+}
+.toasts button {
+  pointer-events: auto;
+}
+.toasts > [data-plain] button {
+  display: none;
+}
+.toasts > [data-plain] {
+  padding-right: 16px;
+}
 /* what the status or a toast covers can be scrolled clear of it */
 .frame:has(> .status) {
   --covered: 26px;
@@ -660,7 +677,7 @@ button {
   --covered: 0px;
 }
 :root[data-message] .frame {
-  --covered: calc(var(--toast-h) + 12px);
+  --covered: calc(var(--toast-h) + 12px + var(--lift, 0px));
 }
 .body::after {
   content: '';

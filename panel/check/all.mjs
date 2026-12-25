@@ -24,6 +24,7 @@ const TOOLS = [
   'light',
   'palette',
   'toasts',
+  'messages',
   'check',
   'pictures',
   'parts',

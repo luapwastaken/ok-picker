@@ -737,6 +737,109 @@ if (wanted('toasts')) {
   await done(other, 'dismissed');
   ok('toasts: one at a time, gone after 8 s without the focus, Undo only while nothing else has changed');
 }
+// ── a message never takes the place of what is being pressed: Compact ends right below Add to palette ──
+if (wanted('messages')) {
+  const page = await open(browser, base, { q: 'compact=1', width: 220, height: 640, dsf: 1 });
+  const messages = () => page.$$eval('.toasts > :not([data-leaving])', (all) => all.length);
+  const rowsKept = async () => (await kept(page, 'palettes')).list[0].rows.length;
+  /** the window as low as it can be with this button whole */
+  const upTo = async (words) => {
+    const bottom = await page.evaluate((start) => {
+      const button = [...document.querySelectorAll('.tool .gbtn')].find((el) => el.textContent.startsWith(start));
+      return button.getBoundingClientRect().bottom + document.querySelector('.body').scrollTop;
+    }, words);
+    await page.setViewport({ width: 220, height: Math.ceil(bottom) + 8, deviceScaleFactor: 1 });
+    await wait(100);
+    return page.evaluate((start) => {
+      const button = [...document.querySelectorAll('.tool .gbtn')].find((el) => el.textContent.startsWith(start));
+      const box = button.getBoundingClientRect();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    }, words);
+  };
+  await press(page, 'Ramp');
+  const add = await upTo('Add to palette');
+  const under = (x, y) => page.evaluate((left, top) => document.elementFromPoint(left, top).textContent, x, y);
+  await page.mouse.click(...add, { delay: 40 });
+  await wait(400);
+  assert.equal(await messages(), 1);
+  assert.equal(await under(...add), 'Add to palette', 'the message leaves the button in sight');
+  await page.mouse.click(...add, { delay: 40 });
+  assert.equal(await rowsKept(), 2, 'and a second press counts');
+  await wait(3000);
+  assert.equal(await messages(), 0, 'it goes although the mouse rests where it was pressed');
+
+  // one with Undo stays longer: only its buttons take the mouse
+  await press(page, 'Palette');
+  await upTo('Add colour');
+  await page.click('.krow .kx', { delay: 40 });
+  await wait(80);
+  await press(page, 'Remove');
+  await wait(300);
+  const parts = await page.$eval('.toasts > :last-child', (el) =>
+    [el.querySelector('span'), ...el.querySelectorAll('button')].map((part) => {
+      const box = part.getBoundingClientRect();
+      return !!document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2).closest('.toasts');
+    }),
+  );
+  assert.deepEqual(parts, [false, true, true], 'its words let a press through, Undo and Dismiss do not');
+  await page.click('.toasts > :last-child button', { delay: 40 });
+  assert.equal(await rowsKept(), 2, 'Undo');
+
+  // after a row of a menu it is the button of the menu that stays clear
+  await page.setViewport({ width: 220, height: 640, deviceScaleFactor: 1 });
+  const menuButton = () =>
+    page.$eval('.tool [aria-label="Palette options"]', (el) => {
+      const box = el.getBoundingClientRect();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      return { x, y, bottom: box.bottom, clear: el.contains(document.elementFromPoint(x, y)) };
+    });
+  await page.setViewport({ width: 220, height: Math.ceil((await menuButton()).bottom) + 8, deviceScaleFactor: 1 });
+  await wait(100);
+  const opener = await menuButton();
+  await page.mouse.click(opener.x, opener.y, { delay: 40 });
+  await wait(150);
+  const row = await page.evaluate(() => {
+    const remove = [...document.querySelectorAll('.pmenu [data-index]')].find(
+      (el) => el.textContent === 'Remove palette',
+    );
+    const box = remove.getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  });
+  await page.mouse.click(...row, { delay: 40 });
+  await wait(400);
+  assert.equal(await messages(), 1, 'removing a palette can be undone');
+  assert.ok((await menuButton()).clear, 'the message leaves the button of the menu in sight');
+  await page.setViewport({ width: 220, height: 46, deviceScaleFactor: 1 });
+  await wait(300);
+  const resized = await page.$eval('.toasts > :last-child', (el) => el.getBoundingClientRect().toJSON());
+  assert.ok(resized.top >= 0 && resized.bottom <= 46, `it stays in a window made smaller: ${resized.top}`);
+  await page.click('.toasts > :last-child button', { delay: 40 });
+  await wait(400);
+
+  // a window too low for a message above the button keeps it at the bottom, whole
+  await page.setViewport({ width: 220, height: 460, deviceScaleFactor: 1 });
+  await press(page, 'Ramp');
+  await page.setViewport({ width: 220, height: 46, deviceScaleFactor: 1 });
+  await wait(100);
+  const low = await page.evaluate(() => {
+    const button = [...document.querySelectorAll('.tool .gbtn')].find((el) =>
+      el.textContent.startsWith('Add to palette'),
+    );
+    button.scrollIntoView({ block: 'end' });
+    const box = button.getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  });
+  await wait(100);
+  await page.mouse.click(...low, { delay: 40 });
+  await wait(400);
+  const message = await page.$eval('.toasts > :last-child', (el) => el.getBoundingClientRect().toJSON());
+  assert.ok(
+    message.top >= 0 && message.bottom <= 46,
+    `the message is in the window: ${message.top} to ${message.bottom}`,
+  );
+  await done(page, 'messages');
+  ok('messages: clear of the button that was pressed, no press lost, gone under a resting mouse');
+}
 // ── Check on a palette, Suggest, and what a colour can be told ──
 if (wanted('check')) {
   {
