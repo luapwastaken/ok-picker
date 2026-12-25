@@ -71,7 +71,10 @@ function releasedElsewhere(event: PointerEvent) {
   if (dragged.hasPointerCapture(event.pointerId)) dragged.releasePointerCapture(event.pointerId);
 }
 
-/** Enter and Escape are the end of typing, unless the field has something to say about what was typed */
+/**
+ * Enter and Escape are the end of typing, unless the field has something to say about what was typed. An empty field has
+ * its old value back.
+ */
 function onKey(event: KeyboardEvent) {
   entered = null;
   if ((event.key !== 'Enter' && event.key !== 'Escape') || menu.isOpen() || !isText(event.target)) return;
@@ -80,7 +83,7 @@ function onKey(event: KeyboardEvent) {
   const leave = () => {
     if (leaving !== field) return;
     leaving = null;
-    if (field.getAttribute('aria-invalid') !== 'true') field.blur();
+    if (field.getAttribute('aria-invalid') !== 'true' || !field.value) field.blur();
     report();
   };
   // the field selects its value again in the next frame, which would put the caret back in it

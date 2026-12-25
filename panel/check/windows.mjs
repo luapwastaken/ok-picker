@@ -161,6 +161,19 @@ await page.mouse.click(tx, ty, { delay: 40 });
 await wait(150);
 assert.equal((await calls('typing')).at(-1), false, 'a press elsewhere hands it back');
 assert.equal(await page.$eval('.phex input', (el) => el.value.toLowerCase()), '#00ff88', 'and what was typed counts');
+// nothing in the field is nothing typed: a keyboard app on Android 16 clears the selected value before it hands on Enter
+for (const field of ['.phex input', '[aria-label="Value"]']) {
+  const [x, y] = await middle((find) => document.querySelector(find), field);
+  const before = await page.$eval(field, (el) => el.value);
+  await page.mouse.click(x, y, { delay: 40 });
+  await wait(80);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await wait(150);
+  assert.ok(!(await page.evaluate(() => document.activeElement.matches('input'))), `Enter leaves the empty ${field}`);
+  assert.equal(await page.$eval(field, (el) => el.value), before, `${field} has its value back`);
+  assert.equal(await page.$('[role=alert]'), null, 'and nothing is said to be wrong');
+}
 // frames come late while the page draws something big: the field must not take the keyboard again after Enter
 await page.evaluate(() => {
   const frame = window.requestAnimationFrame;
