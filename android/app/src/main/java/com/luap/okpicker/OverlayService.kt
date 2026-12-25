@@ -294,7 +294,6 @@ class OverlayService :
 
     internal fun hideAll() {
         hidden = true
-        if (altHeld) js("onPicked", "null") // no pick is awaited any more
         applyVisibility()
         notifyStatus()
     }
@@ -303,6 +302,7 @@ class OverlayService :
     // else the square, and the panel if open.
     private fun applyVisibility() {
         val on = !hidden && cspFront && !capturing && !DialogActivity.showing
+        if (!on && altHeld) js("onPicked", "null") // no pick is awaited any more
         windows?.show(square = on, panel = on && panelOpen)
         client?.setPollInterval(pollMs())
     }
