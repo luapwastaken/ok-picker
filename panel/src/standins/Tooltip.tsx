@@ -10,6 +10,7 @@ import {
   type ReactElement,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { pressSpent } from '../slow-press.ts';
 
 const HOLD = 450;
 const MOVE = 10; // px of drift that cancels the hold
@@ -69,6 +70,7 @@ export function Tooltip({
     timer.current = setTimeout(() => {
       const text = content ?? el.textContent ?? '';
       if (disabled || !text || !el.isConnected) return;
+      pressSpent();
       setTip({ anchor: el.getBoundingClientRect(), text: shortcut ? `${text} (${shortcut})` : text });
     }, delay);
   };

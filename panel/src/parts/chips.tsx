@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { cssColor, toHex, type Oklch } from 'dt:shared/color/index.ts';
 import { menu } from 'dt:renderer/ui/menu.ts';
 import { android } from '../platform.ts';
+import { pressSpent } from '../slow-press.ts';
 import './chips.css';
 
 export type Chip = { oklch: Oklch; label?: string; mark?: boolean };
@@ -88,6 +89,7 @@ export function Chips({ chips, current, onPick, onMenu, label, plain, min }: Pro
                 const el = e.currentTarget;
                 held.current = window.setTimeout(() => {
                   long.current = true;
+                  pressSpent();
                   openMenu(i, el);
                 }, 500);
               },

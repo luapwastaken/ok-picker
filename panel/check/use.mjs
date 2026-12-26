@@ -8,6 +8,7 @@ const { srv, base } = await serve();
 const browser = await launch();
 const SETTLED = 1100; // a colour is in Recent once it has stayed a moment
 const TABS_REST = 320; // a press this long after the last is no double click
+const SLOW = 700; // ms: longer than the browser's long press
 const FINGERTIP = 12; // half of what it covers of the screen, in CSS px
 const ORANGE = [198, 88, 52];
 const BLUE = [40, 90, 200];
@@ -216,8 +217,67 @@ async function secondFingerOnTheTitle() {
   assert.ok((await drags()) > 0, 'the first does');
 }
 
+/** Android's web view makes no click of a finger that has rested about half a second. This browser does: it is taken away. */
+function loseSlowClicks() {
+  let pressedAt = 0;
+  addEventListener('pointerdown', (event) => (pressedAt = event.timeStamp), true);
+  for (const type of ['mousedown', 'mouseup', 'click']) {
+    const drop = (event) => event.isTrusted && event.timeStamp - pressedAt > 500 && event.stopImmediatePropagation();
+    addEventListener(type, drop, true);
+  }
+}
+
+/** a slow press counts when the finger lifts, and once, whether the browser makes a click of it or not */
+async function slowPresses({ losesClicks }) {
+  const page = await panel({ state: 'platform=android' });
+  await page.setViewport({ width: 320, height: 1050, isMobile: true, hasTouch: true });
+  if (losesClicks) await page.evaluateOnNewDocument(loseSlowClicks);
+  await page.reload();
+  await wait(SETTLED);
+  const session = await page.createCDPSession();
+  const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const held = async (selector, { rest = SLOW, drift = 0 } = {}) => {
+    const box = await (await page.waitForSelector(selector, { timeout: 5000 })).boundingBox();
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await touch('touchStart', at);
+    if (drift) await touch('touchMove', { x: at.x, y: at.y + drift });
+    await wait(rest);
+    await touch('touchEnd');
+    await wait(TABS_REST);
+  };
+  const tab = '.tabs [role=tab]::-p-text(Mix)';
+  const isOpen = () => page.$eval(tab, (element) => element.getAttribute('aria-selected') === 'true');
+  for (const rest of [100, 350, SLOW]) {
+    const was = await isOpen();
+    await held(tab, { rest });
+    assert.notEqual(await isOpen(), was, `${rest} ms on a tab: one press`);
+  }
+  const was = await isOpen();
+  await held(tab, { drift: 30 });
+  assert.equal(await isOpen(), was, 'a finger that went elsewhere presses nothing');
+
+  await held('[aria-label="Palette menu"]');
+  await held('.pmenu [role=menuitem]::-p-text(Model)');
+  await held('.pmenu ::-p-text(HSL)');
+  assert.equal(await page.$('.pmenu'), null, 'a row of a menu is chosen');
+  assert.ok(await page.$('button::-p-text(HSL)'), 'and it is the one that was held');
+
+  await held('.phex input');
+  assert.ok(await page.$eval('.phex input', (field) => field === document.activeElement), 'a field opens');
+  if (!losesClicks) return;
+  await held('[aria-label="Hold hue"]');
+  assert.ok(await page.$('.tip'), 'a button with a name to show shows it');
+  assert.equal(
+    await page.$eval('[aria-label="Hold hue"]', (button) => button.ariaPressed),
+    'false',
+    'and is not pressed',
+  );
+}
+
 const checks = {
   'a finger on a small handle gets it': fingersOnHandles,
+  'a slow press of a finger counts': () => slowPresses({ losesClicks: true }),
+  'and counts once where the browser makes a click of it': () => slowPresses({ losesClicks: false }),
   'a second finger on the title moves no window': secondFingerOnTheTitle,
   'a drag goes on when another window takes the mouse': dragWithTheMouseTaken,
   'no colour the oldest web view does not know': nothingTooNew,
