@@ -36,7 +36,7 @@ class PickerWindows(
     private val ui: SharedPreferences,
     private val panelOpen: () -> Boolean,
     private val showPanel: (Boolean) -> Unit,
-    private val makeWeb: (onTouch: (MotionEvent) -> Unit) -> WebView
+    private val makeWeb: (onTouch: (MotionEvent) -> Unit, afterTouch: (() -> Unit) -> Unit) -> WebView
 ) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private val dp get() = context.resources.displayMetrics.density
@@ -59,6 +59,8 @@ class PickerWindows(
     private var outsideAt = 0L
     private var iconDownAt = 0L
     private var keyboardShows = false
+    private var wantsKeys = false // a field is open in the page
+    private var keyboardDue = 0L // the keyboard of a field just opened may be on its way until then
     private var keyboardTop = Int.MAX_VALUE // counted as panelLp.y is; known once the panel reaches below it
 
     // Title-bar drag and edge resize run on raw touch coordinates; the page only says which one started.
@@ -275,7 +277,7 @@ class PickerWindows(
         // Debug builds: chrome://inspect over adb, for driving and profiling the panel on the tablet.
         val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debug) WebView.setWebContentsDebuggingEnabled(true)
-        web = makeWeb(::drag)
+        web = makeWeb(::drag, ::afterTouch)
         panel = FrameLayout(context).apply {
             addView(web, FrameLayout.LayoutParams(-1, -1))
             visibility = View.GONE
@@ -290,7 +292,7 @@ class PickerWindows(
             }
         }
         panel.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
-            if (focused && panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0) {
+            if (focused && takesKeys) {
                 val imm = context.getSystemService(InputMethodManager::class.java)
                 imm.restartInput(web)
                 @Suppress("DEPRECATION")
@@ -336,7 +338,7 @@ class PickerWindows(
         pageReady = false
         panel.removeView(web)
         web.destroy()
-        web = makeWeb(::drag)
+        web = makeWeb(::drag, ::afterTouch)
         panel.addView(web, FrameLayout.LayoutParams(-1, -1))
     }
 
@@ -518,8 +520,8 @@ class PickerWindows(
      */
     private fun keyboard(insets: WindowInsets) {
         val shows = insets.isVisible(WindowInsets.Type.ime())
-        // Back put it away: the next keys are CSP's. From one field to the next it goes only for a moment.
-        if (keyboardShows && !shows) panel.postDelayed({ if (!keyboardShows) afterTouch(::dropFocus) }, KEYBOARD_GONE_MS)
+        if (shows) keyboardDue = 0
+        if (keyboardShows && !shows) lookForKeyboard(KEYBOARD_GONE_MS)
         val covered = insets.getInsets(WindowInsets.Type.ime()).bottom
         val top = when {
             !shows -> Int.MAX_VALUE
@@ -540,23 +542,42 @@ class PickerWindows(
         return at[1] - statusBar == panelLp.y && panel.height == panelLp.height
     }
 
+    /**
+     * Back put the keyboard away: the next keys are CSP's. It may also be the one of the field before that went, while the
+     * one of the next field is still on its way.
+     */
+    private fun lookForKeyboard(wait: Long): Boolean = panel.postDelayed({ afterTouch(::keyboardGone) }, wait)
+
+    private fun keyboardGone() {
+        if (keyboardShows) return
+        val rest = keyboardDue - SystemClock.uptimeMillis()
+        if (rest > 0) lookForKeyboard(rest) else dropFocus()
+    }
+
+    private val takesKeys get() = panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
+
     private fun dropFocus() {
-        if (panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0) return
+        if (!takesKeys) return
         leaveField()
         setFocusable(false)
     }
 
     private fun leaveField() = web.evaluateJavascript("document.activeElement && document.activeElement.blur()", null)
 
-    fun setFocusable(on: Boolean) = afterTouch { focusable(on) }
+    /** The last word counts: what was said under a finger is carried out late, when the lift may have opened a field. */
+    fun setFocusable(on: Boolean) {
+        wantsKeys = on
+        if (on && !(keyboardShows && takesKeys)) keyboardDue = SystemClock.uptimeMillis() + KEYBOARD_COMES_MS
+        afterTouch { focusable(wantsKeys) }
+    }
 
     private fun focusable(on: Boolean) {
         if (on && panel.visibility != View.VISIBLE) {
             leaveField() // tapped just before the panel went: it would come back with the keyboard, and take CSP's keys
             return
         }
+        if (takesKeys == on) return
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        if ((panelLp.flags and f == 0) == on) return
         panelLp.flags = if (on) panelLp.flags and f.inv() else panelLp.flags or f
         panelLp.softInputMode = if (on) {
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
@@ -571,6 +592,7 @@ class PickerWindows(
         const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 1 shl 6
         const val CLICK_MS = 150L
         const val KEYBOARD_GONE_MS = 400L
+        const val KEYBOARD_COMES_MS = 4000L
         const val PICK_MS = 600L // a pick is over by then; the end of a touch on the canvas is not reported here
         const val ICON_FRAME = 0xFF3D3D3D.toInt()
         const val ICON_LIT = 0xFF75809A.toInt() // CSP's selected-item blue-grey: let go here to dock
