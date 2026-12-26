@@ -23,6 +23,7 @@ namespace OkPicker
                 if (!first) { show.Set(); return; }
                 Application.EnableVisualStyles();
                 Application.Run(new Host(show, args.Contains("--background")));
+                Settings.Finish();
             }
         }
     }
@@ -137,6 +138,7 @@ namespace OkPicker
             That(CspClient.Hls(210, .5, 1).SequenceEqual(new[] { 0, 128, 255 })
                 && CspClient.Hsv(120, 1, 1).SequenceEqual(new[] { 0, 255, 0 }),
                 "sub colour");
+            if (Environment.GetEnvironmentVariable("OKPICKER_DATA") != null) Saving();
             foreach (var f2 in Environment.GetCommandLineArgs().Where(x => x.EndsWith(".png")))
                 using (var b = new Bitmap(f2))
                 {
@@ -147,6 +149,25 @@ namespace OkPicker
                         Console.WriteLine($"  {x.Bounds} strip {x.Strip} #{x.StripColor:x6} body #{x.BodyColor:x6} line #{x.LineColor:x6} id {x.Id}");
                 }
             Environment.Exit(failed);
+        }
+
+        /// <summary>A virus scanner can hold a file for half a second: whoever saves must not wait for the disk.</summary>
+        static void Saving()
+        {
+            const int times = 100;
+            var settings = new Settings();
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 1; i <= times; i++)
+            {
+                settings.X = i;
+                settings.Save();
+            }
+            var asked = time.Elapsed.TotalMilliseconds;
+            settings.X = 0; // no longer a part of what was saved
+            Settings.Finish();
+            var written = time.Elapsed.TotalMilliseconds;
+            That(asked < written / 2, $"saving holds nobody up: {asked:0} ms of {written:0}");
+            That(Settings.Load().X == times, "the last one is on the disk");
         }
 
         static int failed;

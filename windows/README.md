@@ -54,4 +54,4 @@ Clip Studio Paint has no plug-in interface for palettes, so nothing is installed
 
 A Clip Studio update can change any of this. If something stops working, please open an issue with your Clip Studio version.
 
-`"OK Picker.exe" --check | cat` runs its self-check. Add a PNG of Clip Studio's window to list the palettes it finds.
+`"OK Picker.exe" --check | cat` runs its self-check. With `OKPICKER_DATA` set to an empty folder it also checks how the settings are saved. Add a PNG of Clip Studio's window to list the palettes it finds.

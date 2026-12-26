@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
@@ -33,19 +34,34 @@ namespace OkPicker
             catch { return new Settings(); }
         }
 
+        static Task writing = Task.CompletedTask;
+
+        /// <summary>
+        /// Written in the background, one after the other: a virus scanner can hold the file for half a second, and the
+        /// panel would stand still for as long.
+        /// </summary>
         public void Save()
+        {
+            var text = new JavaScriptSerializer().Serialize(this);
+            writing = writing.ContinueWith(_ => Write(text), TaskScheduler.Default);
+        }
+
+        static void Write(string text)
         {
             try
             {
                 Directory.CreateDirectory(Folder);
                 // written beside the old one and then put in its place: ended halfway, the program still has the old one
                 var written = FilePath + ".new";
-                File.WriteAllText(written, new JavaScriptSerializer().Serialize(this));
+                File.WriteAllText(written, text);
                 if (File.Exists(FilePath)) File.Replace(written, FilePath, null);
                 else File.Move(written, FilePath);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
+
+        /// <summary>Waits until everything is on the disk: before the program ends.</summary>
+        public static void Finish() => writing.Wait(5000);
 
         public Pairing SavedPairing()
         {
