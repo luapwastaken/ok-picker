@@ -68,8 +68,8 @@ class OverlayService :
             return
         }
         val bridge = PanelBridge(this, main)
-        val made = PickerWindows(this, ui, { panelOpen }, ::showPanel) { onTouch ->
-            panelWeb(this, bridge, onTouch) { main.post { if (!destroyed) windows?.rebuildWeb() } }
+        val made = PickerWindows(this, ui, { panelOpen }, ::showPanel) { onTouch, afterTouch ->
+            panelWeb(this, bridge, onTouch, afterTouch) { main.post { if (!destroyed) windows?.rebuildWeb() } }
         }
         windows = made
         connect()

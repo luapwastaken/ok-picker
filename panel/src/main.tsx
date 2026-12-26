@@ -26,6 +26,7 @@ import { STATUS_TEXT, useProgram, type CspColor, type Status } from './program.t
 import { isText, useSize, useWindow, type Dock, type Skin } from './window.ts';
 import { watchKeyboard } from './keyboard.ts';
 import { watchMessages } from './room.ts';
+import { watchSlowPresses } from './slow-press.ts';
 import { watchTakenMouse } from './taken-mouse.ts';
 import 'dt:renderer/styles/base.css';
 import './styles/csp-base.css';
@@ -205,3 +206,4 @@ createRoot(document.getElementById('root')!).render(
 watchTakenMouse(); // first: the others must not hear of an end that is none
 watchKeyboard();
 watchMessages();
+if (android) watchSlowPresses();

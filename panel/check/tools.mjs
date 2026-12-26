@@ -460,6 +460,7 @@ if (wanted('light')) {
     assert.equal((await page.$$('.zone')).length, 7);
     const core = await zone(3);
     const px = () => page.$eval('.ball', (c) => c.getContext('2d').getImageData(140, 140, 1, 1).data.join());
+    for (let i = 0; i < 40 && (await px()) === '0,0,0,0'; i++) await wait(50); // on a busy machine it comes a moment later
     assert.notEqual(await px(), '0,0,0,0', 'the ball is painted');
     await page.evaluate(() => document.querySelectorAll('.zone')[3].click());
     await wait(80);

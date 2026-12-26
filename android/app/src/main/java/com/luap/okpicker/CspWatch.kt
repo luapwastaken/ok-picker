@@ -14,6 +14,10 @@ class CspWatch(private val context: Context, private val onChange: (Boolean) -> 
     private val usm = context.getSystemService(UsageStatsManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private val resumed = mutableSetOf<String>()
+
+    // When an activity of this name was paused last. Its stop comes up to ten seconds later, and by then another one of the
+    // same name can be on screen: CSP closed with Back and opened again.
+    private val paused = mutableMapOf<String, Long>()
     private var since = 0L
     private var front: Boolean? = null
 
@@ -36,7 +40,17 @@ class CspWatch(private val context: Context, private val onChange: (Boolean) -> 
             if (e.packageName != CSP) continue
             when (e.eventType) {
                 UsageEvents.Event.ACTIVITY_RESUMED -> resumed += e.className
-                UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> resumed -= e.className
+
+                UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    resumed -= e.className
+                    paused[e.className] = e.timeStamp
+                }
+
+                // with no pause before it, it ended while it was on screen
+                UsageEvents.Event.ACTIVITY_STOPPED -> {
+                    val sincePause = e.timeStamp - (paused[e.className] ?: 0)
+                    if (sincePause > STOP_DELAY_MS) resumed -= e.className
+                }
             }
         }
         val f = resumed.isNotEmpty()
@@ -48,6 +62,7 @@ class CspWatch(private val context: Context, private val onChange: (Boolean) -> 
     }
 
     companion object {
+        private const val STOP_DELAY_MS = 15_000L
         const val CSP = "jp.co.celsys.clipstudiopaint.googleplay"
 
         fun allowed(context: Context): Boolean = context.getSystemService(AppOpsManager::class.java)

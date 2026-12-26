@@ -622,6 +622,12 @@ button {
   color: var(--ink-3);
   touch-action: none;
 }
+/* The browser gives a finger's touch to what can be tapped nearby, and without a focus or an :active rule it does not
+   take these small handles for that: their touches went to the control beside them. Nothing changes in looks. The edges
+   and the sliders stay without it, or they would take the finger that scrolls the page beside them. */
+:is(.pgrip, .gmid):active {
+  touch-action: none;
+}
 .pmain {
   display: flex;
   flex-direction: column;

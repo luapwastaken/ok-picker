@@ -36,7 +36,7 @@ class PickerWindows(
     private val ui: SharedPreferences,
     private val panelOpen: () -> Boolean,
     private val showPanel: (Boolean) -> Unit,
-    private val makeWeb: (onTouch: (MotionEvent) -> Unit) -> WebView
+    private val makeWeb: (onTouch: (MotionEvent) -> Unit, afterTouch: (() -> Unit) -> Unit) -> WebView
 ) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private val dp get() = context.resources.displayMetrics.density
@@ -59,11 +59,15 @@ class PickerWindows(
     private var outsideAt = 0L
     private var iconDownAt = 0L
     private var keyboardShows = false
+    private var wantsKeys = false // a field is open in the page
+    private val keyboardCheck = Runnable { keyboardGone() }
+    private var keyboardDue = 0L // the keyboard of a field just opened may be on its way until then
     private var keyboardTop = Int.MAX_VALUE // counted as panelLp.y is; known once the panel reaches below it
 
     // Title-bar drag and edge resize run on raw touch coordinates; the page only says which one started.
     private var gesture: String? = null
     private var touching = false // a finger is on the panel: a page "start" that arrives after its lift is dropped
+    private var liftedAt = 0L
     private val waiting = mutableListOf<() -> Unit>() // for that finger to lift
     private var downX = 0f
     private var downY = 0f
@@ -275,7 +279,7 @@ class PickerWindows(
         // Debug builds: chrome://inspect over adb, for driving and profiling the panel on the tablet.
         val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debug) WebView.setWebContentsDebuggingEnabled(true)
-        web = makeWeb(::drag)
+        web = makeWeb(::drag, ::afterTouch)
         panel = FrameLayout(context).apply {
             addView(web, FrameLayout.LayoutParams(-1, -1))
             visibility = View.GONE
@@ -290,11 +294,8 @@ class PickerWindows(
             }
         }
         panel.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
-            if (focused && panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0) {
-                val imm = context.getSystemService(InputMethodManager::class.java)
-                imm.restartInput(web)
-                @Suppress("DEPRECATION")
-                imm.showSoftInput(web, InputMethodManager.SHOW_FORCED)
+            if (focused && takesKeys) {
+                askForKeyboard()
             } else if (!focused) {
                 dropFocus() // the user went back to CSP: it gets its keys back
             }
@@ -336,7 +337,7 @@ class PickerWindows(
         pageReady = false
         panel.removeView(web)
         web.destroy()
-        web = makeWeb(::drag)
+        web = makeWeb(::drag, ::afterTouch)
         panel.addView(web, FrameLayout.LayoutParams(-1, -1))
     }
 
@@ -416,20 +417,28 @@ class PickerWindows(
 
             MotionEvent.ACTION_MOVE -> follow(e)
 
+            // the finger that has hold of the panel is up, another one is still down: what that one does moves nothing
+            MotionEvent.ACTION_POINTER_UP -> if (e.actionIndex == 0) letGo(e)
+
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 touching = false
-                if (gesture != null) {
-                    if (e.actionMasked == MotionEvent.ACTION_UP) follow(e) // the lift can land past the last move
-                    val lifted = e.actionMasked == MotionEvent.ACTION_UP
-                    if (gesture == "move" && floating && overIcon && lifted) floating = false
-                    lightIcon(false)
-                    keepPlace()
-                    gesture = null
-                    placePanel()
-                }
+                liftedAt = SystemClock.uptimeMillis()
+                letGo(e)
                 panel.postDelayed(::settle, CLICK_MS)
             }
         }
+    }
+
+    /** the end of a drag of the panel, if there is one */
+    private fun letGo(e: MotionEvent) {
+        if (gesture == null) return
+        val lifted = e.actionMasked != MotionEvent.ACTION_CANCEL
+        if (lifted) follow(e) // the lift can land past the last move
+        if (gesture == "move" && floating && overIcon && lifted) floating = false
+        lightIcon(false)
+        keepPlace()
+        gesture = null
+        placePanel()
     }
 
     /**
@@ -511,8 +520,8 @@ class PickerWindows(
      */
     private fun keyboard(insets: WindowInsets) {
         val shows = insets.isVisible(WindowInsets.Type.ime())
-        // Back put it away: the next keys are CSP's. From one field to the next it goes only for a moment.
-        if (keyboardShows && !shows) panel.postDelayed({ if (!keyboardShows) afterTouch(::dropFocus) }, KEYBOARD_GONE_MS)
+        if (shows && !keyboardShows) keyboardDue = 0
+        if (keyboardShows && !shows) keyboardWent()
         val covered = insets.getInsets(WindowInsets.Type.ime()).bottom
         val top = when {
             !shows -> Int.MAX_VALUE
@@ -533,23 +542,66 @@ class PickerWindows(
         return at[1] - statusBar == panelLp.y && panel.height == panelLp.height
     }
 
+    private fun askForKeyboard() {
+        val imm = context.getSystemService(InputMethodManager::class.java)
+        imm.restartInput(web)
+        @Suppress("DEPRECATION")
+        imm.showSoftInput(web, InputMethodManager.SHOW_FORCED)
+    }
+
+    private fun keyboardWent() {
+        val now = SystemClock.uptimeMillis()
+        if (now < keyboardDue) keyboardDue = now + KEYBOARD_COMES_MS
+        lookForKeyboard()
+    }
+
+    /** counted from the last time it went: while one keyboard follows the other it comes and goes for moments */
+    private fun lookForKeyboard() {
+        panel.removeCallbacks(keyboardCheck)
+        panel.postDelayed(keyboardCheck, KEYBOARD_GONE_MS)
+    }
+
+    /**
+     * Back put the keyboard away: the next keys are CSP's. It may also be the one of the field before that went, while the
+     * one of the next field is still on its way. Android 16 forgets that one if it was asked for too soon: asked for again.
+     * A press may be about to open a field: decided after it.
+     */
+    private fun keyboardGone() {
+        if (keyboardShows || !takesKeys) return
+        val clickDue = touching || SystemClock.uptimeMillis() < liftedAt + CLICK_MS
+        if (clickDue) return lookForKeyboard()
+        if (SystemClock.uptimeMillis() > keyboardDue) return dropFocus()
+        askForKeyboard()
+        lookForKeyboard()
+    }
+
+    private val takesKeys get() = panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
+
     private fun dropFocus() {
-        if (panelLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0) return
+        if (!takesKeys) return
         leaveField()
         setFocusable(false)
     }
 
     private fun leaveField() = web.evaluateJavascript("document.activeElement && document.activeElement.blur()", null)
 
-    fun setFocusable(on: Boolean) = afterTouch { focusable(on) }
+    /** The last word counts: what was said under a finger is carried out late, when the lift may have opened a field. */
+    fun setFocusable(on: Boolean) {
+        wantsKeys = on
+        if (on) keyboardDue = SystemClock.uptimeMillis() + keyboardWait()
+        afterTouch { focusable(wantsKeys) }
+    }
+
+    /** The keyboard of the field before serves the next one too, unless Back is just putting it away. */
+    private fun keyboardWait() = if (keyboardShows && takesKeys) KEYBOARD_GOES_MS else KEYBOARD_COMES_MS
 
     private fun focusable(on: Boolean) {
         if (on && panel.visibility != View.VISIBLE) {
             leaveField() // tapped just before the panel went: it would come back with the keyboard, and take CSP's keys
             return
         }
+        if (takesKeys == on) return
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        if ((panelLp.flags and f == 0) == on) return
         panelLp.flags = if (on) panelLp.flags and f.inv() else panelLp.flags or f
         panelLp.softInputMode = if (on) {
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
@@ -564,6 +616,8 @@ class PickerWindows(
         const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 1 shl 6
         const val CLICK_MS = 150L
         const val KEYBOARD_GONE_MS = 400L
+        const val KEYBOARD_GOES_MS = 600L
+        const val KEYBOARD_COMES_MS = 4000L
         const val PICK_MS = 600L // a pick is over by then; the end of a touch on the canvas is not reported here
         const val ICON_FRAME = 0xFF3D3D3D.toInt()
         const val ICON_LIT = 0xFF75809A.toInt() // CSP's selected-item blue-grey: let go here to dock
