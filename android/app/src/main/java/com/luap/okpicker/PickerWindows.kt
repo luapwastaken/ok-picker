@@ -61,7 +61,10 @@ class PickerWindows(
     private var keyboardShows = false
     private var wantsKeys = false // a field is open in the page
     private val keyboardCheck = Runnable { keyboardGone() }
+    private val keyboardLate = Runnable { if (takesKeys && !keyboardShows) askForKeyboard() }
     private var keyboardDue = 0L // the keyboard of a field just opened may be on its way until then
+    private var keyboardAt = 0L // it came then
+    private var fieldAt = 0L // a field was opened then
     private var keyboardTop = Int.MAX_VALUE // counted as panelLp.y is; known once the panel reaches below it
 
     // Title-bar drag and edge resize run on raw touch coordinates; the page only says which one started.
@@ -520,7 +523,7 @@ class PickerWindows(
      */
     private fun keyboard(insets: WindowInsets) {
         val shows = insets.isVisible(WindowInsets.Type.ime())
-        if (shows && !keyboardShows) keyboardDue = 0
+        if (shows && !keyboardShows) keyboardCame()
         if (keyboardShows && !shows) keyboardWent()
         val covered = insets.getInsets(WindowInsets.Type.ime()).bottom
         val top = when {
@@ -549,11 +552,24 @@ class PickerWindows(
         imm.showSoftInput(web, InputMethodManager.SHOW_FORCED)
     }
 
+    private fun keyboardCame() {
+        panel.removeCallbacks(keyboardLate)
+        keyboardAt = SystemClock.uptimeMillis()
+        keyboardDue = 0
+    }
+
     private fun keyboardWent() {
+        panel.removeCallbacks(keyboardLate)
         val now = SystemClock.uptimeMillis()
-        if (now < keyboardDue) keyboardDue = now + KEYBOARD_COMES_MS
+        if (now < keyboardDue || blinked(now)) keyboardDue = now + KEYBOARD_COMES_MS
         lookForKeyboard()
     }
+
+    /**
+     * Gone as soon as it had come: no hand is that quick. Android 16 does it when one field follows the other.
+     * Only while the field is new, or a keyboard that never stays would be asked for without end.
+     */
+    private fun blinked(now: Long) = now < keyboardAt + KEYBOARD_BLINKS_MS && now < fieldAt + KEYBOARD_COMES_MS
 
     /** counted from the last time it went: while one keyboard follows the other it comes and goes for moments */
     private fun lookForKeyboard() {
@@ -588,7 +604,12 @@ class PickerWindows(
     /** The last word counts: what was said under a finger is carried out late, when the lift may have opened a field. */
     fun setFocusable(on: Boolean) {
         wantsKeys = on
-        if (on) keyboardDue = SystemClock.uptimeMillis() + keyboardWait()
+        if (on) {
+            fieldAt = SystemClock.uptimeMillis()
+            keyboardDue = fieldAt + keyboardWait()
+            panel.removeCallbacks(keyboardLate)
+            panel.postDelayed(keyboardLate, KEYBOARD_LATE_MS) // Android may have dropped the first request: once more
+        }
         afterTouch { focusable(wantsKeys) }
     }
 
@@ -615,6 +636,8 @@ class PickerWindows(
     private companion object {
         const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 1 shl 6
         const val CLICK_MS = 150L
+        const val KEYBOARD_BLINKS_MS = 500L
+        const val KEYBOARD_LATE_MS = 1500L
         const val KEYBOARD_GONE_MS = 400L
         const val KEYBOARD_GOES_MS = 600L
         const val KEYBOARD_COMES_MS = 4000L
