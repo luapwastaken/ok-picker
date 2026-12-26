@@ -176,7 +176,7 @@ export function useSize({ compact, layout, minimized, sheet }: PanelWindow, part
       }
     };
     const ro = new ResizeObserver(fit);
-    for (const sel of ['.parts', '.status', '.sheet']) {
+    for (const sel of ['.title', '.parts', '.status', '.sheet']) {
       const part = document.querySelector(sel);
       if (part) ro.observe(part);
     }

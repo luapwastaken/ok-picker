@@ -439,6 +439,11 @@ const cut = await narrow.$$eval('.parts > div[data-n] input', (all) =>
 );
 assert.deepEqual(cut, [], 'a "100" fits in every field');
 await narrow.close();
+const asked = (page) =>
+  page.evaluate(() => {
+    const frames = window.__bridgeCalls.filter((call) => call.fn === 'frame' && call.args[0].startsWith('fit:'));
+    return Number(frames.at(-1).args[0].slice(4));
+  });
 for (const pickerStyle of ['square', 'wheel', 'sliders', 'oklch']) {
   const compact = await open(browser, base, {
     saved: { compact: 1, settings: { pickerStyle, pickerModel: 'hsb' } },
@@ -447,10 +452,7 @@ for (const pickerStyle of ['square', 'wheel', 'sliders', 'oklch']) {
     dsf: 1,
   });
   for (let round = 0; round < 3; round++) {
-    const height = await compact.evaluate(() => {
-      const frames = window.__bridgeCalls.filter((call) => call.fn === 'frame' && call.args[0].startsWith('fit:'));
-      return Number(frames.at(-1).args[0].slice(4));
-    });
+    const height = await asked(compact);
     await compact.setViewport({ width: 220, height, deviceScaleFactor: 1 });
     await wait(60);
   }
@@ -459,6 +461,14 @@ for (const pickerStyle of ['square', 'wheel', 'sliders', 'oklch']) {
   assert.deepEqual(compact.errors, []);
   await compact.close();
 }
+// Clip Studio's own title height may come after the panel has said how high it is
+const late = await open(browser, base, { saved: { compact: 1 }, width: 220, height: 300, dsf: 1 });
+const before = [await asked(late), await late.$eval('.title', (el) => el.offsetHeight)];
+await late.evaluate(() => window.cspPicker.onSkin({ body: '#535353', strip: '#474747', line: '#3a3a3a', title: 18 }));
+await wait(100);
+assert.equal(await late.$eval('.title', (el) => el.offsetHeight), 18);
+assert.equal(await asked(late), before[0] - before[1] + 18, 'another title height is another height of the window');
+await late.close();
 ok('CMYK fields and Compact fit');
 
 await browser.close();
